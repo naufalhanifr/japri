@@ -147,7 +147,7 @@ def get_history(
     driver_id: Optional[int] = None,
     from_: Optional[date] = Query(None, alias="from"),
     to: Optional[date] = None,
-    status: Optional[Literal["selesai", "dibatalkan"]] = None,
+    status: Optional[Literal["terjadwal", "berjalan", "selesai", "dibatalkan"]] = None,
     page: int = Query(1, ge=1, le=100_000),
     page_size: int = Query(20, ge=1),
     conn=Depends(get_public_conn),

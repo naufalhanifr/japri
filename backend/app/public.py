@@ -18,7 +18,14 @@ _SELECT = (
 )
 _OVERLAP = "b.start_at < :range_end AND b.end_at > :range_start"
 _SHOWN = "b.status IN ('active', 'completed')"
-_HISTORY_STATUS = {"selesai": "completed", "dibatalkan": "cancelled"}
+# Riwayat memuat semua status kecuali pending. terjadwal dan berjalan dibelah dari active, sama dengan bookings.derive.
+_HISTORY_ALL = "b.status IN ('active', 'completed', 'cancelled')"
+_HISTORY_STATUS = {
+    "terjadwal": "b.status = 'active' AND b.start_at > :now",
+    "berjalan": "b.status = 'active' AND b.start_at <= :now",
+    "selesai": "b.status = 'completed'",
+    "dibatalkan": "b.status = 'cancelled'",
+}
 
 
 def _bad(code, message, field=None):
@@ -221,11 +228,8 @@ def open_bookings(conn, now, driver_id):
 
 
 def history(conn, now, day_from, day_to, driver_id, status, page, page_size):
-    where = ["b.status IN ('completed', 'cancelled')"]
-    params = {}
-    if status is not None:
-        where = ["b.status = :status"]
-        params["status"] = _HISTORY_STATUS[status]
+    where = [_HISTORY_ALL if status is None else _HISTORY_STATUS[status]]
+    params = {"now": to_db(now)} if status in ("terjadwal", "berjalan") else {}
     if driver_id is not None:
         _require_driver(conn, driver_id)
         where.append("b.driver_id = :driver_id")

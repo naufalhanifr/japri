@@ -194,19 +194,49 @@ def test_lima_riwayat_terbaru_hanya_selesai_urut_waktu_mulai_menurun(client, con
 
 def test_riwayat_filter_status_tanggal_driver_dan_halaman(client, world):
     allr = get(client, "/history").json()
-    assert allr["total"] == 3 and {b["status"] for b in allr["items"]} == {"selesai", "dibatalkan"}
-    assert ids(allr["items"]) == [world.andi_cancelled, world.andi_done, world.dedi_old]
+    assert allr["total"] == 9 and {b["status"] for b in allr["items"]} == {"terjadwal", "berjalan", "selesai", "dibatalkan"}
+    assert ids(allr["items"]) == [
+        world.budi_tomorrow, world.andi_next, world.andi_cancelled, world.dedi_run, world.citra_run, world.budi_late,
+        world.budi_early, world.andi_done, world.dedi_old,
+    ]
     starts = [b["start_at"] for b in allr["items"]]
     assert starts == sorted(starts, reverse=True)
-    assert get(client, "/history", status="dibatalkan").json()["total"] == 1
+    assert ids(get(client, "/history", status="terjadwal").json()["items"]) == [world.budi_tomorrow, world.andi_next]
+    assert ids(get(client, "/history", status="berjalan").json()["items"]) == [
+        world.dedi_run, world.citra_run, world.budi_late, world.budi_early]
+    assert ids(get(client, "/history", status="selesai").json()["items"]) == [world.andi_done, world.dedi_old]
+    assert ids(get(client, "/history", status="dibatalkan").json()["items"]) == [world.andi_cancelled]
     assert ids(get(client, "/history", status="selesai", driver_id=world.dedi).json()["items"]) == [world.dedi_old]
-    assert get(client, "/history", **{"from": "2026-11-23", "to": "2026-11-23"}).json()["total"] == 2
+    assert ids(get(client, "/history", status="berjalan", driver_id=world.budi).json()["items"]) == [
+        world.budi_late, world.budi_early]
+    assert get(client, "/history", **{"from": "2026-11-23", "to": "2026-11-23"}).json()["total"] == 7
     assert ids(get(client, "/history", to="2026-11-05").json()["items"]) == [world.dedi_old]
-    assert get(client, "/history", **{"from": "2026-11-02"}).json()["total"] == 2
+    assert get(client, "/history", **{"from": "2026-11-02"}).json()["total"] == 8
     p1 = get(client, "/history", page=1, page_size=2).json()
     p2 = get(client, "/history", page=2, page_size=2).json()
-    assert (p1["total"], len(p1["items"]), len(p2["items"])) == (3, 2, 1)
+    assert (p1["total"], len(p1["items"]), len(p2["items"])) == (9, 2, 2)
     assert get(client, "/history", page=9).json()["items"] == []
+
+
+def test_riwayat_batas_terjadwal_dan_berjalan_ada_di_jam_mulai(client, conn, admin_id, division_id, world):
+    exact = add_booking(conn, admin_id, division_id, world.andi, "2026-11-23 10:00", "2026-11-23 10:30")
+    later = add_booking(conn, admin_id, division_id, world.andi, "2026-11-23 10:01", "2026-11-23 10:30")
+    assert exact in ids(get(client, "/history", status="berjalan").json()["items"])
+    assert later in ids(get(client, "/history", status="terjadwal").json()["items"])
+    assert exact not in ids(get(client, "/history", status="terjadwal").json()["items"])
+    assert later not in ids(get(client, "/history", status="berjalan").json()["items"])
+
+
+def test_riwayat_semua_status_tidak_membocorkan_pending_atau_field_baru(client, world):
+    item_keys = {"id", "driver", "requester_name", "division", "destination", "notes", "schedule_type", "start_at",
+                 "end_at", "status", "overdue"}
+    for params in ({}, {"status": "terjadwal"}, {"status": "berjalan"}, {"status": "selesai"}, {"status": "dibatalkan"}):
+        body = get(client, "/history", **params)
+        assert PENDING_DEST not in body.text, params
+        assert {b["status"] for b in body.json()["items"]} <= {"terjadwal", "berjalan", "selesai", "dibatalkan"}
+        assert all(set(b) == item_keys for b in body.json()["items"])
+        for forbidden in (PHONE, TG_USERNAME, TG_NAME, ADMIN_NAME):
+            assert forbidden not in body.text, (params, forbidden)
 
 
 def test_riwayat_driver_nonaktif_tetap_bisa_dicari(client, world):
@@ -246,6 +276,8 @@ def test_rincian_booking_driver_hanya_active_dan_driver_aktif(client, world):
         ("/history", {"from": "2026-11-05", "to": "2026-11-01"}, 422, "invalid_range"),
         ("/history", {"from": "2025-01-01", "to": "2026-11-01"}, 422, "range_too_long"),
         ("/history", {"status": "pending"}, 422, "validation_error"),
+        ("/history", {"status": "menunggu_konfirmasi"}, 422, "validation_error"),
+        ("/history", {"status": "active"}, 422, "validation_error"),
         ("/history", {"driver_id": 9999}, 404, "not_found"),
         ("/history", {"from": "0001-01-01"}, 422, "date_out_of_bounds"),
         ("/history", {"to": "9999-12-31"}, 422, "date_out_of_bounds"),
@@ -282,6 +314,8 @@ PUBLIC_URLS = [
     "/drivers/{andi}/open-bookings",
     "/drivers/{budi}/open-bookings",
     "/history",
+    "/history?status=terjadwal",
+    "/history?status=berjalan",
     "/history?status=selesai",
     "/history?status=dibatalkan",
     "/history?driver_id={dedi}",
