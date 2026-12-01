@@ -29,6 +29,10 @@ h1, h2, h3, p, dl, dd, ul, ol, fieldset {
   padding: 0;
 }
 
+h1, h2, h3 {
+  font-family: var(--jp-font-heading);
+}
+
 ul, ol {
   list-style: none;
 }

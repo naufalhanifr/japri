@@ -1,21 +1,22 @@
-/* Token desain JAPRI MVP. Sumber: variabel FigCraft koleksi "JAPRI MVP Warna" dan "JAPRI MVP Ukuran" di Design.figcraft. Jangan tulis nilai mentah di komponen. */
+/* Token desain JAPRI MVP. Warna netral, merek, font, dan sudut mengikuti variabel shadcn di index.css (preset b3XngymEfQ). Warna status dan Telegram tidak punya padanan shadcn, jadi tetap nilai sendiri. Jangan tulis nilai mentah di komponen. */
 :root {
-  --jp-page: #f4f6fa;
-  --jp-card: #ffffff;
-  --jp-ink: #101828;
-  --jp-ink2: #475467;
-  --jp-ink3: #5b6678;
-  --jp-brand: #1d4ed8;
-  --jp-brand-hover: #1e40af;
-  --jp-brand-tint: #eaf0fe;
-  --jp-danger: #b42318;
-  --jp-danger-tint: #fee2e2;
-  --jp-line: #e4e7ec;
-  --jp-line-strong: #8a94a6;
-  --jp-white: #ffffff;
-  --jp-overlay: #101828;
-  --jp-running-bg: #1d4ed8;
-  --jp-running-fg: #ffffff;
+  --jp-page: var(--background);
+  --jp-card: var(--card);
+  --jp-ink: var(--foreground);
+  --jp-ink2: var(--muted-foreground);
+  --jp-ink3: var(--muted-foreground);
+  --jp-brand: var(--primary);
+  --jp-brand-hover: color-mix(in oklch, var(--primary) 80%, var(--background));
+  --jp-brand-tint: var(--accent);
+  --jp-danger: var(--destructive);
+  --jp-danger-tint: color-mix(in oklch, var(--destructive) 10%, var(--background));
+  --jp-line: var(--border);
+  /* Batas isian butuh 3:1 (WCAG 1.4.11); --input shadcn hanya ~1.2:1. */
+  --jp-line-strong: color-mix(in oklch, var(--muted-foreground) 85%, var(--background));
+  --jp-white: var(--primary-foreground);
+  --jp-overlay: var(--foreground);
+  --jp-running-bg: var(--primary);
+  --jp-running-fg: var(--primary-foreground);
   --jp-standby-bg: #d1fae5;
   --jp-standby-fg: #065f46;
   --jp-standby-dot: #047857;
@@ -37,26 +38,29 @@
   --jp-wait-fg: #344054;
   --jp-warn-bg: #fef3c7;
   --jp-warn-fg: #78350f;
-  --jp-info-bg: #eaf0fe;
-  --jp-info-fg: #1e3a8a;
+  /* Info mengikuti Alert default shadcn: latar kartu, teks utama, garis border. */
+  --jp-info-bg: var(--card);
+  --jp-info-fg: var(--foreground);
   --jp-tg-bg: #e6ebf2;
   --jp-tg-bubble: #ffffff;
   --jp-tg-out: #e3f2ff;
-  --jp-skeleton: #e4e7ec;
-  --jp-now: #b42318;
-  --jp-disabled-fg: #667085;
-  --jp-disabled-bg: #e4e7ec;
-  --jp-field-off: #f2f4f7;
-  --jp-info-line: #bfd0fa;
+  --jp-skeleton: var(--muted);
+  --jp-now: var(--destructive);
+  --jp-disabled-fg: var(--muted-foreground);
+  --jp-disabled-bg: var(--muted);
+  /* Teks sekunder di atas --muted penuh hanya 4.34:1; setengahnya 4.54:1. */
+  --jp-field-off: color-mix(in oklch, var(--muted) 50%, var(--background));
+  --jp-info-line: var(--border);
   --jp-warn-line: #f0d48a;
   --jp-fail-line: #f2b8b5;
   --jp-sent-line: #a7e3b8;
-  --jp-brand-ring: #1d4ed8;
-  --jp-scrim: #101828;
+  /* Bukan --ring shadcn: abu-abunya ~2.6:1, fokus butuh 3:1. */
+  --jp-brand-ring: var(--primary);
+  --jp-scrim: var(--foreground);
   --jp-tg-quote: #c9e2f7;
   --jp-overdue-row: #fff7ed;
-  --jp-hover-row: #f9fafb;
-  --jp-cal-range: #dce6fd;
+  --jp-hover-row: color-mix(in oklch, var(--muted) 50%, var(--background));
+  --jp-cal-range: var(--accent);
   --jp-tg-head: #ffffff;
 
   --jp-space-1: 4px;
@@ -67,9 +71,10 @@
   --jp-space-6: 24px;
   --jp-space-8: 32px;
   --jp-space-10: 40px;
-  --jp-radius-small: 6px;
-  --jp-radius-control: 8px;
-  --jp-radius-card: 12px;
+  /* Skala sudut shadcn: sm, lg (kontrol), xl (kartu). */
+  --jp-radius-small: calc(var(--radius) * 0.6);
+  --jp-radius-control: var(--radius);
+  --jp-radius-card: calc(var(--radius) * 1.4);
   --jp-radius-pill: 999px;
   --jp-size-control: 40px;
   --jp-size-control-mobile: 44px;
@@ -90,8 +95,10 @@
   /* bp-wide-min: 1200px (media query tidak bisa memakai var) */
   /* bp-menu-collapse: 720px (media query tidak bisa memakai var) */
 
-  --jp-font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Sama dengan --font-sans dan --font-heading di index.css; @theme inline tidak menulisnya ke :root. */
+  --jp-font-family: 'Roboto Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --jp-font-heading: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --jp-weight-regular: 400;
-  --jp-weight-medium: 600;
-  --jp-weight-bold: 700;
+  --jp-weight-medium: 500;
+  --jp-weight-bold: 600;
 }
