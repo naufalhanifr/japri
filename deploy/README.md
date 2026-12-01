@@ -10,13 +10,14 @@ Server tujuan belum ditentukan. Panduan ini memakai asumsi ARD:
 - nginx 1.18 atau lebih baru di depan, sertifikat dari Let's Encrypt (certbot).
 - Satu proses uvicorn di `127.0.0.1:8010`, tanpa `--workers`.
 - SQLite di `/var/lib/japri/japri.db`, backup di `/var/backups/japri` pada disk yang sama (lihat bagian 7 untuk salinan di luar server).
-- Kode di `/srv/japri` (clone repo ini), Python 3.12 atau lebih baru, user sistem `japri`.
+- Kode di `/srv/japri`, dikirim dari komputer pengembang dengan `git archive`. Server tidak butuh akses GitHub atau Node. Python 3.12 atau lebih baru, user sistem `japri`.
+- Server boleh dipakai bersama aplikasi lain, seperti server produksi saat ini. Karena itu Japri memakai port 8010, file nginx `zz-japri`, dan tanpa `http2` (lihat komentar di `nginx/japri.conf`).
 
 ## 1. Isi folder
 
 | File | Pasang di | Isi |
 |---|---|---|
-| `nginx/japri.conf` | `/etc/nginx/conf.d/japri.conf` | HTTPS, HSTS, CSP dan header lain, `limit_req` publik (10/detik, burst 20) dan login (5/menit, burst 5), body maksimal 64 KB, frontend statis, proksi `/api` |
+| `nginx/japri.conf` | `/etc/nginx/sites-available/zz-japri` (symlink ke `sites-enabled/`) | HTTPS, HSTS, CSP dan header lain, `limit_req` publik (10/detik, burst 20) dan login (5/menit, burst 5), body maksimal 64 KB, frontend statis, proksi `/api` |
 | `nginx/japri-office.conf` | `/etc/nginx/japri-office.conf` | Daftar IP kantor dan VPN, hanya untuk opsi B atau C di bagian 6 |
 | `japri.env.example` | `/etc/japri/japri.env` (root, 0600) | Environment produksi tanpa rahasia |
 | `systemd/japri.service` | `/etc/systemd/system/` | Proses aplikasi dengan hak minimal |
@@ -26,16 +27,35 @@ Server tujuan belum ditentukan. Panduan ini memakai asumsi ARD:
 
 ## 2. Pasang aplikasi
 
+Di server:
+
 ```sh
-sudo apt install nginx certbot python3-venv sqlite3 git
+sudo apt install nginx certbot python3-venv sqlite3 rsync
 sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin japri
-sudo git clone <url-repo> /srv/japri
-cd /srv/japri/backend
-sudo rm -f .venv        # symlink lama yang ter-commit (JAPRI-97). Lewati jika sudah tidak ada
-sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
+sudo install -d -m 0755 /srv/japri
 ```
 
-Frontend: build di komputer pengembang atau CI (`cd frontend && npm ci && npm run build`), lalu salin `frontend/dist/` ke `/srv/japri/frontend/dist/`. Server tidak butuh Node.
+Di komputer pengembang (macOS atau Linux, butuh Node), dari clone repo ini. Blok yang sama dipakai untuk rilis berikutnya (bagian 8):
+
+```sh
+srv() { ssh -i ~/.ssh/<kunci> -o IdentitiesOnly=yes <user>@<server> "$@"; }
+git fetch origin && REV=$(git rev-parse --short origin/main)
+rm -rf /tmp/japri-rel && mkdir -p /tmp/japri-rel && git archive "$REV" | tar -x -C /tmp/japri-rel
+(cd /tmp/japri-rel/frontend && npm ci && npm run build)
+echo "$REV" > /tmp/japri-rel/REVISION
+# --no-xattrs: atribut file macOS tidak ikut. rsync --delete membuang file yang sudah dihapus dari repo, kecuali venv.
+COPYFILE_DISABLE=1 tar --no-xattrs -C /tmp/japri-rel --exclude ./frontend/node_modules -cf - . \
+  | srv 'set -e; rm -rf /tmp/japri-rel; mkdir /tmp/japri-rel; tar -x -C /tmp/japri-rel
+         sudo rsync -a --delete --chown=root:root --chmod=go-w --exclude /backend/.venv /tmp/japri-rel/ /srv/japri/
+         rm -rf /tmp/japri-rel; cat /srv/japri/REVISION'
+```
+
+Venv cukup dibuat sekali di server:
+
+```sh
+cd /srv/japri/backend
+sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
+```
 
 Kode di `/srv/japri` milik root; user `japri` hanya bisa membacanya. Dengan begitu, aplikasi yang disusupi tidak bisa mengubah kodenya sendiri.
 
@@ -81,14 +101,24 @@ sudo /srv/japri/deploy/japri-cli add-division --name "<Divisi>"
 sudo cp /srv/japri/deploy/systemd/* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now japri japri-backup.timer
+```
 
-# nginx: ganti japri.example.id di file conf, lalu ambil sertifikat
-sudo cp /srv/japri/deploy/nginx/japri.conf /etc/nginx/conf.d/japri.conf
-sudo certbot certonly --webroot -w /var/www/letsencrypt -d <domain>   # buat folder webroot dulu: sudo install -d /var/www/letsencrypt
+nginx dan sertifikat. Blok HTTPS butuh sertifikat yang sudah ada, jadi sertifikat pertama diambil dengan file sementara yang hanya berisi port 80. Jangan memakai `certbot --nginx`, karena perintah itu bisa mengubah file situs lain di server bersama. Pakai `reload`, bukan `restart`. Jika `nginx -t` gagal, hapus file `zz-japri` dan berhenti.
+
+```sh
+sudo install -d -m 0755 /var/www/letsencrypt
+printf '%s\n' 'server {' '    listen 80;' '    listen [::]:80;' '    server_name <domain>;' \
+  '    location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }' \
+  '    location / { return 301 https://$host$request_uri; }' '}' | sudo tee /etc/nginx/sites-available/zz-japri >/dev/null
+sudo ln -s /etc/nginx/sites-available/zz-japri /etc/nginx/sites-enabled/zz-japri
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot certonly --webroot -w /var/www/letsencrypt -d <domain> --deploy-hook "systemctl reload nginx"
+
+sed 's/japri\.example\.id/<domain>/g' /srv/japri/deploy/nginx/japri.conf | sudo tee /etc/nginx/sites-available/zz-japri >/dev/null
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Catatan: blok HTTPS butuh sertifikat yang sudah ada. Untuk sertifikat pertama, jalankan certbot saat blok `listen 443` masih dikomentari, atau pakai `certbot --nginx`.
+`--deploy-hook` membuat nginx memuat sertifikat baru setiap kali `certbot.timer` memperpanjangnya.
 
 Cek setelah deploy:
 
@@ -137,12 +167,12 @@ Uji pemulihan ini sekali setelah deploy pertama, lalu setiap beberapa bulan.
 ## 8. Rilis berikutnya
 
 ```sh
-sudo systemctl start japri-backup
-cd /srv/japri && sudo git pull
-sudo backend/.venv/bin/pip install -r backend/requirements.txt
-# salin frontend/dist baru
-sudo /srv/japri/deploy/japri-cli migrate
-sudo systemctl restart japri
+srv 'sudo systemctl start japri-backup'
+# lalu jalankan blok "Di komputer pengembang" di bagian 2: git archive, build, kirim
+srv 'set -e; sudo /srv/japri/backend/.venv/bin/pip install -q -r /srv/japri/backend/requirements.txt
+     sudo /srv/japri/deploy/japri-cli migrate; sudo systemctl restart japri; systemctl is-active japri'
 ```
+
+Bila `deploy/systemd/` atau `deploy/nginx/japri.conf` ikut berubah, salin ulang file itu, lalu jalankan `systemctl daemon-reload` atau `nginx -t && systemctl reload nginx`. Versi yang sedang berjalan tercatat di `/srv/japri/REVISION`.
 
 Jangan menjalankan `migrate-down` di produksi, karena perintah itu menghapus tabel.
