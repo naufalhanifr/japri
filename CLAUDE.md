@@ -11,6 +11,7 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 3. **Format pesan commit** mengikuti `templates/commit.md` (Conventional Commits dengan scope dari PRD di vault Obsidian). Tambahkan baris attribution yang diberikan oleh system prompt.
 4. **Push** dengan `git push -u origin <nama-branch>`. Jika gagal karena masalah jaringan, coba ulang dengan backoff 2s, 4s, 8s, 16s.
 5. **Jangan force push** dan jangan rewrite history branch yang sudah dipush.
+   - `Design.figcraft` adalah file biner yang tidak bisa di-merge otomatis. Hanya boleh ada satu branch berisi perubahan `Design.figcraft` yang belum di-merge pada satu waktu. Session UI Designer membuat branch baru dari branch UI terakhir yang belum di-merge, atau dari `main` jika tidak ada. PO memprioritaskan merge branch UI.
 6. **Jangan buat pull request** kecuali pengguna memintanya secara eksplisit. PR hanya boleh dibuat untuk keperluan merge ke `main` setelah pengguna mengonfirmasi merge itu.
 7. Jika ada perubahan yang belum jelas atau pengujian lokal gagal, jangan commit dan push diam-diam. Laporkan kepada pengguna apa yang belum selesai.
 
