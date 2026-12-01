@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import type { AdminBooking, TelegramMessage } from '../api/types'
+import { bookingActions, bookingStatusNote, bookingTimeRange, messageFailure, messageSummary, messageTitle } from './bookings'
+
+const b = (overrides: Partial<AdminBooking>) => ({ start_at: '2026-11-23T08:00:00+07:00', end_at: '2026-11-23T09:30:00+07:00', created_at: '2026-11-23T10:00:00+07:00', ...overrides }) as AdminBooking
+const m = (overrides: Partial<TelegramMessage>) =>
+  ({ kind: 'booking_created', status: 'sent', error_code: null, to_group: false, driver: { id: 1, name: 'Budi' }, booking: { id: 1, destination: 'Bandara', start_at: '' }, ...overrides }) as TelegramMessage
+
+describe('bookingActions', () => {
+  it('follows S5', () => {
+    expect(bookingActions(b({ status: 'dibatalkan' }))).toEqual([])
+    expect(bookingActions(b({ status: 'selesai' }))).toEqual(['edit'])
+    expect(bookingActions(b({ status: 'berjalan' }))).toEqual(['edit', 'cancel', 'complete'])
+    expect(bookingActions(b({ status: 'terjadwal' }))).toEqual(['edit', 'cancel'])
+    expect(bookingActions(b({ status: 'menunggu_konfirmasi' }))).toEqual(['edit', 'cancel'])
+  })
+})
+
+describe('bookingTimeRange', () => {
+  it('shows dates only for multi-day bookings', () => {
+    expect(bookingTimeRange(b({}))).toBe('08:00-09:30')
+    expect(bookingTimeRange(b({ start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }))).toBe('22 Nov 08:00 s.d. 24 Nov 17:00')
+  })
+})
+
+describe('bookingStatusNote', () => {
+  const now = Date.parse('2026-11-23T10:12:30+07:00')
+  it('counts waiting minutes and the day of a multi-day trip', () => {
+    expect(bookingStatusNote(b({ status: 'menunggu_konfirmasi' }), now, '2026-11-23')).toBe('Menunggu 12 menit')
+    expect(bookingStatusNote(b({ status: 'berjalan', start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }), now, '2026-11-23')).toBe('Hari ke-2 dari 3')
+    expect(bookingStatusNote(b({ status: 'berjalan' }), now, '2026-11-23')).toBeNull()
+  })
+})
+
+describe('Telegram log rows', () => {
+  it('names the group and the message kind', () => {
+    expect(messageTitle(m({ to_group: true }))).toBe('Grup · Grup Driver')
+    expect(messageSummary(m({ kind: 'booking_cancelled' }))).toBe('Jadwal dibatalkan · Bandara')
+    expect(messageSummary(m({ kind: 'booking_confirmed', to_group: true }))).toBe('Konfirmasi Budi · Bandara')
+  })
+  it('explains failures and links driver problems to Kelola driver', () => {
+    expect(messageFailure(m({}))).toBeNull()
+    expect(messageFailure(m({ status: 'failed', error_code: 'not_linked' }))?.fixInDrivers).toBe(true)
+    expect(messageFailure(m({ status: 'failed', error_code: 'forbidden' }))?.text).toMatch(/memblokir bot/)
+    expect(messageFailure(m({ status: 'failed', error_code: 'network' }))).toEqual({
+      text: 'Telegram atau jaringan sedang bermasalah. Pesan ini tidak dikirim ulang otomatis.',
+      fixInDrivers: false,
+    })
+  })
+})

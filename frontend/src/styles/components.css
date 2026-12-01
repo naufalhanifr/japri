@@ -240,6 +240,11 @@
 .badge--nonaktif { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 .badge--terhubung { background: var(--jp-sent-bg); color: var(--jp-sent-fg); }
 .badge--belum_terhubung { background: var(--jp-warn-bg); color: var(--jp-warn-fg); }
+.badge--menunggu_konfirmasi { background: var(--jp-pending-bg); color: var(--jp-pending-fg); }
+.badge--pesan_terkirim { background: var(--jp-sent-bg); color: var(--jp-sent-fg); }
+.badge--pesan_gagal { background: var(--jp-fail-bg); color: var(--jp-fail-fg); }
+.badge--pesan_menunggu { background: var(--jp-wait-bg); color: var(--jp-wait-fg); }
+.badge--pesan_tidak_dikirim { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 
 /* Avatar */
 .avatar {

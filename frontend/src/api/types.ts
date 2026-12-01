@@ -91,3 +91,51 @@ export interface AdminDriversData {
   items: AdminDriver[]
   summary: { running: number; standby: number; on_leave: number }
 }
+
+export type AdminBookingStatus = BookingStatus | 'menunggu_konfirmasi'
+
+export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
+  driver: PublicDriver & { is_active: boolean }
+  division_id: number
+  status: AdminBookingStatus
+  status_label: string
+  source: 'web' | 'telegram_group'
+  ack_at: string | null
+  created_by: { id: number; name: string } | null
+  created_at: string
+  updated_at: string
+  completed_at: string | null
+  cancelled_at: string | null
+  telegram: { status: string; error_code: string | null } | null
+}
+
+export interface AdminBookingsPage {
+  items: AdminBooking[]
+  page: number
+  page_size: number
+  total: number
+}
+
+export type TelegramMessageStatus = 'pending' | 'sent' | 'failed' | 'skipped'
+
+export interface TelegramMessage {
+  id: number
+  kind: string
+  status: TelegramMessageStatus
+  error_code: string | null
+  error_detail: string | null
+  attempts: number
+  to_group: boolean
+  driver: { id: number; name: string } | null
+  booking: { id: number; destination: string; start_at: string } | null
+  created_at: string
+  sent_at: string | null
+}
+
+export interface TelegramMessagesPage {
+  items: TelegramMessage[]
+  page: number
+  page_size: number
+  total: number
+  failed_count: number
+}

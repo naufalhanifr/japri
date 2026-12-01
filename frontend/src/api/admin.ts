@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from './client'
-import type { AdminDriver, AdminDriversData, AdminProfile } from './types'
+import type { AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -91,4 +91,16 @@ export interface TelegramLink {
 
 export function createTelegramLink(driverId: number): Promise<TelegramLink> {
   return adminRequest(`/api/admin/drivers/${driverId}/telegram-link`, { method: 'POST' })
+}
+
+export function fetchAdminBookings(range: { start: string; end: string }, signal?: AbortSignal): Promise<AdminBookingsPage> {
+  const params: Record<string, string> =
+    range.start === range.end ? { date: range.start, page_size: '100' } : { from: range.start, to: range.end, page_size: '100' }
+  return adminRequest('/api/admin/bookings', { params, signal })
+}
+
+export function fetchTelegramMessages(onlyFailed: boolean, pageSize: number, signal?: AbortSignal): Promise<TelegramMessagesPage> {
+  const params: Record<string, string> = { page_size: String(pageSize) }
+  if (onlyFailed) params.status = 'failed'
+  return adminRequest('/api/admin/telegram-messages', { params, signal })
 }

@@ -341,3 +341,199 @@
   font-size: var(--jp-font-caption);
   font-weight: var(--jp-weight-medium);
 }
+
+/* S5 Booking */
+.booking-layout__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-5);
+  min-width: 0;
+}
+
+.panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--jp-space-3);
+}
+
+.panel__meta,
+.booking-table__sub {
+  display: block;
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+}
+
+.booking-table__warn {
+  display: block;
+  margin-top: var(--jp-space-1);
+  color: var(--jp-overdue-fg);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+}
+
+.state-panel--flat {
+  border: 0;
+  padding: var(--jp-space-8) var(--jp-space-4);
+}
+
+.booking-table-wrap {
+  overflow-x: auto;
+}
+
+.booking-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--jp-line);
+  border-radius: var(--jp-radius-control);
+}
+
+.booking-table th {
+  padding: var(--jp-space-2) var(--jp-space-3);
+  border-bottom: 1px solid var(--jp-line);
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  font-weight: var(--jp-weight-regular);
+  text-align: left;
+}
+
+.booking-table td {
+  padding: var(--jp-space-3);
+  border-bottom: 1px solid var(--jp-line);
+  vertical-align: middle;
+}
+
+.booking-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.booking-table tr.is-overdue td {
+  background: var(--jp-overdue-row);
+}
+
+.booking-table__time {
+  font-weight: var(--jp-weight-medium);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .booking-table__actions {
+    flex-wrap: nowrap;
+  }
+}
+
+.booking-table__badges,
+.booking-table__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jp-space-1) var(--jp-space-2);
+}
+
+/* Mobile (S5 375): tiap booking menjadi blok ringkas: jam, status, tujuan, lalu driver dan pemesan. */
+@media (max-width: 639px) {
+  .booking-table,
+  .booking-table tbody {
+    display: block;
+    border: 0;
+  }
+
+  .booking-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .booking-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jp-space-1) 0;
+    padding: var(--jp-space-3);
+    border-bottom: 1px solid var(--jp-line);
+  }
+
+  .booking-table tr.is-overdue {
+    background: var(--jp-overdue-row);
+  }
+
+  .booking-table td,
+  .booking-table tr.is-overdue td {
+    flex: 0 0 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .booking-table td[data-label="Jam"] { order: 1; }
+  .booking-table td[data-label="Status"] { order: 2; }
+  .booking-table td[data-label="Tujuan"] { order: 3; font-weight: var(--jp-weight-medium); }
+  .booking-table td[data-label="Aksi"] { order: 6; margin-top: var(--jp-space-2); }
+
+  .booking-table td[data-label="Driver"],
+  .booking-table td[data-label="Pemesan"] {
+    flex: 0 1 auto;
+    order: 4;
+    color: var(--jp-ink2);
+    font-size: var(--jp-font-caption);
+    line-height: var(--jp-font-line-caption);
+  }
+
+  .booking-table td[data-label="Pemesan"] { order: 5; }
+  .booking-table td[data-label="Pemesan"]::before { content: "\00a0· Pemesan "; }
+  .booking-table td[data-label="Pemesan"] .booking-table__sub { display: inline; }
+  .booking-table td[data-label="Pemesan"] .booking-table__sub::before { content: " ("; }
+  .booking-table td[data-label="Pemesan"] .booking-table__sub::after { content: ")"; }
+  .booking-table td[data-label="Tujuan"] .booking-table__warn { font-weight: var(--jp-weight-regular); }
+  .booking-table__division-word { display: none; }
+}
+
+/* Log Telegram */
+.log-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--jp-space-3);
+  padding: var(--jp-space-3) 0;
+  border-bottom: 1px solid var(--jp-line);
+}
+
+.log-item:last-child {
+  border-bottom: 0;
+}
+
+.log-item__title {
+  font-weight: var(--jp-weight-medium);
+}
+
+.log-item__meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--jp-space-1);
+}
+
+.log-item__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jp-space-1);
+  margin-top: var(--jp-space-2);
+  font-weight: var(--jp-weight-medium);
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .booking-table th,
+  .booking-table td {
+    padding-inline: var(--jp-space-2);
+  }
+}
