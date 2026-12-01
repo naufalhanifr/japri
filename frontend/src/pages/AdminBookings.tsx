@@ -32,8 +32,12 @@ export function AdminBookings() {
   const divisions = useResource('divisions', fetchDivisions)
   const toast = useToast()
   const [logVersion, setLogVersion] = useState(0)
-  // shortcut: aksi baris belum membuka apa pun; S6 dan S7 menyusul di JAPRI-81 dan 82.
-  const [, setPending] = useState<{ action: BookingAction; booking: AdminBooking } | null>(null)
+  // shortcut: Batalkan dan Tandai selesai belum membuka apa pun; S7 menyusul di JAPRI-82.
+  const [pending, setPending] = useState<{ action: BookingAction; booking: AdminBooking } | null>(null)
+  const refresh = () => {
+    schedule.reload()
+    setLogVersion((n) => n + 1)
+  }
 
   const change = (next: Selection) => {
     const params = selectionToSearch(next)
@@ -60,8 +64,7 @@ export function AdminBookings() {
               today={today}
               onSaved={() => {
                 toast('Booking disimpan')
-                schedule.reload()
-                setLogVersion((n) => n + 1)
+                refresh()
               }}
             />
           )
@@ -110,6 +113,22 @@ export function AdminBookings() {
           <TelegramLog version={logVersion} />
         </div>
       </div>
+
+      {pending?.action === 'edit' && drivers.state.status === 'ready' && divisions.state.status === 'ready' && (
+        <BookingForm
+          key={pending.booking.id}
+          booking={pending.booking}
+          drivers={bookable(drivers.state.data.items)}
+          divisions={divisions.state.data.items}
+          today={today}
+          onSaved={() => {
+            setPending(null)
+            toast('Perubahan tersimpan')
+            refresh()
+          }}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </main>
   )
 }

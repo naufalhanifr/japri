@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bookingPayload, emptyBooking, previewLines, scheduleComplete, validateBooking, type BookingFormValues } from './bookingForm'
+import { bookingPayload, changedBookingFields, changeLabels, emptyBooking, previewLines, scheduleComplete, validateBooking, valuesFromBooking, type BookingFormValues } from './bookingForm'
 
 const filled: BookingFormValues = {
   ...emptyBooking('2026-11-23'),
@@ -56,5 +56,29 @@ describe('previewLines', () => {
     expect(previewLines({ ...filled, multi_day: true, end_date: '2026-11-25', start_time: '08:00', end_time: '17:00' }, '')[0]).toBe(
       'Senin, 23 Nov 08:00 - Rabu, 25 Nov 17:00',
     )
+  })
+})
+
+describe('editing helpers', () => {
+  const source = {
+    driver: { id: 3 },
+    requester_name: 'Sari',
+    division_id: 2,
+    destination: 'Bandara',
+    notes: null,
+    schedule_type: 'per_jam' as const,
+    start_at: '2026-11-23T13:00:00+07:00',
+    end_at: '2026-11-23T16:00:00+07:00',
+  }
+  it('fills the form from a booking', () => {
+    expect(valuesFromBooking(source)).toMatchObject({ driver_id: '3', start_date: '2026-11-23', end_date: '2026-11-23', start_time: '13:00', end_time: '16:00', multi_day: false, notes: '' })
+    expect(valuesFromBooking({ ...source, end_at: '2026-11-25T08:00:00+07:00' }).multi_day).toBe(true)
+  })
+  it('sends only changed fields and labels them like the server', () => {
+    const original = valuesFromBooking(source)
+    const changes = changedBookingFields({ ...original, end_time: '17:30', destination: 'Halim' }, original)
+    expect(changes).toEqual({ end_time: '17:30', destination: 'Halim' })
+    expect(changeLabels(changes)).toEqual(['Tujuan', 'Jadwal'])
+    expect(changedBookingFields(original, original)).toEqual({})
   })
 })

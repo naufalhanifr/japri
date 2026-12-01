@@ -141,3 +141,7 @@ export interface BookingSaved {
 export function createBooking(body: BookingBody): Promise<BookingSaved> {
   return adminRequest('/api/admin/bookings', { method: 'POST', body })
 }
+
+export function updateBooking(id: number, changes: Partial<BookingBody>): Promise<BookingSaved> {
+  return adminRequest(`/api/admin/bookings/${id}`, { method: 'PATCH', body: changes })
+}

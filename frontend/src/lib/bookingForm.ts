@@ -74,18 +74,78 @@ export const scheduleComplete = (v: BookingFormValues) =>
   Boolean(v.driver_id && v.start_date && endDate(v) && v.start_time && v.end_time) &&
   (v.start_date !== endDate(v) || v.end_time > v.start_time)
 
+// "Senin, 23 Nov": hari lengkap, bulan tiga huruf, tanpa tahun (S5, S6).
+export const shortDay = (date: string) => formatLongDate(date).replace(/ \d{4}$/, '').replace(/(\d+ \w{3})\w*$/, '$1')
+
 // Baris pratinjau pesan Telegram "Jadwal baru" di S5. Hari dan tanggal tanpa tahun, seperti layar.
 export function previewLines(v: BookingFormValues, divisionName: string): string[] {
-  const day = (date: string) => formatLongDate(date).replace(/ \d{4}$/, '')
-  const short = (date: string) => day(date).replace(/(\d+ \w{3})\w*$/, '$1')
   const end = endDate(v)
   const when =
     v.start_date === end
-      ? `${short(v.start_date)} · ${v.start_time}-${v.end_time}`
-      : `${short(v.start_date)} ${v.start_time} - ${short(end)} ${v.end_time}`
+      ? `${shortDay(v.start_date)} · ${v.start_time}-${v.end_time}`
+      : `${shortDay(v.start_date)} ${v.start_time} - ${shortDay(end)} ${v.end_time}`
   const lines = [v.schedule_type === 'full_day' ? `Full day · ${when}` : when]
   lines.push(`Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`)
   lines.push(`Tujuan: ${v.destination.trim()}`)
   if (v.notes.trim()) lines.push(`Catatan: ${v.notes.trim()}`)
   return lines
+}
+
+export interface BookingSource {
+  driver: { id: number }
+  requester_name: string
+  division_id: number
+  destination: string
+  notes: string | null
+  schedule_type: 'per_jam' | 'full_day'
+  start_at: string
+  end_at: string
+}
+
+const datePart = (iso: string) => iso.slice(0, 10)
+const timePart = (iso: string) => iso.slice(11, 16)
+
+// Waktu API sudah WIB (+07:00), jadi tanggal dan jam bisa diambil langsung dari teksnya.
+export function valuesFromBooking(b: BookingSource): BookingFormValues {
+  return {
+    driver_id: String(b.driver.id),
+    requester_name: b.requester_name,
+    division_id: String(b.division_id),
+    schedule_type: b.schedule_type,
+    multi_day: datePart(b.start_at) !== datePart(b.end_at),
+    start_date: datePart(b.start_at),
+    end_date: datePart(b.end_at),
+    start_time: timePart(b.start_at),
+    end_time: timePart(b.end_at),
+    destination: b.destination,
+    notes: b.notes ?? '',
+  }
+}
+
+type Payload = ReturnType<typeof bookingPayload>
+
+// Field PATCH yang berubah. Field jadwal yang tidak dikirim memakai nilai lama di server.
+export function changedBookingFields(values: BookingFormValues, original: BookingFormValues): Partial<Payload> {
+  const next = bookingPayload(values)
+  const before = bookingPayload(original)
+  return Object.fromEntries(
+    (Object.keys(next) as (keyof Payload)[]).filter((k) => next[k] !== before[k]).map((k) => [k, next[k]]),
+  ) as Partial<Payload>
+}
+
+// Sama dengan FIELD_LABELS di backend/app/messages.py, untuk baris "Berubah:" di pratinjau T3.
+const CHANGE_LABELS: Partial<Record<keyof Payload, string>> = {
+  requester_name: 'Pemesan',
+  division_id: 'Divisi',
+  destination: 'Tujuan',
+  notes: 'Catatan',
+  schedule_type: 'Jenis jadwal',
+  start_date: 'Jadwal',
+  end_date: 'Jadwal',
+  start_time: 'Jadwal',
+  end_time: 'Jadwal',
+}
+
+export function changeLabels(changes: Partial<Payload>): string[] {
+  return [...new Set((Object.keys(changes) as (keyof Payload)[]).map((k) => CHANGE_LABELS[k]).filter((l): l is string => Boolean(l)))]
 }
