@@ -48,7 +48,8 @@
   --jp-now: var(--destructive);
   --jp-disabled-fg: var(--muted-foreground);
   --jp-disabled-bg: var(--muted);
-  --jp-field-off: var(--muted);
+  /* Teks sekunder di atas --muted penuh hanya 4.34:1; setengahnya 4.54:1. */
+  --jp-field-off: color-mix(in oklch, var(--muted) 50%, var(--background));
   --jp-info-line: var(--border);
   --jp-warn-line: #f0d48a;
   --jp-fail-line: #f2b8b5;
