@@ -8,7 +8,7 @@ Server tujuan belum ditentukan. Panduan ini memakai asumsi ARD:
 
 - Satu server Linux dengan systemd (Debian 12 atau Ubuntu 22.04/24.04), punya IP publik dan nama domain. Webhook Telegram wajib bisa dijangkau dari internet lewat HTTPS.
 - nginx 1.18 atau lebih baru di depan, sertifikat dari Let's Encrypt (certbot).
-- Satu proses uvicorn di `127.0.0.1:8000`, tanpa `--workers`.
+- Satu proses uvicorn di `127.0.0.1:8010`, tanpa `--workers`.
 - SQLite di `/var/lib/japri/japri.db`, backup di `/var/backups/japri` pada disk yang sama (lihat bagian 7 untuk salinan di luar server).
 - Kode di `/srv/japri` (clone repo ini), Python 3.12 atau lebih baru, user sistem `japri`.
 
@@ -96,8 +96,8 @@ Cek setelah deploy:
 curl -sI https://<domain>/ | grep -iE 'strict-transport|content-security|x-frame'   # header ada
 curl -s https://<domain>/api/public/drivers                                          # 200 JSON
 curl -s -o /dev/null -w '%{http_code}\n' https://<domain>/docs                       # 404
-curl -s -o /dev/null -w '%{http_code}\n' http://<ip-server>:8000/                    # gagal terhubung (hanya localhost)
-sudo ss -ltnp | grep 8000                                                            # 127.0.0.1:8000 saja
+curl -s -o /dev/null -w '%{http_code}\n' http://<ip-server>:8010/                    # gagal terhubung (hanya localhost)
+sudo ss -ltnp | grep 8010                                                            # 127.0.0.1:8010 saja
 ```
 
 ## 6. Opsi pembatasan akses kantor (perlu keputusan pengguna)

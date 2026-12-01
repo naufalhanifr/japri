@@ -11,7 +11,7 @@ WorkingDirectory=/srv/japri/backend
 EnvironmentFile=/etc/japri/japri.env
 # Satu proses tanpa --workers: worker outbox hidup di proses ini (ARD ADR-002).
 # Hanya localhost: semua akses lewat nginx. --no-proxy-headers: IP klien hanya dari X-Real-IP (deps.client_ip).
-ExecStart=/srv/japri/backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers --no-server-header --no-access-log
+ExecStart=/srv/japri/backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8010 --no-proxy-headers --no-server-header --no-access-log
 Restart=on-failure
 RestartSec=5
 
