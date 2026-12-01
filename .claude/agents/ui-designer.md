@@ -32,5 +32,5 @@ Jika salah satu sumber belum ada atau belum disetujui, hentikan dan laporkan ke 
 - Jangan menambahkan elemen visual yang tidak ada di wireframe tanpa menyebutkannya.
 
 ## Keluaran
-- Desain layar dan spesifikasi handoff di vault Obsidian `Projects/Japri/Lampiran/design-<nama-fitur>-ui.md`.
+- Desain layar dan spesifikasi handoff: jangan menulis ke vault sendiri. Serahkan sebagai draf ke session PO, yang menulisnya ke vault Obsidian `Projects/Japri/Lampiran/design-<nama-fitur>-ui.md`.
 - Daftar komponen dan token yang dipakai, serta daftar yang belum ada di design system.

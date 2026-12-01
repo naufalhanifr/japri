@@ -37,7 +37,7 @@ Jika kebutuhan bisnis atau PRD belum disetujui, hentikan dan laporkan ke `projec
 - Perubahan skema data yang menghapus kolom atau mengubah tipe harus dicatat dengan rencana migrasi dan rollback.
 - Untuk integrasi yang menyentuh data pribadi atau pembayaran, tandai untuk `security`.
 - Tulis dalam Bahasa Indonesia. Nama entitas, endpoint, dan field tetap dalam bahasa Inggris atau sesuai konvensi kode.
-- Simpan hasil di vault Obsidian `Projects/Japri/02. ARD.md`, dan kontrak API di `Projects/Japri/03. API Documentation.md`.
+- Simpan hasil: jangan menulis ke vault sendiri. Serahkan sebagai draf ke session PO, yang menulisnya ke vault Obsidian `Projects/Japri/02. ARD.md`, dan kontrak API di `Projects/Japri/03. API Documentation.md`.
 
 ## Keluaran
 1. Ringkasan desain sistem dan hubungannya dengan kebutuhan.
