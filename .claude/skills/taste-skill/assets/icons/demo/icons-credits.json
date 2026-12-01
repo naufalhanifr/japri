@@ -8404,17 +8404,6 @@
     "trademark": false
   },
   {
-    "file": "ui-paperclip.svg",
-    "icon": "ui:paperclip",
-    "name": "Paperclip",
-    "kind": "line",
-    "source": "@iconify-json/lucide@1.2.100",
-    "author": "Lucide Contributors",
-    "licence": "ISC",
-    "url": "https://github.com/lucide-icons/lucide",
-    "trademark": false
-  },
-  {
     "file": "ui-pause.svg",
     "icon": "ui:pause",
     "name": "Pause",

@@ -5120,13 +5120,6 @@
    ]
   },
   {
-   "id": "paperclip",
-   "tags": [
-    "actions",
-    "files"
-   ]
-  },
-  {
    "id": "send",
    "tags": [
     "actions"
