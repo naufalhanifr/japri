@@ -9,7 +9,7 @@
   },
   "status": "active",
   "verifiedAt": "2026-08-13",
-  "iconCount": 1512,
+  "iconCount": 1511,
   "weights": [
     "thin",
     "light",
@@ -21818,28 +21818,6 @@
       "updatedIn": 1.4,
       "clientImport": "import { PaperPlaneTilt } from \"@phosphor-icons/react\"",
       "ssrImport": "import { PaperPlaneTilt } from \"@phosphor-icons/react/ssr\""
-    },
-    {
-      "name": "paperclip",
-      "component": "Paperclip",
-      "codepoint": 58266,
-      "categories": [
-        "communications",
-        "editor",
-        "objects",
-        "office"
-      ],
-      "figmaCategory": "office & editing",
-      "tags": [
-        "attachments",
-        "email",
-        "mail",
-        "office"
-      ],
-      "publishedIn": 1,
-      "updatedIn": 1,
-      "clientImport": "import { Paperclip } from \"@phosphor-icons/react\"",
-      "ssrImport": "import { Paperclip } from \"@phosphor-icons/react/ssr\""
     },
     {
       "name": "paperclip-horizontal",
