@@ -231,3 +231,41 @@
     flex-direction: column-reverse;
   }
 }
+
+/* S9 Form driver */
+.driver-form {
+  overflow-y: auto;
+}
+
+.field__hint {
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+}
+
+.field__affix {
+  position: relative;
+  display: flex;
+}
+
+.field__affix > span {
+  position: absolute;
+  top: 50%;
+  left: var(--jp-space-3);
+  transform: translateY(-50%);
+  color: var(--jp-ink2);
+  pointer-events: none;
+}
+
+.field__affix .field__input {
+  flex: 1;
+  min-width: 0;
+  padding-left: calc(var(--jp-space-3) + 10px);
+}
+
+@media (max-width: 639px) {
+  /* Di bawah 16 px, iOS memperbesar halaman saat isian difokus (07 Sistem Visual). */
+  .driver-form .field__input {
+    font-size: 16px;
+  }
+}

@@ -6,8 +6,10 @@ import { Avatar } from '../components/Avatar'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
+import { DriverFormDialog } from '../components/DriverFormDialog'
 import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
+import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
 import {
@@ -31,11 +33,12 @@ export function AdminDrivers() {
   usePageTitle('Kelola driver')
   const { state, reload } = useResource('drivers', fetchAdminDrivers)
   const [search, setSearch] = useSearchParams()
-  // shortcut: Tambah, Ubah, dan Telegram belum membuka apa pun; S9 dan S10 menyusul di JAPRI-77 dan 78.
+  // shortcut: aksi Telegram belum membuka apa pun; S10 menyusul di JAPRI-78.
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [changeError, setChangeError] = useState<string | null>(null)
   const [activateError, setActivateError] = useState(false)
+  const toast = useToast()
 
   const drivers = state.status === 'ready' ? state.data.items : []
   const unlinked = drivers.filter(needsTelegram)
@@ -141,6 +144,19 @@ export function AdminDrivers() {
             ))}
           </ul>
         </>
+      )}
+
+      {(pending?.action === 'create' || pending?.action === 'edit') && (
+        <DriverFormDialog
+          driver={pending.driver}
+          drivers={drivers}
+          onSaved={(_saved, created) => {
+            close()
+            reload()
+            toast(created ? 'Driver tersimpan. Buat tautan Telegram sekarang?' : 'Perubahan tersimpan.')
+          }}
+          onCancel={close}
+        />
       )}
 
       {pending?.driver && pending.action !== 'create' && isConfirmedStatus(pending.action) && (

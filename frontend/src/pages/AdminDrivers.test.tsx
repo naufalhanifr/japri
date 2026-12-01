@@ -151,3 +151,106 @@ describe('Konfirmasi status driver (S11)', () => {
     await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/admin/drivers/3', body: { is_active: true } }))
   })
 })
+
+describe('Form driver (S9)', () => {
+  const budi = adminDriver(1, { name: 'Budi Santoso', command_alias: 'budi', vehicle_plate: 'B 2418 KJD' })
+
+  function stubServer(write: () => Response = () => json({ ...budi, id: 9, warnings: [] }, 201)) {
+    const calls: { method: string; path: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        calls.push({ method, path: new URL(String(input), 'http://x').pathname, body: init?.body ? JSON.parse(String(init.body)) : null })
+        return method === 'GET' ? list([budi]) : write()
+      }),
+    )
+    return calls
+  }
+
+  async function openCreate() {
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Tambah driver' }))[0])
+    return screen.getByRole('dialog', { name: 'Tambah driver' })
+  }
+
+  it('suggests the code from the name, warns about a duplicate plate, and lets the server pick the final code', async () => {
+    const calls = stubServer()
+    renderAt()
+    const dialog = await openCreate()
+    await userEvent.type(within(dialog).getByLabelText('Nama driver'), 'Hari Wibowo')
+    expect(within(dialog).getByLabelText('Kode perintah grup Telegram')).toHaveValue('hari_wibowo')
+    await userEvent.type(within(dialog).getByLabelText('Nomor kontak'), '0812 0000 0109')
+    await userEvent.type(within(dialog).getByLabelText('Jenis kendaraan'), 'Toyota Avanza')
+    await userEvent.type(within(dialog).getByLabelText('Plat nomor'), 'b 2418 kjd')
+    expect(within(dialog).getByText(/Plat nomor sama dengan Budi Santoso/)).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan driver' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
+      name: 'Hari Wibowo',
+      phone: '0812 0000 0109',
+      vehicle_type: 'Toyota Avanza',
+      vehicle_plate: 'b 2418 kjd',
+    })
+  })
+
+  it('validates before sending and shows a taken code from the server on its field', async () => {
+    const calls = stubServer(() => json({ error: { code: 'alias_taken', message: 'x', details: null } }, 422))
+    renderAt()
+    const dialog = await openCreate()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan driver' }))
+    expect(within(dialog).getByText('Nama driver wajib diisi.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Plat nomor wajib diisi.')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Nama driver')).toHaveFocus()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+
+    await userEvent.type(within(dialog).getByLabelText('Nama driver'), 'Budi Hartono')
+    await userEvent.clear(within(dialog).getByLabelText('Kode perintah grup Telegram'))
+    await userEvent.type(within(dialog).getByLabelText('Kode perintah grup Telegram'), 'budi')
+    await userEvent.type(within(dialog).getByLabelText('Nomor kontak'), '081200000111')
+    await userEvent.type(within(dialog).getByLabelText('Jenis kendaraan'), 'Avanza')
+    await userEvent.type(within(dialog).getByLabelText('Plat nomor'), 'B 1 X')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan driver' }))
+    expect(await within(dialog).findByText('Kode /budi sudah dipakai driver lain. Pilih kode lain.')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ command_alias: 'budi' })
+  })
+
+  it('keeps the input and shows the failure banner when saving fails', async () => {
+    stubServer(() => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500))
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah driver' })
+    await userEvent.clear(within(dialog).getByLabelText('Jenis kendaraan'))
+    await userEvent.type(within(dialog).getByLabelText('Jenis kendaraan'), 'Toyota Innova Zenix')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await within(dialog).findByText('Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Jenis kendaraan')).toHaveValue('Toyota Innova Zenix')
+  })
+
+  it('patches only the changed fields when editing', async () => {
+    const calls = stubServer(() => json({ ...budi, warnings: [] }))
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah driver' })
+    expect(within(dialog).getByText(/Mengubah kode membuat perintah lama/)).toBeInTheDocument()
+    await userEvent.clear(within(dialog).getByLabelText('Nama driver'))
+    await userEvent.type(within(dialog).getByLabelText('Nama driver'), 'Budi S.')
+    expect(within(dialog).getByLabelText('Kode perintah grup Telegram')).toHaveValue('budi')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.find((c) => c.method === 'PATCH')).toEqual({ method: 'PATCH', path: '/api/admin/drivers/1', body: { name: 'Budi S.' } })
+  })
+})
+
+describe('Form driver (S9), plat saat mengubah', () => {
+  it('warns about a shared plate only when the plate changes', async () => {
+    const a = adminDriver(1, { name: 'Budi Santoso', vehicle_plate: 'B 2418 KJD' })
+    const b = adminDriver(2, { name: 'Joko Susilo', vehicle_plate: 'B 2418 KJD' })
+    stubApi(() => list([a, b]))
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah driver' })
+    expect(within(dialog).getByLabelText('Nomor kontak')).toHaveValue('0812 0000 0101')
+    expect(within(dialog).queryByText('Plat nomor sama')).not.toBeInTheDocument()
+  })
+})
