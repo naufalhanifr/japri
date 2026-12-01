@@ -1,6 +1,6 @@
 # Debug Report: [Judul Singkat Error]
 
-> Acuan: `templates/prd.md`. Gejala dibandingkan dengan FR atau NFR yang terdampak di PRD, supaya jelas bagian mana dari perilaku yang diharapkan yang dilanggar.
+> Acuan: PRD di vault Obsidian (`Projects/Japri/01. PRD.md`). Gejala dibandingkan dengan FR atau NFR yang terdampak di PRD, supaya jelas bagian mana dari perilaku yang diharapkan yang dilanggar.
 
 | | |
 |---|---|

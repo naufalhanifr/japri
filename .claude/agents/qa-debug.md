@@ -30,5 +30,5 @@ Gunakan `templates/debug-error.md` untuk laporan debug. Isi setiap bagian dengan
 - Jika error berkaitan dengan kebocoran data atau akses tidak sah, eskalasi ke `security`.
 
 ## Keluaran
-- Laporan debug di `docs/debug/<tanggal>-<ringkasan>.md` mengikuti template.
+- Laporan debug di vault Obsidian `Projects/Japri/Lampiran/debug-<tanggal>-<ringkasan>.md` mengikuti template.
 - Untuk rencana uji: daftar skenario positif, negatif, dan kasus tepi, dengan hasil yang diharapkan.
