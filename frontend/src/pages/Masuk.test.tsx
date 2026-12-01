@@ -151,12 +151,15 @@ describe('S4 Login admin', () => {
   })
 
   it('unlocks the button when the wait time is over', async () => {
+    // shouldAdvanceTime keeps userEvent and findBy* running; the 2 s wait is skipped by hand.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     stubServer({ login: () => apiError(429, 'too_many_attempts', { 'Retry-After': '2' }) })
     renderApp()
     await fillAndSubmit()
     await screen.findByText('Terlalu banyak percobaan')
     expect(screen.getByRole('button', { name: 'Login' })).toBeDisabled()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled(), { timeout: 4000 })
+    act(() => vi.advanceTimersByTime(3000))
+    expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled()
   })
 
   it('keeps the email on a server error', async () => {
