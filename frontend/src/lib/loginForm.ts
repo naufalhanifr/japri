@@ -9,7 +9,7 @@ export function validateLogin(email: string, password: string): LoginErrors {
   const errors: LoginErrors = {}
   const trimmed = email.trim()
   if (!trimmed) errors.email = 'Email wajib diisi.'
-  else if (!EMAIL_PATTERN.test(trimmed)) errors.email = 'Format email tidak valid. Contoh: nama@perusahaan.id'
+  else if (!EMAIL_PATTERN.test(trimmed)) errors.email = 'Format email tidak valid. Contoh: nama@contoh.id'
   if (!password) errors.password = 'Password wajib diisi.'
   return errors
 }

@@ -86,22 +86,22 @@ export function Masuk() {
         </div>
 
         {locationState.expired === true && !failure && (
-          <Banner tone="warning" icon="scheduled" title="Sesi berakhir, silakan login lagi.">
-            Isian yang belum disimpan tidak ikut tersimpan.
+          <Banner tone="warning" icon="scheduled" title="Sesi berakhir">
+            Sesi berakhir, silakan login lagi. Isian yang belum disimpan tidak ikut tersimpan.
           </Banner>
         )}
         {failure?.kind === 'invalid' && (
-          <Banner tone="danger" title="Email atau password salah.">Periksa isian Anda, lalu coba lagi.</Banner>
+          <Banner tone="danger" title="Login gagal">Email atau password salah. Periksa isian Anda, lalu coba lagi.</Banner>
         )}
         {failure?.kind === 'rate_limited' && (
-          <Banner tone="danger" title="Terlalu banyak percobaan.">
+          <Banner tone="danger" title="Terlalu banyak percobaan">
             {waitUntil === null || waitSeconds > 0
-              ? `Coba lagi dalam ${waitUntil === null ? 'beberapa menit' : waitLabel(waitSeconds)}.`
-              : 'Anda bisa mencoba masuk lagi.'}
+              ? `Terlalu banyak percobaan. Coba lagi dalam ${waitUntil === null ? 'beberapa menit' : waitLabel(waitSeconds)}.`
+              : 'Anda bisa mencoba login lagi.'}
           </Banner>
         )}
         {failure?.kind === 'failed' && (
-          <Banner tone="danger" icon="offline" title="Login belum bisa diproses.">Periksa koneksi, lalu coba lagi.</Banner>
+          <Banner tone="danger" icon="offline" title="Login belum bisa diproses">Login belum bisa diproses. Periksa koneksi, lalu coba lagi.</Banner>
         )}
 
         <div className="field">
@@ -113,7 +113,6 @@ export function Masuk() {
             type="email"
             className="field__input"
             autoComplete="username"
-            placeholder="nama@perusahaan.id"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             aria-invalid={errors.email ? true : undefined}
@@ -146,7 +145,7 @@ export function Masuk() {
               Memproses...
             </>
           ) : (
-            'Masuk'
+            'Login'
           )}
         </Button>
         <Link to="/" className="text-link auth-card__back">Kembali ke Dashboard</Link>

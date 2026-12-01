@@ -72,7 +72,7 @@ async function fillAndSubmit(email = 'admin@contoh.id', password = 'rahasia-bena
   const user = userEvent.setup()
   await user.type(await screen.findByLabelText('Email'), email)
   await user.type(screen.getByLabelText('Password'), password)
-  await user.click(screen.getByRole('button', { name: 'Masuk' }))
+  await user.click(screen.getByRole('button', { name: 'Login' }))
   return user
 }
 
@@ -99,7 +99,7 @@ describe('S4 Login admin', () => {
     renderApp()
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Email'), 'admin@contoh')
-    await user.click(screen.getByRole('button', { name: 'Masuk' }))
+    await user.click(screen.getByRole('button', { name: 'Login' }))
     expect(screen.getByText(/Format email tidak valid/)).toBeInTheDocument()
     expect(screen.getByText('Password wajib diisi.')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toBeInvalid()
@@ -132,7 +132,7 @@ describe('S4 Login admin', () => {
     renderApp()
     await fillAndSubmit('admin@contoh.id', 'salah-sekali')
 
-    expect(await screen.findByText('Email atau password salah.')).toBeInTheDocument()
+    expect(await screen.findByText('Login gagal')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
     expect(screen.getByLabelText('Password')).toHaveValue('')
     expect(screen.getByLabelText('Password')).toHaveFocus()
@@ -144,9 +144,9 @@ describe('S4 Login admin', () => {
     renderApp()
     await fillAndSubmit()
 
-    expect(await screen.findByText('Terlalu banyak percobaan.')).toBeInTheDocument()
-    expect(screen.getByText('Coba lagi dalam 2 menit.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled()
+    expect(await screen.findByText('Terlalu banyak percobaan')).toBeInTheDocument()
+    expect(screen.getByText('Terlalu banyak percobaan. Coba lagi dalam 2 menit.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Login' })).toBeDisabled()
     expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
   })
 
@@ -154,9 +154,9 @@ describe('S4 Login admin', () => {
     stubServer({ login: () => apiError(429, 'too_many_attempts', { 'Retry-After': '2' }) })
     renderApp()
     await fillAndSubmit()
-    await screen.findByText('Terlalu banyak percobaan.')
-    expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Masuk' })).toBeEnabled(), { timeout: 4000 })
+    await screen.findByText('Terlalu banyak percobaan')
+    expect(screen.getByRole('button', { name: 'Login' })).toBeDisabled()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled(), { timeout: 4000 })
   })
 
   it('keeps the email on a server error', async () => {
@@ -164,9 +164,9 @@ describe('S4 Login admin', () => {
     renderApp()
     await fillAndSubmit('admin@contoh.id', 'rahasia')
 
-    expect(await screen.findByText('Login belum bisa diproses.')).toBeInTheDocument()
+    expect(await screen.findByText('Login belum bisa diproses')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
-    expect(screen.getByRole('button', { name: 'Masuk' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled()
   })
 
   it('keeps the email when the network is down', async () => {
@@ -178,8 +178,8 @@ describe('S4 Login admin', () => {
     vi.mocked(fetch).mockImplementation(async () => {
       throw new TypeError('Failed to fetch')
     })
-    await user.click(screen.getByRole('button', { name: 'Masuk' }))
-    expect(await screen.findByText('Login belum bisa diproses.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Login' }))
+    expect(await screen.findByText('Login belum bisa diproses')).toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
     expect(server.sessionActive).toBe(false)
   })
@@ -197,8 +197,8 @@ describe('S4 Login admin', () => {
     await fillAndSubmit()
     expect(await screen.findByRole('button', { name: /Memproses/ })).toBeDisabled()
     await act(async () => release(apiError(401, 'invalid_credentials')))
-    expect(await screen.findByRole('button', { name: 'Masuk' })).toBeEnabled()
-    expect(screen.getByText('Email atau password salah.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Login' })).toBeEnabled()
+    expect(screen.getByText('Login gagal')).toBeInTheDocument()
   })
 
   it('returns to the page that required admin after login', async () => {
@@ -284,12 +284,12 @@ describe('S12 Sesi berakhir', () => {
 
     await user.click(screen.getByRole('button', { name: 'Login ulang' }))
     expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
-    expect(screen.getByText('Sesi berakhir, silakan login lagi.')).toBeInTheDocument()
+    expect(screen.getByText(/Sesi berakhir, silakan login lagi/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Email'), 'admin@contoh.id')
     await user.type(screen.getByLabelText('Password'), 'rahasia-benar')
-    await user.click(screen.getByRole('button', { name: 'Masuk' }))
+    await user.click(screen.getByRole('button', { name: 'Login' }))
     expect(await screen.findByText('Nama Admin')).toBeInTheDocument()
   })
 
@@ -316,7 +316,7 @@ describe('S12 Sesi berakhir', () => {
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Login ulang' }))
     expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
-    expect(screen.getByText('Sesi berakhir, silakan login lagi.')).toBeInTheDocument()
+    expect(screen.getByText(/Sesi berakhir, silakan login lagi/)).toBeInTheDocument()
     server.sessionActive = true
     await fillAndSubmit()
     expect(await screen.findByRole('heading', { name: 'Booking' })).toBeInTheDocument()
