@@ -6,3 +6,7 @@ backend/data/
 *.db
 *.db-wal
 *.db-shm
+
+# Secret lokal (token bot, dll), jangan di-commit
+.env
+.env.*
