@@ -323,4 +323,3 @@ def test_bot_token_never_in_responses_or_audit(tsession, tclient, conn, driver, 
     link_via_bot(tclient, code["code"])
     dump = json.dumps([tuple(r) for r in conn.execute("SELECT * FROM audit_log")]) + caplog.text
     assert BOT_TOKEN not in dump and WEBHOOK_SECRET not in dump
-
