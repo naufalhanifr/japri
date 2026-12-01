@@ -50,7 +50,10 @@ function stubServer(overrides: Partial<Server> = {}) {
         return new Response(null, { status: 204 })
       }
       if (path.startsWith('/api/admin/')) {
-        return server.sessionActive ? json({}) : apiError(401, 'session_expired')
+        // Bentuk daftar kosong, cukup untuk halaman admin mana pun.
+        return server.sessionActive
+          ? json({ items: [], page: 1, page_size: 20, total: 0, failed_count: 0, summary: { running: 0, standby: 0, on_leave: 0 } })
+          : apiError(401, 'session_expired')
       }
       if (path === '/api/public/dashboard') return json(dashboard())
       if (path === '/api/public/drivers') return json({ items: [] })

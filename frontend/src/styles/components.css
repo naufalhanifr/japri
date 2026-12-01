@@ -240,6 +240,11 @@
 .badge--nonaktif { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 .badge--terhubung { background: var(--jp-sent-bg); color: var(--jp-sent-fg); }
 .badge--belum_terhubung { background: var(--jp-warn-bg); color: var(--jp-warn-fg); }
+.badge--menunggu_konfirmasi { background: var(--jp-pending-bg); color: var(--jp-pending-fg); }
+.badge--pesan_terkirim { background: var(--jp-sent-bg); color: var(--jp-sent-fg); }
+.badge--pesan_gagal { background: var(--jp-fail-bg); color: var(--jp-fail-fg); }
+.badge--pesan_menunggu { background: var(--jp-wait-bg); color: var(--jp-wait-fg); }
+.badge--pesan_tidak_dikirim { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 
 /* Avatar */
 .avatar {
@@ -318,6 +323,7 @@
 .banner--info { background: var(--jp-info-bg); border-color: var(--jp-info-line); color: var(--jp-info-fg); }
 .banner--warning { background: var(--jp-warn-bg); border-color: var(--jp-warn-line); color: var(--jp-warn-fg); }
 .banner--danger { background: var(--jp-fail-bg); border-color: var(--jp-fail-line); color: var(--jp-fail-fg); }
+.banner--success { background: var(--jp-sent-bg); border-color: var(--jp-sent-line); color: var(--jp-sent-fg); }
 
 /* Toast */
 .toast-region {

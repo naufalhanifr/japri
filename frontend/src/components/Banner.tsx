@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
-type Tone = 'info' | 'warning' | 'danger'
+type Tone = 'info' | 'warning' | 'danger' | 'success'
 
 export function Banner({
   tone,
@@ -20,7 +20,7 @@ export function Banner({
 }) {
   return (
     <div className={`banner banner--${tone}`} role={role ?? (tone === 'danger' ? 'alert' : 'status')}>
-      <Icon name={icon ?? (tone === 'info' ? 'info' : 'overdue')} size={20} />
+      <Icon name={icon ?? (tone === 'info' ? 'info' : tone === 'success' ? 'done' : 'overdue')} size={20} />
       <div className="banner__text">
         <p className="banner__title">{title}</p>
         {children && <p className="banner__body">{children}</p>}

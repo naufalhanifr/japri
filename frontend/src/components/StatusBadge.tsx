@@ -4,6 +4,7 @@ export type StatusKind =
   | 'sedang_jalan' | 'standby' | 'cuti'
   | 'berjalan' | 'terjadwal' | 'selesai' | 'dibatalkan' | 'overdue'
   | 'aktif' | 'nonaktif' | 'terhubung' | 'belum_terhubung'
+  | 'menunggu_konfirmasi' | 'pesan_terkirim' | 'pesan_gagal' | 'pesan_menunggu' | 'pesan_tidak_dikirim'
 
 const META: Record<StatusKind, { label: string; icon: IconName }> = {
   sedang_jalan: { label: 'Sedang jalan', icon: 'running' },
@@ -18,6 +19,11 @@ const META: Record<StatusKind, { label: string; icon: IconName }> = {
   nonaktif: { label: 'Nonaktif', icon: 'blocked' },
   terhubung: { label: 'Terhubung', icon: 'link' },
   belum_terhubung: { label: 'Belum terhubung', icon: 'link' },
+  menunggu_konfirmasi: { label: 'Menunggu konfirmasi', icon: 'scheduled' },
+  pesan_terkirim: { label: 'Terkirim', icon: 'done' },
+  pesan_gagal: { label: 'Gagal', icon: 'cancelled' },
+  pesan_menunggu: { label: 'Menunggu', icon: 'scheduled' },
+  pesan_tidak_dikirim: { label: 'Tidak dikirim', icon: 'blocked' },
 }
 
 export function StatusBadge({ kind }: { kind: StatusKind }) {

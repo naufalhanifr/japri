@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { adminDriver } from '../test-fixtures'
-import { driverActions, formatPhone, needsTelegram, statusDialog } from './drivers'
+import { driverActions, formatPhone, linkValidHours, needsTelegram, statusDialog } from './drivers'
 
 const labels = (overrides: Parameters<typeof adminDriver>[1]) => driverActions(adminDriver(1, overrides)).map((a) => a.label)
 const unlinked = { linked: false, linked_at: null, display_name: null, username: null }
@@ -39,5 +39,13 @@ describe('statusDialog', () => {
     expect(statusDialog('leave_start', busy)).toMatchObject({ title: 'Atur Budi Cuti?', tone: 'primary', warnOpen: true })
     expect(statusDialog('leave_end', busy)).toMatchObject({ title: 'Akhiri Cuti Budi?', warnOpen: false })
     expect(statusDialog('deactivate', adminDriver(2))).toMatchObject({ warnOpen: false })
+  })
+})
+
+describe('linkValidHours', () => {
+  it('rounds the remaining time to whole hours', () => {
+    const now = Date.parse('2026-12-01T09:00:00+07:00')
+    expect(linkValidHours('2026-12-04T09:00:00+07:00', now)).toBe(72)
+    expect(linkValidHours('2026-12-01T09:10:00+07:00', now)).toBe(1)
   })
 })

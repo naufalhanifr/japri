@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from './client'
-import type { AdminDriver, AdminDriversData, AdminProfile } from './types'
+import type { AdminBooking, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -75,4 +75,69 @@ export type DriverChanges = Partial<
 
 export function updateAdminDriver(id: number, changes: DriverChanges): Promise<AdminDriver & { warnings: string[] }> {
   return adminRequest(`/api/admin/drivers/${id}`, { method: 'PATCH', body: changes })
+}
+
+export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate'> & { command_alias?: string }
+
+export function createAdminDriver(driver: NewDriver): Promise<AdminDriver & { warnings: string[] }> {
+  return adminRequest('/api/admin/drivers', { method: 'POST', body: driver })
+}
+
+export interface TelegramLink {
+  code: string
+  deep_link: string | null
+  expires_at: string
+}
+
+export function createTelegramLink(driverId: number): Promise<TelegramLink> {
+  return adminRequest(`/api/admin/drivers/${driverId}/telegram-link`, { method: 'POST' })
+}
+
+export function fetchAdminBookings(range: { start: string; end: string }, signal?: AbortSignal): Promise<AdminBookingsPage> {
+  const params: Record<string, string> =
+    range.start === range.end ? { date: range.start, page_size: '100' } : { from: range.start, to: range.end, page_size: '100' }
+  return adminRequest('/api/admin/bookings', { params, signal })
+}
+
+export function fetchTelegramMessages(onlyFailed: boolean, pageSize: number, signal?: AbortSignal): Promise<TelegramMessagesPage> {
+  const params: Record<string, string> = { page_size: String(pageSize) }
+  if (onlyFailed) params.status = 'failed'
+  return adminRequest('/api/admin/telegram-messages', { params, signal })
+}
+
+export function fetchDivisions(signal?: AbortSignal): Promise<{ items: { id: number; name: string }[] }> {
+  return adminRequest('/api/admin/divisions', { signal })
+}
+
+export interface ScheduleQuery {
+  driver_id: number
+  start_date: string
+  end_date: string
+  start_time: string
+  end_time: string
+  exclude_booking_id?: number
+}
+
+export function checkOverlap(query: ScheduleQuery, signal?: AbortSignal): Promise<{ count: number; bookings: AdminBooking[] }> {
+  const params = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))
+  return adminRequest('/api/admin/bookings/overlap-check', { params, signal })
+}
+
+export type BookingBody = Omit<ScheduleQuery, 'exclude_booking_id'> & {
+  requester_name: string
+  division_id: number
+  destination: string
+  notes: string
+  schedule_type: 'per_jam' | 'full_day'
+}
+
+export interface BookingSaved {
+  booking: AdminBooking
+  overlap_count: number
+  warnings: string[]
+  telegram: { status: string; error_code: string | null } | null
+}
+
+export function createBooking(body: BookingBody): Promise<BookingSaved> {
+  return adminRequest('/api/admin/bookings', { method: 'POST', body })
 }

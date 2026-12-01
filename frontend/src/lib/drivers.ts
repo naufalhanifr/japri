@@ -70,3 +70,8 @@ export function statusDialog(action: Exclude<StatusAction, 'activate'>, driver: 
     warnOpen,
   }
 }
+
+// Sisa masa berlaku tautan dari `expires_at` API, dibulatkan ke jam terdekat (minimal 1).
+export function linkValidHours(expiresAt: string, now: number): number {
+  return Math.max(1, Math.round((Date.parse(expiresAt) - now) / 3_600_000))
+}
