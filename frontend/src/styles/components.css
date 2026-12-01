@@ -274,6 +274,7 @@
   background: var(--jp-card);
   border: 1px solid var(--jp-line);
   border-radius: var(--jp-radius-card);
+  box-shadow: var(--jp-shadow-card);
 }
 
 .summary-card__label {
@@ -337,6 +338,7 @@
   background: var(--jp-ink);
   color: var(--jp-white);
   border-radius: var(--jp-radius-control);
+  box-shadow: var(--jp-shadow-pop);
   pointer-events: auto;
 }
 

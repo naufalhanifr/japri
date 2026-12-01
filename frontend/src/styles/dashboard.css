@@ -171,6 +171,7 @@
   background: var(--jp-card);
   border: 1px solid var(--jp-line);
   border-radius: var(--jp-radius-card);
+  box-shadow: var(--jp-shadow-card);
 }
 
 button.driver-card:hover {
@@ -615,6 +616,7 @@ button.driver-card:hover {
   border-radius: var(--jp-radius-card);
   background: var(--jp-card);
   color: var(--jp-ink);
+  box-shadow: var(--jp-shadow-pop);
   overflow: hidden;
 }
 
