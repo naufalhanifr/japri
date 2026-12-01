@@ -1,4 +1,4 @@
-import { formatLongDate } from './date'
+import { formatLongDate, parseClock } from './date'
 
 export interface BookingFormValues {
   driver_id: string
@@ -17,6 +17,7 @@ export interface BookingFormValues {
 export type BookingFormErrors = Partial<Record<keyof BookingFormValues, string>>
 
 export const NOTES_MAX = 500
+const TIME_FORMAT = 'Tulis jam dengan format 24 jam, contoh 13:00.'
 
 export const emptyBooking = (date: string): BookingFormValues => ({
   driver_id: '',
@@ -45,7 +46,9 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   if (v.multi_day && !v.end_date) e.end_date = 'Pilih tanggal selesai.'
   else if (v.multi_day && v.end_date < v.start_date) e.end_date = 'Tanggal selesai harus sama atau setelah tanggal mulai.'
   if (!v.start_time) e.start_time = 'Isi jam mulai.'
+  else if (parseClock(v.start_time) !== v.start_time) e.start_time = TIME_FORMAT
   if (!v.end_time) e.end_time = 'Isi jam selesai.'
+  else if (parseClock(v.end_time) !== v.end_time) e.end_time = TIME_FORMAT
   else if (v.start_time && v.start_date === endDate(v) && v.end_time <= v.start_time) {
     e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
@@ -71,7 +74,7 @@ export function bookingPayload(v: BookingFormValues) {
 
 // Cukup isian untuk menanyakan bentrok ke server.
 export const scheduleComplete = (v: BookingFormValues) =>
-  Boolean(v.driver_id && v.start_date && endDate(v) && v.start_time && v.end_time) &&
+  Boolean(v.driver_id && v.start_date && endDate(v) && parseClock(v.start_time) === v.start_time && parseClock(v.end_time) === v.end_time) &&
   (v.start_date !== endDate(v) || v.end_time > v.start_time)
 
 // "Senin, 23 Nov": hari lengkap, bulan tiga huruf, tanpa tahun (S5, S6).

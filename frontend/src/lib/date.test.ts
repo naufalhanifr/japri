@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, formatClock, formatLongDate, inclusiveDays, todayWib, validateRange, wibParts } from './date'
+import { addDays, formatClock, formatFieldDate, formatLongDate, inclusiveDays, parseClock, todayWib, validateRange, wibParts } from './date'
 
 describe('WIB helpers', () => {
   it('reads date and minutes in WIB regardless of the offset in the string', () => {
@@ -47,5 +47,28 @@ describe('validateRange', () => {
     expect(validateRange('1999-12-31', '2000-01-02')).toMatchObject({ ok: false, reason: 'out_of_bounds' })
     expect(validateRange('2100-12-30', '2101-01-01')).toMatchObject({ ok: false, reason: 'out_of_bounds' })
     expect(validateRange('2000-01-01', '2000-01-02').ok).toBe(true)
+  })
+})
+
+describe('formatFieldDate', () => {
+  it('uses the short weekday', () => {
+    expect(formatFieldDate('2026-11-23')).toBe('Sen, 23 Nov 2026')
+  })
+})
+
+describe('parseClock', () => {
+  it('normalises common ways of typing a time', () => {
+    expect(parseClock('13:00')).toBe('13:00')
+    expect(parseClock('13.30')).toBe('13:30')
+    expect(parseClock('1300')).toBe('13:00')
+    expect(parseClock('930')).toBe('09:30')
+    expect(parseClock('9:5')).toBe('09:05')
+    expect(parseClock('9')).toBe('09:00')
+  })
+  it('rejects impossible times', () => {
+    expect(parseClock('24:00')).toBeNull()
+    expect(parseClock('12:60')).toBeNull()
+    expect(parseClock('abc')).toBeNull()
+    expect(parseClock('')).toBeNull()
   })
 })

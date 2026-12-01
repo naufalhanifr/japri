@@ -20,6 +20,10 @@ interface Props {
   maxDays: number
   onApply: (span: DateSpan) => void
   align?: 'left' | 'right'
+  // Isian tanggal tunggal di form (05 Kalender): tanpa pilihan rentang, tanggal langsung terpilih saat diklik.
+  singleOnly?: boolean
+  minDate?: string
+  hint?: string
 }
 
 type Mode = 'date' | 'range'
@@ -28,6 +32,7 @@ const NAV_KEYS = new Set<string>(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDo
 
 export function DateRangePopover({
   trigger, triggerClassName = 'btn btn--secondary', triggerProps, value, today, maxDays, onApply, align = 'right',
+  singleOnly = false, minDate, hint,
 }: Props) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -42,7 +47,10 @@ export function DateRangePopover({
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
+      if (event.key !== 'Escape') return
+      // Di dalam <dialog>, Escape juga menutup dialog; cukup Kalender yang ditutup.
+      event.preventDefault()
+      close()
     }
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node
@@ -80,6 +88,9 @@ export function DateRangePopover({
             value={value}
             today={today}
             maxDays={maxDays}
+            singleOnly={singleOnly}
+            minDate={minDate}
+            hint={hint}
             onCancel={() => close()}
             onApply={(span) => {
               onApply(span)
@@ -93,7 +104,7 @@ export function DateRangePopover({
 }
 
 function CalendarPanel({
-  id, panelRef, align, value, today, maxDays, onCancel, onApply,
+  id, panelRef, align, value, today, maxDays, singleOnly, minDate, hint, onCancel, onApply,
 }: {
   id: string
   panelRef: React.RefObject<HTMLDivElement | null>
@@ -101,13 +112,17 @@ function CalendarPanel({
   value: DateSpan | null
   today: string
   maxDays: number
+  singleOnly: boolean
+  minDate?: string
+  hint?: string
   onCancel: () => void
   onApply: (span: DateSpan) => void
 }) {
   const [mode, setMode] = useState<Mode>(value && value.start !== value.end ? 'range' : 'date')
   const [start, setStart] = useState<string | null>(value?.start ?? null)
   const [end, setEnd] = useState<string | null>(value ? value.end : null)
-  const [focusDate, setFocusDate] = useState(clampDate(value?.start ?? today))
+  const blocked = (date: string) => minDate !== undefined && date < minDate
+  const [focusDate, setFocusDate] = useState(clampDate(value?.start ?? (minDate && minDate > today ? minDate : today)))
   const gridRef = useRef<HTMLTableElement>(null)
   const shouldFocus = useRef(true)
   const errorId = useId()
@@ -124,7 +139,12 @@ function CalendarPanel({
   const ordered = start !== null && end !== null && start <= end
 
   const pick = (date: string) => {
+    if (blocked(date)) return
     setFocusDate(date)
+    if (singleOnly) {
+      onApply({ start: date, end: date })
+      return
+    }
     if (mode === 'date') {
       setStart(date)
       setEnd(date)
@@ -175,6 +195,7 @@ function CalendarPanel({
       role="dialog"
       aria-label="Pilih tanggal"
     >
+      {!singleOnly && (
       <fieldset className="segmented">
         <legend className="visually-hidden">Jenis pilihan</legend>
         <label className={mode === 'date' ? 'is-selected' : ''}>
@@ -186,13 +207,14 @@ function CalendarPanel({
           Rentang
         </label>
       </fieldset>
+      )}
 
       <div className="cal__head">
         <button
           type="button"
           className="icon-button"
           aria-label="Bulan sebelumnya"
-          disabled={!monthHasDates(shiftMonth(month, -1))}
+          disabled={!monthHasDates(shiftMonth(month, -1)) || (minDate !== undefined && shiftMonth(month, -1) < monthOf(minDate))}
           onClick={() => goToMonth(-1)}
         >
           <Icon name="prev" size={18} />
@@ -223,7 +245,7 @@ function CalendarPanel({
               {week.map((date, j) => {
                 if (!date) return <td key={j} />
                 const edge = isEdge(date)
-                const classes = ['cal__day', edge && 'is-edge', inRange(date) && 'is-in', date === today && 'is-today']
+                const classes = ['cal__day', edge && 'is-edge', inRange(date) && 'is-in', date === today && 'is-today', blocked(date) && 'is-blocked']
                 return (
                   <td key={date} aria-selected={edge || inRange(date)}>
                     <button
@@ -233,6 +255,7 @@ function CalendarPanel({
                       tabIndex={date === focusDate ? 0 : -1}
                       aria-label={formatLongDate(date)}
                       aria-current={date === today ? 'date' : undefined}
+                      aria-disabled={blocked(date) || undefined}
                       onClick={() => pick(date)}
                     >
                       {Number(date.slice(8, 10))}
@@ -245,6 +268,10 @@ function CalendarPanel({
         </tbody>
       </table>
 
+      {singleOnly ? (
+        hint && <p className="picker__hint">{hint}</p>
+      ) : (
+      <>
       <div id={errorId} aria-live="polite" className="picker__status">
         {mode === 'date' && (
           <p className="picker__summary">{start ? formatLongDate(start) : 'Pilih satu tanggal.'}</p>
@@ -271,6 +298,8 @@ function CalendarPanel({
         <Button variant="ghost" onClick={onCancel}>Batal</Button>
         <Button variant="primary" disabled={!canApply} onClick={apply}>Terapkan</Button>
       </div>
+      </>
+      )}
     </div>
   )
 }
