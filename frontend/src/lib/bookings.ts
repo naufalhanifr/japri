@@ -68,3 +68,9 @@ export function messageFailure(message: TelegramMessage): { text: string; fixInD
   }
   return { text: 'Telegram atau jaringan sedang bermasalah. Pesan ini tidak dikirim ulang otomatis.', fixInDrivers: false }
 }
+
+// Baris daftar bentrok di S5 dan S6. Booking pending ikut dihitung server, jadi diberi tanda.
+export function overlapLine(booking: AdminBooking): string {
+  const pending = booking.status === 'menunggu_konfirmasi' ? ' · Menunggu konfirmasi' : ''
+  return `${bookingTimeRange(booking)} · ${booking.destination}${pending}`
+}

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { checkOverlap, createBooking, updateBooking, type BookingSaved } from '../api/admin'
 import { ApiError, isAbortError } from '../api/client'
 import type { AdminBooking, AdminDriver } from '../api/types'
-import { bookingTimeRange } from '../lib/bookings'
+import { overlapLine } from '../lib/bookings'
 import {
   bookingPayload,
   changedBookingFields,
@@ -66,6 +66,8 @@ export function BookingForm({
   const [failed, setFailed] = useState(false)
   const [cancelledElsewhere, setCancelledElsewhere] = useState(false)
   const [overlap, setOverlap] = useState<{ key: string; bookings: AdminBooking[] } | null>(null)
+  // 409 booking_overlap saat simpan (admin lain lebih dulu menyimpan jadwal yang sama).
+  const [saveConflict, setSaveConflict] = useState<{ key: string; message: string; bookings: AdminBooking[] } | null>(null)
 
   const driver = drivers.find((d) => String(d.id) === values.driver_id) ?? null
   const division = divisions.find((d) => String(d.id) === values.division_id)
@@ -98,6 +100,12 @@ export function BookingForm({
   }, [overlapKey, booking?.id])
 
   const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings : []
+  // PATCH hanya memeriksa bentrok bila driver atau jadwal berubah (03 API bagian 6).
+  const scheduleChanged =
+    !original ||
+    (['driver_id', 'start_date', 'end_date', 'start_time', 'end_time', 'multi_day'] as const).some((k) => values[k] !== original[k])
+  const conflictOnSave = saveConflict && saveConflict.key === overlapKey ? saveConflict : null
+  const blocked = scheduleChanged && overlaps.length > 0 && !conflictOnSave
   // Booking lama yang tanggalnya sudah lewat tetap bisa diubah tanpa mengganti tanggal (sama dengan server).
   const pastAllowed = original !== null && original.start_date < today
   const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) =>
@@ -115,6 +123,7 @@ export function BookingForm({
     const found = validateBooking(values, today, !original || values.start_date !== original.start_date)
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
+    if (blocked) return
     setSaving(true)
     setFailed(false)
     try {
@@ -130,7 +139,13 @@ export function BookingForm({
       onSaved(saved)
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
-      if (error instanceof ApiError && error.code === 'booking_cancelled') {
+      if (error instanceof ApiError && error.code === 'booking_overlap' && overlapKey) {
+        // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check.
+        const { driver_id, start_date, end_date, start_time, end_time } = payload
+        const query = { driver_id, start_date, end_date, start_time, end_time, exclude_booking_id: booking?.id }
+        const found = await checkOverlap(query).then((r) => r.bookings, () => [] as AdminBooking[])
+        setSaveConflict({ key: overlapKey, message: error.message, bookings: found })
+      } else if (error instanceof ApiError && error.code === 'booking_cancelled') {
         setCancelledElsewhere(true)
         onConflict?.()
       } else if (fieldError) {
@@ -176,6 +191,15 @@ export function BookingForm({
     driverOptions.unshift({ value: String(booking.driver.id), label: booking.driver.name, detail: booking.driver.vehicle_type, badge: undefined })
   }
 
+  const conflictBanner = conflictOnSave && (
+    <Banner tone="danger" title={booking ? 'Perubahan belum tersimpan' : 'Booking belum tersimpan'}>
+      <span className="booking-form__overlap">{conflictOnSave.message}</span>
+      {conflictOnSave.bookings.map((b) => (
+        <span key={b.id} className="booking-form__overlap">{overlapLine(b)}</span>
+      ))}
+    </Banner>
+  )
+
   const form = (
       <form className="booking-form__fields" onSubmit={submit} noValidate>
         {cancelledElsewhere && (
@@ -187,6 +211,7 @@ export function BookingForm({
           ) : (
             <Banner tone="danger" title="Booking belum tersimpan">Booking belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
           ))}
+        {booking && conflictBanner}
         {booking?.status === 'selesai' && (
           <Banner tone="info" title="Booking ini sudah Selesai">Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.</Banner>
         )}
@@ -321,14 +346,15 @@ export function BookingForm({
           </div>
         </Field>
 
-        {overlaps.length > 0 && (
-          <Banner tone="warning" title={`Driver ini sudah punya ${overlaps.length} booking pada waktu ini.`}>
+        {blocked && (
+          <Banner tone="danger" title="Driver sudah punya booking pada waktu ini.">
             {overlaps.map((b) => (
-              <span key={b.id} className="booking-form__overlap">{bookingTimeRange(b)} · {b.destination}</span>
+              <span key={b.id} className="booking-form__overlap">{overlapLine(b)}</span>
             ))}
-            <span className="booking-form__overlap">Anda tetap bisa menyimpan. Pastikan ini bukan booking ganda.</span>
+            <span className="booking-form__overlap">Pilih jam lain atau driver lain.</span>
           </Banner>
         )}
+        {!booking && conflictBanner}
 
         {scheduleComplete(values) && values.destination.trim() && values.requester_name.trim() && (
           <div className="message-preview">
@@ -346,11 +372,11 @@ export function BookingForm({
             <p className="field__hint">Perubahan otomatis dikirim ke driver.</p>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onCancel} disabled={saving}>Batal</Button>
-              <SubmitButton saving={saving}>Simpan perubahan</SubmitButton>
+              <SubmitButton saving={saving} disabled={blocked}>Simpan perubahan</SubmitButton>
             </div>
           </>
         ) : (
-          <SubmitButton saving={saving} full>Simpan dan kirim ke driver</SubmitButton>
+          <SubmitButton saving={saving} disabled={blocked} full>Simpan dan kirim ke driver</SubmitButton>
         )}
       </form>
   )
@@ -407,9 +433,9 @@ function FieldError({ id, children }: { id: string; children: string }) {
   )
 }
 
-function SubmitButton({ saving, full, children }: { saving: boolean; full?: boolean; children: string }) {
+function SubmitButton({ saving, disabled, full, children }: { saving: boolean; disabled?: boolean; full?: boolean; children: string }) {
   return (
-    <Button type="submit" variant="primary" className={full ? 'btn--full' : undefined} disabled={saving} aria-busy={saving}>
+    <Button type="submit" variant="primary" className={full ? 'btn--full' : undefined} disabled={saving || disabled} aria-busy={saving}>
       {saving ? (
         <>
           <span className="spinner" aria-hidden="true" />

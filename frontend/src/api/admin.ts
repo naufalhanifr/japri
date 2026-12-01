@@ -133,7 +133,6 @@ export type BookingBody = Omit<ScheduleQuery, 'exclude_booking_id'> & {
 
 export interface BookingSaved {
   booking: AdminBooking
-  overlap_count: number
   warnings: string[]
   telegram: { status: string; error_code: string | null } | null
 }
