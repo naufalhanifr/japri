@@ -29,6 +29,8 @@ function stubApi(routes: {
   drivers?: unknown[]
   overlap?: unknown[]
   create?: (body: unknown) => Response
+  update?: () => Response
+  status?: (path: string) => Response
 }) {
   const calls: URL[] = []
   const posts: unknown[] = []
@@ -40,7 +42,11 @@ function stubApi(routes: {
       calls.push(url)
       if (init?.method === 'PATCH') {
         patches.push({ path: url.pathname, body: JSON.parse(String(init.body)) })
-        return json({ booking: adminBooking(1), overlap_count: 0, warnings: [], telegram: null })
+        return (routes.update ?? (() => json({ booking: adminBooking(1), overlap_count: 0, warnings: [], telegram: null })))()
+      }
+      if (init?.method === 'POST' && /\/(cancel|complete)$/.test(url.pathname)) {
+        posts.push(url.pathname)
+        return (routes.status ?? (() => json(adminBooking(1))))(url.pathname)
       }
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
@@ -263,5 +269,71 @@ describe('Ubah booking (S6)', () => {
     expect(within(dialog).getByText('Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Driver')).toHaveValue('9')
     expect(within(dialog).getByText('Booking selesai diperbarui')).toBeInTheDocument()
+  })
+})
+
+describe('Batalkan dan Tandai selesai (S7)', () => {
+  const running = adminBooking(6, { status: 'berjalan', destination: 'Bandara Halim', requester_name: 'Maya', division: 'SDM', start_at: '2026-11-24T10:30:00+07:00', end_at: '2026-11-24T13:00:00+07:00' })
+  const conflict = (code: string) => () => json({ error: { code, message: code, details: null } }, 409)
+  const schedules = (calls: URL[]) => calls.filter((c) => c.pathname === '/api/admin/bookings').length
+
+  it('cancels a running booking after warning that the driver is told now', async () => {
+    const calls = stubApi({ bookings: () => page([running]) })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Batalkan booking Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Batalkan booking?' })
+    expect(within(dialog).getByText('10:30-13:00 · Bandara Halim')).toBeInTheDocument()
+    expect(within(dialog).getByText('Budi Santoso · Pemesan Maya (SDM)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Booking sedang berjalan')).toBeInTheDocument()
+    const before = schedules(calls)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan booking' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.posts).toEqual(['/api/admin/bookings/6/cancel'])
+    expect(schedules(calls)).toBe(before + 1)
+  })
+
+  it('marks a running booking as done', async () => {
+    const calls = stubApi({ bookings: () => page([running]) })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Tandai selesai booking/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Tandai selesai?' })
+    expect(within(dialog).getByText('Driver menerima pesan bahwa booking ditandai selesai oleh admin.')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tandai selesai' }))
+    await waitFor(() => expect(calls.posts).toEqual(['/api/admin/bookings/6/complete']))
+  })
+
+  it('explains a booking finished elsewhere and reloads the schedule', async () => {
+    const calls = stubApi({ bookings: () => page([running]), status: conflict('booking_completed') })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Batalkan booking Budi Santoso/ }))
+    const before = schedules(calls)
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Batalkan booking' }))
+    expect(await screen.findByText('Booking sudah Selesai dan tidak bisa dibatalkan. Daftar jadwal sudah dimuat ulang.')).toBeInTheDocument()
+    expect(schedules(calls)).toBe(before + 1)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Tutup' }).at(-1)!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the dialog with a retry message on other failures', async () => {
+    stubApi({ bookings: () => page([running]), status: () => fail() })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Tandai selesai booking/ }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tandai selesai' }))
+    expect(await screen.findByText('Belum berhasil. Status booking tidak berubah. Coba lagi.')).toBeInTheDocument()
+  })
+
+  it('tells the admin when the booking being edited was cancelled elsewhere', async () => {
+    const future = adminBooking(8, { start_at: '2099-11-23T13:00:00+07:00', end_at: '2099-11-23T16:00:00+07:00', division_id: 1 })
+    const calls = stubApi({ drivers: [adminDriver(1, { name: 'Budi Santoso' })], bookings: () => page([future]), update: conflict('booking_cancelled') })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
+    await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Halim')
+    const before = schedules(calls)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await within(dialog).findByText('Booking ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Coba lagi/)).not.toBeInTheDocument()
+    expect(schedules(calls)).toBe(before + 1)
   })
 })

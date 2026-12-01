@@ -44,6 +44,7 @@ export function BookingForm({
   booking,
   onSaved,
   onCancel,
+  onConflict,
 }: {
   drivers: AdminDriver[]
   divisions: { id: number; name: string }[]
@@ -51,6 +52,8 @@ export function BookingForm({
   booking?: AdminBooking
   onSaved: (saved: BookingSaved) => void
   onCancel?: () => void
+  // Booking dibatalkan di tempat lain (409): jadwal perlu dimuat ulang agar status Dibatalkan terlihat.
+  onConflict?: () => void
 }) {
   const idBase = useId()
   const id = (field: keyof BookingFormValues) => `${idBase}-${field}`
@@ -59,6 +62,7 @@ export function BookingForm({
   const [errors, setErrors] = useState<BookingFormErrors>({})
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [cancelledElsewhere, setCancelledElsewhere] = useState(false)
   const [overlap, setOverlap] = useState<{ key: string; bookings: AdminBooking[] } | null>(null)
 
   const driver = drivers.find((d) => String(d.id) === values.driver_id) ?? null
@@ -122,7 +126,10 @@ export function BookingForm({
       onSaved(saved)
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
-      if (fieldError) {
+      if (error instanceof ApiError && error.code === 'booking_cancelled') {
+        setCancelledElsewhere(true)
+        onConflict?.()
+      } else if (fieldError) {
         setErrors(fieldError)
         focusFirst(fieldError)
       } else {
@@ -155,6 +162,9 @@ export function BookingForm({
 
   const form = (
       <form className="booking-form__fields" onSubmit={submit} noValidate>
+        {cancelledElsewhere && (
+          <Banner tone="danger" title="Perubahan belum tersimpan">Booking ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.</Banner>
+        )}
         {failed &&
           (booking ? (
             <Banner tone="danger" title="Perubahan belum tersimpan">Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.</Banner>

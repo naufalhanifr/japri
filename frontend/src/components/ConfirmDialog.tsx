@@ -8,6 +8,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  busyLabel = 'Memproses...',
   cancelLabel = 'Batal',
   tone = 'primary',
   busy,
@@ -17,12 +18,14 @@ export function ConfirmDialog({
 }: {
   title: string
   children: ReactNode
-  confirmLabel: string
+  // Tanpa onConfirm, dialog hanya berisi pesan dan satu tombol tutup (S7 Sudah Selesai, Sudah Dibatalkan).
+  confirmLabel?: string
+  busyLabel?: string
   cancelLabel?: string
   tone?: 'primary' | 'danger'
   busy: boolean
   error: string | null
-  onConfirm: () => void
+  onConfirm?: () => void
   onCancel: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -62,16 +65,18 @@ export function ConfirmDialog({
         {error && <Banner tone="danger" title="Belum berhasil">{error}</Banner>}
         <div className="detail__actions confirm-dialog__actions">
           <Button onClick={cancel} disabled={busy} autoFocus>{cancelLabel}</Button>
-          <Button variant={tone} onClick={onConfirm} disabled={busy} aria-busy={busy}>
-            {busy ? (
-              <>
-                <span className="spinner" aria-hidden="true" />
-                Memproses...
-              </>
-            ) : (
-              confirmLabel
-            )}
-          </Button>
+          {onConfirm && (
+            <Button variant={tone} onClick={onConfirm} disabled={busy} aria-busy={busy}>
+              {busy ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  {busyLabel}
+                </>
+              ) : (
+                confirmLabel
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </dialog>

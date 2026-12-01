@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { fetchAdminBookings, fetchAdminDrivers, fetchDivisions, fetchTelegramMessages } from '../api/admin'
 import type { AdminBooking, AdminDriver, TelegramMessage } from '../api/types'
 import { BookingForm, NoActiveDriver } from '../components/BookingForm'
+import { BookingStatusDialog } from '../components/BookingStatusDialog'
 import { Button } from '../components/Button'
 import { DatePicker } from '../components/DatePicker'
 import { Icon } from '../components/Icon'
@@ -32,7 +33,6 @@ export function AdminBookings() {
   const divisions = useResource('divisions', fetchDivisions)
   const toast = useToast()
   const [logVersion, setLogVersion] = useState(0)
-  // shortcut: Batalkan dan Tandai selesai belum membuka apa pun; S7 menyusul di JAPRI-82.
   const [pending, setPending] = useState<{ action: BookingAction; booking: AdminBooking } | null>(null)
   const refresh = () => {
     schedule.reload()
@@ -127,6 +127,21 @@ export function AdminBookings() {
             refresh()
           }}
           onCancel={() => setPending(null)}
+          onConflict={refresh}
+        />
+      )}
+
+      {(pending?.action === 'cancel' || pending?.action === 'complete') && (
+        <BookingStatusDialog
+          key={`${pending.action}-${pending.booking.id}`}
+          action={pending.action}
+          booking={pending.booking}
+          onDone={() => {
+            setPending(null)
+            refresh()
+          }}
+          onConflict={refresh}
+          onClose={() => setPending(null)}
         />
       )}
     </main>

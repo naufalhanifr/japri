@@ -647,3 +647,15 @@
 .booking-edit__inner {
   overflow-y: auto;
 }
+
+/* S7 ringkasan booking di dialog */
+.booking-summary {
+  padding: var(--jp-space-3);
+  border-radius: var(--jp-radius-control);
+  background: var(--jp-field-off);
+}
+
+.booking-summary__title {
+  color: var(--jp-ink);
+  font-weight: var(--jp-weight-medium);
+}
