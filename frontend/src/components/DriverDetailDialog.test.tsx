@@ -32,7 +32,11 @@ describe('DriverDetailDialog (S2)', () => {
     expect(screen.getByText('Melewati jam selesai')).toBeInTheDocument()
     expect(screen.getByText('Bawa berkas')).toBeInTheDocument()
     expect(screen.getAllByText(/Pemesan:/, { selector: 'span' })).toHaveLength(2)
-    expect(screen.getByRole('heading', { name: 'Booking belum selesai' })).toHaveFocus()
+    // Dialog diberi nama dari driver; tidak ada judul "Booking belum selesai" dan fokus tidak di judul (ARD 15, butir 6 dan 7).
+    expect(screen.getByRole('dialog', { name: 'Rincian Budi Santoso' })).toBeInTheDocument()
+    expect(screen.queryByText('Booking belum selesai')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hanya baca. Urut menurut waktu mulai.')).not.toBeInTheDocument()
+    expect(document.activeElement?.tagName).not.toBe('H2')
     expect(screen.queryByText(/telegram|telepon|whatsapp/i)).not.toBeInTheDocument()
   })
 

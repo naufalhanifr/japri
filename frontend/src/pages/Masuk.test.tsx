@@ -116,7 +116,7 @@ describe('S4 Login admin', () => {
     await fillAndSubmit('Admin@Contoh.id', 'rahasia-benar')
 
     expect(await screen.findByText('Nama Admin')).toBeInTheDocument()
-    expect(screen.getByText('Admin')).toBeInTheDocument()
+    expect(screen.queryByText('Admin', { selector: '.mode-chip' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/admin/booking')
     expect(screen.getByRole('link', { name: 'Kelola driver' })).toHaveAttribute('href', '/admin/driver')
     expect(screen.getByRole('button', { name: 'Keluar' })).toBeInTheDocument()

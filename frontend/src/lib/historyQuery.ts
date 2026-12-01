@@ -1,7 +1,23 @@
 import { HISTORY_MAX_RANGE_DAYS } from '../config'
 import { formatRangeLabel, formatShortDate, isIsoDate, MAX_DATE, MIN_DATE, validateRange } from './date'
 
-export type HistoryStatus = 'selesai' | 'dibatalkan'
+export type HistoryStatus = 'terjadwal' | 'berjalan' | 'selesai' | 'dibatalkan'
+
+// Label khusus Riwayat (PRD Q10): terjadwal tampil "Booking", berjalan "Sedang Jalan". Tempat lain tidak berubah.
+export const HISTORY_STATUS_LABEL: Record<HistoryStatus, string> = {
+  terjadwal: 'Booking',
+  berjalan: 'Sedang Jalan',
+  selesai: 'Selesai',
+  dibatalkan: 'Dibatalkan',
+}
+
+export const HISTORY_STATUS_OPTIONS: { value: HistoryStatus | ''; label: string }[] = [
+  { value: '', label: 'Semua' },
+  ...(['terjadwal', 'berjalan', 'selesai', 'dibatalkan'] as const).map((value) => ({ value, label: HISTORY_STATUS_LABEL[value] })),
+]
+
+const isHistoryStatus = (value: string | null): value is HistoryStatus =>
+  value === 'terjadwal' || value === 'berjalan' || value === 'selesai' || value === 'dibatalkan'
 
 export interface HistoryFilters {
   driverId: number | null
@@ -29,7 +45,7 @@ export function parseHistorySearch(search: URLSearchParams): HistoryParams {
     driverId: Number.isInteger(rawDriver) && rawDriver > 0 ? rawDriver : null,
     from,
     to,
-    status: rawStatus === 'selesai' || rawStatus === 'dibatalkan' ? rawStatus : null,
+    status: isHistoryStatus(rawStatus) ? rawStatus : null,
     page: Number.isInteger(rawPage) && rawPage > 1 ? rawPage : 1,
     rangeProblem: check && !check.ok ? check.message : null,
   }

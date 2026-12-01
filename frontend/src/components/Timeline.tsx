@@ -14,11 +14,10 @@ interface Props {
   date: string
   /** Server clock; the now-line only shows when this falls on `date`. */
   nowIso: string | null
-  isToday: boolean
   onOpen: (driverId: number, trigger: HTMLElement) => void
 }
 
-export function Timeline({ drivers, items, date, nowIso, isToday, onOpen }: Props) {
+export function Timeline({ drivers, items, date, nowIso, onOpen }: Props) {
   const layout = useMemo(() => layoutTimeline(items, date, nowIso), [items, date, nowIso])
   const spanHours = layout.endHour - layout.startHour
   const rowById = new Map(layout.rows.map((r) => [r.driverId, r]))
@@ -27,7 +26,7 @@ export function Timeline({ drivers, items, date, nowIso, isToday, onOpen }: Prop
   return (
     <section className="panel" aria-labelledby="timeline-title">
       <div className="panel__head">
-        <h2 id="timeline-title" className="panel__title">Jadwal {isToday ? 'hari ini' : 'tanggal ini'}</h2>
+        <h2 id="timeline-title" className="panel__title">Jadwal Hari Ini</h2>
         <ul className="legend" aria-label="Keterangan warna">
           <li><span className="legend__swatch legend__swatch--berjalan"><Icon name="running" size={12} /></span>Berjalan</li>
           <li><span className="legend__swatch legend__swatch--terjadwal"><Icon name="scheduled" size={12} /></span>Terjadwal</li>
@@ -63,7 +62,7 @@ export function Timeline({ drivers, items, date, nowIso, isToday, onOpen }: Prop
                   <span className="tl-label__name">{driver.name}</span>
                 </div>
                 <div className="tl-track" style={{ height }}>
-                  {empty && <span className="tl-empty">Tidak ada jadwal {isToday ? 'hari ini' : 'pada tanggal ini'}</span>}
+                  {empty && <span className="tl-empty">Tidak ada jadwal hari ini</span>}
                   {lanes.map((lane, laneIndex) => (
                     <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
                       {lane.map((bar) => (

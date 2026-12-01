@@ -45,38 +45,10 @@
   }
 }
 
-.updated {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 2px;
-  color: var(--jp-ink2);
-  font-size: var(--jp-font-caption);
-  line-height: var(--jp-font-line-caption);
-}
-
-.updated--stale {
-  color: var(--jp-warn-fg);
-  font-weight: var(--jp-weight-medium);
-}
-
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--jp-space-3);
-  margin-bottom: var(--jp-space-3);
-}
-
-.section-head__title,
 .panel__title {
   font-size: 18px;
   line-height: 24px;
   font-weight: var(--jp-weight-bold);
-}
-
-.section-head__count {
-  color: var(--jp-ink2);
 }
 
 .state-panel {
@@ -498,41 +470,6 @@ button.driver-card:hover {
   border-top: 1px solid var(--jp-line);
 }
 
-.range-row {
-  display: flex;
-  align-items: center;
-  gap: var(--jp-space-3);
-  width: 100%;
-  padding: var(--jp-space-3);
-  text-align: left;
-  background: var(--jp-card);
-  border: 0;
-  flex-wrap: wrap;
-}
-
-.range-row:hover {
-  background: var(--jp-hover-row);
-}
-
-.range-row:focus-visible {
-  outline-offset: -3px;
-}
-
-.range-row__main {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 180px;
-}
-
-.range-row__title {
-  font-weight: var(--jp-weight-medium);
-}
-
-.range-row__meta {
-  color: var(--jp-ink2);
-}
-
 /* History table */
 .table-wrap {
   overflow-x: auto;
@@ -655,8 +592,7 @@ button.driver-card:hover {
   font-weight: var(--jp-weight-bold);
 }
 
-.detail__vehicle,
-.detail__hint {
+.detail__vehicle {
   color: var(--jp-ink2);
 }
 
@@ -766,6 +702,15 @@ button.driver-card:hover {
 }
 
 /* S3 Riwayat */
+.page__lead--stale {
+  color: var(--jp-warn-fg);
+  font-weight: var(--jp-weight-medium);
+}
+
+.page__lead .icon {
+  vertical-align: -2px;
+}
+
 .page__lead {
   margin-top: var(--jp-space-1);
   color: var(--jp-ink2);

@@ -26,8 +26,10 @@ const META: Record<StatusKind, { label: string; icon: IconName }> = {
   pesan_tidak_dikirim: { label: 'Tidak dikirim', icon: 'blocked' },
 }
 
-export function StatusBadge({ kind }: { kind: StatusKind }) {
-  const { label, icon } = META[kind]
+// `label` menimpa teks bawaan hanya untuk tempat yang punya istilah sendiri, misalnya Riwayat.
+export function StatusBadge({ kind, label: override }: { kind: StatusKind; label?: string }) {
+  const { label: standard, icon } = META[kind]
+  const label = override ?? standard
   return (
     <span className={`badge badge--${kind}`}>
       <Icon name={icon} size={14} />

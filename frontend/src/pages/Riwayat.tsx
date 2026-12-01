@@ -49,10 +49,8 @@ export function Riwayat() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div>
-        <h1 className="page__title">Riwayat booking</h1>
-        <p className="page__lead">
-          Booking yang sudah Selesai atau Dibatalkan. Booking yang masih berjalan atau terjadwal ada di Dashboard.
-        </p>
+        <h1 className="page__title">Riwayat Booking</h1>
+        <p className="page__lead">Semua booking, dari yang terjadwal sampai yang selesai atau dibatalkan.</p>
       </div>
 
       <HistoryFilters
@@ -67,7 +65,7 @@ export function Riwayat() {
 
       <section className="panel" ref={resultsRef} tabIndex={-1} aria-labelledby="results-title" aria-busy={state.status === 'loading'}>
         <div className="panel__head">
-          <h2 id="results-title" className="panel__title">{driverName ?? 'Semua driver'}</h2>
+          <h2 id="results-title" className="panel__title">{driverName ?? 'Semua Driver'}</h2>
           <p className="panel__hint">
             {state.status === 'loading' && !params.rangeProblem && 'Memuat...'}
             {state.status === 'ready' && summaryLine(filters, state.data.total)}
@@ -152,7 +150,7 @@ function ResultBody({
       <div className="state-block">
         <Icon name="info" size={24} />
         <h3 className="state-block__title">Belum ada riwayat</h3>
-        <p className="state-block__body">Booking yang sudah selesai atau dibatalkan akan muncul di sini.</p>
+        <p className="state-block__body">Booking yang sudah dibuat akan muncul di sini.</p>
       </div>
     )
   }

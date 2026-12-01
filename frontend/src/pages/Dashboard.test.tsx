@@ -26,9 +26,9 @@ function renderAt(url = '/') {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Dashboard (S1)', () => {
-  it('renders the four numbers, cards, timeline and history for today', async () => {
+  it('renders the four numbers, cards, and timeline for today, without history or a date picker', async () => {
     const overdue = booking({ id: 1, status: 'berjalan', overdue: true, destination: 'Bandara' })
-    stubApi(() =>
+    const api = stubApi(() =>
       json(
         dashboard({
           summary: { running: 1, standby: 1, on_leave: 0, total_trips: 2 },
@@ -39,13 +39,21 @@ describe('Dashboard (S1)', () => {
       ),
     )
     renderAt()
-    expect(await screen.findByText('Terakhir diperbarui 10:00')).toBeInTheDocument()
-    const summary = screen.getByText('Sedang jalan', { selector: 'dt' }).closest('dl')!
-    expect(within(summary).getAllByRole('term').map((t) => t.textContent)).toEqual(['Sedang jalan', 'Standby', 'Cuti', 'Total trip hari ini'])
+    expect(await screen.findByText(/Terakhir diperbarui 10:00/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Dashboard')
+    // Kartu: Total Trip Hari Ini paling kiri, judul Title Case.
+    const summary = screen.getByText('Sedang Jalan', { selector: 'dt' }).closest('dl')!
+    expect(within(summary).getAllByRole('term').map((t) => t.textContent)).toEqual(['Total Trip Hari Ini', 'Sedang Jalan', 'Standby', 'Cuti'])
+    expect(summary.querySelectorAll('dt svg')).toHaveLength(4)
     expect(screen.getAllByText('Melewati jam selesai').length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Jadwal driver per jam' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Lihat semua riwayat' })).toHaveAttribute('href', '/riwayat')
-    expect(screen.getByText('Kantor Pajak')).toBeInTheDocument()
+    // Riwayat terbaru dan pemilih tanggal sudah tidak ada; data recent_history dibiarkan oleh API tetapi tidak dipakai.
+    expect(screen.queryByRole('heading', { name: /Riwayat terbaru/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('Kantor Pajak')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Lihat semua riwayat' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pilih tanggal|tanggal/i })).not.toBeInTheDocument()
+    expect(String(api.mock.calls[0][0])).toBe('/api/public/dashboard')
   })
 
   it('shows the error panel on first-load failure and recovers via Coba lagi', async () => {
@@ -55,7 +63,7 @@ describe('Dashboard (S1)', () => {
     expect(await screen.findByText('Dashboard belum bisa dimuat')).toBeInTheDocument()
     api.mockImplementation(async () => json(dashboard()))
     await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
-    expect(await screen.findByText('Terakhir diperbarui 10:00')).toBeInTheDocument()
+    expect(await screen.findByText(/Terakhir diperbarui 10:00/)).toBeInTheDocument()
   })
 
   it('shows the 429 copy', async () => {
@@ -65,40 +73,11 @@ describe('Dashboard (S1)', () => {
     expect(screen.getByText('Coba lagi sebentar lagi.')).toBeInTheDocument()
   })
 
-  it('shows the empty-day panel for a date with no trips and a way back to today', async () => {
-    stubApi(() =>
-      json(
-        dashboard({
-          range: { start_date: '2026-11-25', end_date: '2026-11-25', includes_today: false },
-          summary: { running: null, standby: null, on_leave: null, total_trips: 0 },
-          drivers: [card(1, { state: null })],
-        }),
-      ),
-    )
-    renderAt('/?date=2026-11-25')
-    expect(await screen.findByText('Tidak ada jadwal pada tanggal ini')).toBeInTheDocument()
-    expect(screen.getByText('Belum ada booking pada 25 November 2026.')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Kembali ke hari ini' }).length).toBeGreaterThan(0)
-  })
-
-  it('shows no live status for another date and uses scope wording', async () => {
-    const b = booking({ id: 3, start_at: '2026-11-23T09:00:00+07:00', end_at: '2026-11-23T10:00:00+07:00', status: 'selesai' })
-    stubApi(() =>
-      json(
-        dashboard({
-          generated_at: '2026-11-24T10:00:00+07:00',
-          range: { start_date: '2026-11-23', end_date: '2026-11-23', includes_today: false },
-          summary: { running: null, standby: null, on_leave: null, total_trips: 1 },
-          drivers: [card(1, { state: null })],
-          timeline: { start_date: '2026-11-23', end_date: '2026-11-23', items: [{ driver_id: 1, bookings: [b] }] },
-        }),
-      ),
-    )
-    renderAt('/?date=2026-11-23')
-    expect(await screen.findByText('Total trip pada tanggal ini', { selector: 'dt' })).toBeInTheDocument()
-    expect(screen.queryByText('Sedang jalan', { selector: 'dt' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Standby')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Senin, 23 November 2026')
+  it('always asks for today, even when the URL carries a date', async () => {
+    const api = stubApi(() => json(dashboard()))
+    renderAt('/?date=2026-11-25&from=2026-11-20&to=2026-11-26')
+    await screen.findByText(/Terakhir diperbarui 10:00/)
+    expect(String(api.mock.calls[0][0])).not.toMatch(/date|from|to=/)
   })
 
   it('shows an empty driver list message (E6)', async () => {
@@ -117,7 +96,7 @@ describe('Dashboard (S1)', () => {
     )
     renderAt()
     await user.click(await screen.findByRole('button', { name: /Agus Prasetyo/ }))
-    expect(await screen.findByRole('heading', { name: 'Booking belum selesai' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Rincian Agus Prasetyo' })).toBeInTheDocument()
     expect(await screen.findByText('Halim')).toBeInTheDocument()
   })
 })

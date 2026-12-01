@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
-  | 'link' | 'blocked' | 'car' | 'chevron'
+  | 'link' | 'blocked' | 'car' | 'chevron' | 'trip'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -62,6 +62,13 @@ const GLYPHS: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="M4 6l4 4 4-4" {...LINE} strokeWidth={1.6} />,
+  trip: (
+    <>
+      <circle cx="4" cy="12" r="1.6" {...LINE} strokeWidth={1.4} />
+      <circle cx="12" cy="4" r="1.6" {...LINE} strokeWidth={1.4} />
+      <path d="M5.6 12H10a2 2 0 0 0 0-4H6a2 2 0 0 1 0-4h4.4" {...LINE} strokeWidth={1.4} />
+    </>
+  ),
   link: (
     <>
       <path d="M6.6 9.4l2.8-2.8" {...LINE} strokeWidth={1.6} />

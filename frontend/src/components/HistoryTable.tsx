@@ -1,6 +1,7 @@
 import type { PublicBooking } from '../api/types'
 import { formatShortDate, wibParts } from '../lib/date'
 import { bookingTimeLabel } from '../lib/format'
+import { HISTORY_STATUS_LABEL } from '../lib/historyQuery'
 import { StatusBadge } from './StatusBadge'
 
 const SCHEDULE_LABEL = { per_jam: 'Per jam', full_day: 'Sehari penuh' } as const
@@ -53,7 +54,12 @@ export function HistoryTable({ items }: { items: PublicBooking[] }) {
                     <span className="history-table__sub">{SCHEDULE_LABEL[b.schedule_type]}</span>
                   </span>
                 </td>
-                <td data-label="Status"><StatusBadge kind={b.status} /></td>
+                <td data-label="Status">
+                  <span className="history-table__badges">
+                    <StatusBadge kind={b.status} label={HISTORY_STATUS_LABEL[b.status]} />
+                    {b.status === 'berjalan' && b.overdue && <StatusBadge kind="overdue" />}
+                  </span>
+                </td>
               </tr>
             )
           })}
