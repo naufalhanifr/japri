@@ -62,8 +62,8 @@ Semua route berikut juga wajib sesi, dan yang mengubah data wajib CSRF.
 | | Hasil |
 |---|---|
 | `GET /api/admin/drivers?is_active=&telegram_linked=` | `{items, summary}`; tiap driver punya `state` (`cuti`, `sedang_jalan`, `standby`; hanya driver aktif), `telegram{linked,...}`, `open_bookings_count` |
-| `POST /api/admin/drivers` | 201; `command_alias` kosong dibuat otomatis dari nama; 422 `alias_invalid`, `alias_taken` |
-| `PATCH /api/admin/drivers/{id}` | parsial; `is_active`, `is_on_leave`; menonaktifkan driver yang punya booking aktif menambah warning `has_open_bookings`, booking tidak dibatalkan otomatis; tanpa perubahan nilai tidak ada audit |
+| `POST /api/admin/drivers` | 201 AdminDriver + `warnings`; `command_alias` kosong dibuat otomatis dari nama; warning `plate_duplicate` bila plat (huruf besar, tanpa spasi tepi) sudah dipakai driver lain termasuk nonaktif, tetap disimpan (S9); 422 `alias_invalid`, `alias_taken` |
+| `PATCH /api/admin/drivers/{id}` | parsial; warning `plate_duplicate` hanya bila plat berubah; `is_active`, `is_on_leave`; menonaktifkan driver yang punya booking aktif menambah warning `has_open_bookings`, booking tidak dibatalkan otomatis; tanpa perubahan nilai tidak ada audit |
 | `GET /api/admin/divisions` | Divisi aktif untuk dropdown |
 | `GET /api/admin/bookings?date=` atau `from=&to=`, `driver_id`, `status` (berulang), `page`, `page_size` | daftar jadwal; default hari ini; tanggal di luar 2000-01-01 sampai 2100-12-31 ditolak 422 `date_out_of_bounds` (juga di POST/PATCH booking dan overlap-check); booking `menunggu_konfirmasi` tampil dengan `status_label` |
 | `GET /api/admin/bookings/overlap-check` | `{count, bookings}` untuk peringatan sebelum simpan; 422 `date_out_of_bounds`; `exclude_booking_id` untuk edit |
