@@ -318,6 +318,7 @@
 .banner--info { background: var(--jp-info-bg); border-color: var(--jp-info-line); color: var(--jp-info-fg); }
 .banner--warning { background: var(--jp-warn-bg); border-color: var(--jp-warn-line); color: var(--jp-warn-fg); }
 .banner--danger { background: var(--jp-fail-bg); border-color: var(--jp-fail-line); color: var(--jp-fail-fg); }
+.banner--success { background: var(--jp-sent-bg); border-color: var(--jp-sent-line); color: var(--jp-sent-fg); }
 
 /* Toast */
 .toast-region {

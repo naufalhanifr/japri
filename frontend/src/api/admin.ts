@@ -82,3 +82,13 @@ export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'v
 export function createAdminDriver(driver: NewDriver): Promise<AdminDriver & { warnings: string[] }> {
   return adminRequest('/api/admin/drivers', { method: 'POST', body: driver })
 }
+
+export interface TelegramLink {
+  code: string
+  deep_link: string | null
+  expires_at: string
+}
+
+export function createTelegramLink(driverId: number): Promise<TelegramLink> {
+  return adminRequest(`/api/admin/drivers/${driverId}/telegram-link`, { method: 'POST' })
+}

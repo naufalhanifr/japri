@@ -254,3 +254,67 @@ describe('Form driver (S9), plat saat mengubah', () => {
     expect(within(dialog).queryByText('Plat nomor sama')).not.toBeInTheDocument()
   })
 })
+
+describe('Tautan Telegram (S10)', () => {
+  const agus = adminDriver(2, { name: 'Agus Prasetyo', telegram: unlinked })
+  const budi = adminDriver(1, { name: 'Budi Santoso' })
+  const link = { code: 'KODE123', deep_link: 'https://t.me/japri_bot?start=KODE123', expires_at: new Date(Date.now() + 72 * 3_600_000).toISOString() }
+
+  function stubServer(post: () => Response = () => json(link, 201)) {
+    const calls: { method: string; path: string }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        calls.push({ method, path: new URL(String(input), 'http://x').pathname })
+        return method === 'POST' ? post() : list([budi, agus])
+      }),
+    )
+    return calls
+  }
+
+  it('creates a link right away for an unlinked driver and copies it', async () => {
+    const calls = stubServer()
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Buat tautan Telegram Agus Prasetyo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Tautan Telegram' })
+    expect(await within(dialog).findByLabelText('Tautan untuk driver')).toHaveValue(link.deep_link)
+    expect(within(dialog).getByText(/Tautan berlaku 72 jam/)).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([{ method: 'POST', path: '/api/admin/drivers/2/telegram-link' }])
+
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Salin' })[0])
+    expect(writeText).toHaveBeenCalledWith(link.deep_link)
+    expect(await within(dialog).findByText('Tautan tersalin. Kirim ke driver lewat chat biasa.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Tersalin' })).toBeInTheDocument()
+  })
+
+  it('asks before relinking a connected driver', async () => {
+    const calls = stubServer()
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Hubungkan ulang Budi Santoso' }))
+    const dialog = screen.getByRole('dialog', { name: 'Hubungkan ulang Telegram' })
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Buat tautan hubungkan ulang' }))
+    expect(await within(dialog).findByLabelText('Atau kode (bila tautan tidak terbuka)')).toHaveValue('KODE123')
+  })
+
+  it('shows only the code when the bot username is not set, and retries after a failure', async () => {
+    let fail = true
+    stubServer(() => {
+      if (fail) {
+        fail = false
+        return json({ error: { code: 'internal_error', message: 'x', details: null } }, 500)
+      }
+      return json({ ...link, deep_link: null }, 201)
+    })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Buat tautan Telegram Agus Prasetyo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Tautan Telegram' })
+    expect(await within(dialog).findByText('Tautan belum bisa dibuat. Coba lagi.')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Coba lagi' }))
+    expect(await within(dialog).findByLabelText('Kode')).toHaveValue('KODE123')
+    expect(within(dialog).queryByLabelText('Tautan untuk driver')).not.toBeInTheDocument()
+  })
+})

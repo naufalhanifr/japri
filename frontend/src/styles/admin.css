@@ -269,3 +269,75 @@
     font-size: 16px;
   }
 }
+
+/* S10 Tautan Telegram */
+.telegram-link__driver {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-3);
+  padding: var(--jp-space-3);
+}
+
+.telegram-link__name {
+  flex: 1;
+  font-weight: var(--jp-weight-medium);
+}
+
+.copy-field {
+  display: flex;
+  gap: var(--jp-space-2);
+}
+
+.copy-field .field__input {
+  flex: 1;
+  min-width: 0;
+  background: var(--jp-field-off);
+  text-overflow: ellipsis;
+}
+
+.copy-field__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.telegram-link__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-2);
+}
+
+.telegram-link__steps-title {
+  font-size: var(--jp-font-body);
+  font-weight: var(--jp-weight-medium);
+}
+
+.telegram-link__steps ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  color: var(--jp-ink2);
+}
+
+.telegram-link__steps li {
+  display: flex;
+  gap: var(--jp-space-3);
+  counter-increment: step;
+}
+
+.telegram-link__steps li::before {
+  content: counter(step);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--jp-radius-pill);
+  background: var(--jp-brand-tint);
+  color: var(--jp-ink);
+  font-size: var(--jp-font-caption);
+  font-weight: var(--jp-weight-medium);
+}

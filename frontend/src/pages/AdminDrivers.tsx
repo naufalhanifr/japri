@@ -9,6 +9,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DriverFormDialog } from '../components/DriverFormDialog'
 import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
+import { TelegramLinkDialog } from '../components/TelegramLinkDialog'
 import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
@@ -33,7 +34,6 @@ export function AdminDrivers() {
   usePageTitle('Kelola driver')
   const { state, reload } = useResource('drivers', fetchAdminDrivers)
   const [search, setSearch] = useSearchParams()
-  // shortcut: aksi Telegram belum membuka apa pun; S10 menyusul di JAPRI-78.
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [changeError, setChangeError] = useState<string | null>(null)
@@ -156,6 +156,16 @@ export function AdminDrivers() {
             toast(created ? 'Driver tersimpan. Buat tautan Telegram sekarang?' : 'Perubahan tersimpan.')
           }}
           onCancel={close}
+        />
+      )}
+
+      {pending?.action === 'telegram' && pending.driver && (
+        <TelegramLinkDialog
+          driver={pending.driver}
+          onClose={() => {
+            close()
+            reload()
+          }}
         />
       )}
 
