@@ -63,6 +63,12 @@ function stubApi(routes: {
   return Object.assign(calls, { posts, patches })
 }
 
+// Pilihan (combobox select-only): buka, lalu klik opsi yang namanya diawali teks ini.
+async function choose(label: string, option: string) {
+  await userEvent.click(await screen.findByRole('combobox', { name: label }))
+  await userEvent.click(screen.getByRole('option', { name: new RegExp(`^${option}`) }))
+}
+
 const page = (items: unknown[]) => json({ items, page: 1, page_size: 100, total: items.length })
 
 function renderAt(url = '/admin/booking') {
@@ -170,13 +176,11 @@ describe('Form booking (S5)', () => {
   it('offers only active drivers not on leave and warns about an unlinked driver', async () => {
     stubApi({ drivers: [budi, agus, rahmat, hari] })
     renderAt()
-    const select = await screen.findByLabelText('Driver')
-    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Pilih driver',
-      'Budi Santoso · Toyota Avanza',
-      'Agus Prasetyo · Toyota Avanza · Belum terhubung',
-    ])
-    await userEvent.selectOptions(select, '2')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Driver' }))
+    const options = screen.getAllByRole('option')
+    expect(options.map((o) => o.textContent)).toEqual(['Budi SantosoToyota Avanza', 'Agus PrasetyoToyota AvanzaBelum terhubung'])
+    expect(screen.getByText('Hanya driver Aktif dan tidak Cuti.')).toBeInTheDocument()
+    await userEvent.click(options[1])
     expect(screen.getByText('Driver belum terhubung ke Telegram')).toBeInTheDocument()
   })
 
@@ -186,7 +190,7 @@ describe('Form booking (S5)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Simpan dan kirim ke driver' }))
     expect(screen.getByText('Pilih driver.')).toBeInTheDocument()
     expect(screen.getByText('Tujuan wajib diisi.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Driver')).toHaveFocus()
+    expect(screen.getByRole('combobox', { name: 'Driver' })).toHaveFocus()
     expect(calls.posts).toHaveLength(0)
   })
 
@@ -196,9 +200,9 @@ describe('Form booking (S5)', () => {
       overlap: [adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })],
     })
     renderAt()
-    await userEvent.selectOptions(await screen.findByLabelText('Driver'), '1')
+    await choose('Driver', 'Budi Santoso')
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
-    await userEvent.selectOptions(screen.getByLabelText('Divisi'), '1')
+    await choose('Divisi', 'Keuangan')
     fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
     fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara Soekarno-Hatta')
@@ -213,15 +217,15 @@ describe('Form booking (S5)', () => {
     expect(calls.posts[0]).toMatchObject({ driver_id: 1, requester_name: 'Sari', division_id: 1, start_time: '13:00', end_time: '16:00', schedule_type: 'per_jam' })
     await waitFor(() => expect(calls.filter((c) => c.pathname === '/api/admin/bookings').length).toBe(schedulesBefore + 2)) // POST simpan, lalu satu GET muat ulang
     expect(screen.getByLabelText('Tujuan')).toHaveValue('')
-    expect(screen.getByLabelText('Driver')).toHaveValue('1')
+    expect(screen.getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Budi Santoso')
   })
 
   it('keeps the input and shows the failure banner when saving fails', async () => {
     stubApi({ drivers: [budi], create: () => fail() })
     renderAt()
-    await userEvent.selectOptions(await screen.findByLabelText('Driver'), '1')
+    await choose('Driver', 'Budi Santoso')
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
-    await userEvent.selectOptions(screen.getByLabelText('Divisi'), '1')
+    await choose('Divisi', 'Keuangan')
     fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
     fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara')
@@ -267,7 +271,7 @@ describe('Ubah booking (S6)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Rahmat Hidayat/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
     expect(within(dialog).getByText('Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.')).toBeInTheDocument()
-    expect(within(dialog).getByLabelText('Driver')).toHaveValue('9')
+    expect(within(dialog).getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Rahmat Hidayat')
     expect(within(dialog).getByText('Booking selesai diperbarui')).toBeInTheDocument()
   })
 })

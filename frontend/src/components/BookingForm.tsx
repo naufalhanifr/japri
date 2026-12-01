@@ -19,6 +19,8 @@ import {
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
+import { DateField, SelectField, TimeField } from './Fields'
+import { StatusBadge } from './StatusBadge'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
@@ -96,6 +98,8 @@ export function BookingForm({
   }, [overlapKey, booking?.id])
 
   const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings : []
+  // Booking lama yang tanggalnya sudah lewat tetap bisa diubah tanpa mengganti tanggal (sama dengan server).
+  const pastAllowed = original !== null && original.start_date < today
   const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) =>
     setValues((current) => ({ ...current, [field]: value }))
 
@@ -140,6 +144,13 @@ export function BookingForm({
     }
   }
 
+  // Untuk SelectField, DateField, dan TimeField: label dihubungkan lewat aria-labelledby.
+  const customProps = (field: keyof BookingFormValues) => ({
+    id: id(field),
+    labelId: `${id(field)}-label`,
+    invalid: Boolean(errors[field]),
+    describedBy: errors[field] ? `${id(field)}-error` : undefined,
+  })
   const fieldProps = (field: keyof BookingFormValues, hintId?: string) => ({
     id: id(field),
     'aria-invalid': errors[field] ? true : undefined,
@@ -154,10 +165,15 @@ export function BookingForm({
   const changed = original && !driverChanged ? changeLabels(changedBookingFields(values, original)) : []
   const previewTitle = !booking || driverChanged ? 'Jadwal baru' : doneUpdated ? 'Booking selesai diperbarui' : 'Jadwal diubah'
   const previewExtra = [...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []), ...(doneUpdated ? ['Booking ini sudah berstatus Selesai.'] : [])]
-  const driverOptions = drivers.map((d) => ({ id: d.id, label: `${d.name} · ${d.vehicle_type}${d.telegram.linked ? '' : ' · Belum terhubung'}` }))
+  const driverOptions = drivers.map((d) => ({
+    value: String(d.id),
+    label: d.name,
+    detail: d.vehicle_type,
+    badge: d.telegram.linked ? undefined : <StatusBadge kind="belum_terhubung" />,
+  }))
   // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
   if (booking && !drivers.some((d) => d.id === booking.driver.id)) {
-    driverOptions.unshift({ id: booking.driver.id, label: `${booking.driver.name} · ${booking.driver.vehicle_type}` })
+    driverOptions.unshift({ value: String(booking.driver.id), label: booking.driver.name, detail: booking.driver.vehicle_type, badge: undefined })
   }
 
   const form = (
@@ -176,18 +192,15 @@ export function BookingForm({
         )}
 
         <Field label="Driver" htmlFor={id('driver_id')}>
-          <select
-            {...fieldProps('driver_id', `${id('driver_id')}-hint`)}
-            className="field__input"
+          <SelectField
+            {...customProps('driver_id')}
             value={values.driver_id}
-            onChange={(e) => set('driver_id', e.target.value)}
-          >
-            <option value="">Pilih driver</option>
-            {driverOptions.map((d) => (
-              <option key={d.id} value={d.id}>{d.label}</option>
-            ))}
-          </select>
-          {error('driver_id') ?? <p id={`${id('driver_id')}-hint`} className="field__hint">Hanya driver Aktif dan tidak Cuti.</p>}
+            options={driverOptions}
+            placeholder="Pilih driver"
+            footer="Hanya driver Aktif dan tidak Cuti."
+            onChange={(v) => set('driver_id', v)}
+          />
+          {error('driver_id')}
         </Field>
 
         {driver && !driver.telegram.linked && (
@@ -210,12 +223,13 @@ export function BookingForm({
         </Field>
 
         <Field label="Divisi" htmlFor={id('division_id')}>
-          <select {...fieldProps('division_id')} className="field__input" value={values.division_id} onChange={(e) => set('division_id', e.target.value)}>
-            <option value="">Pilih divisi</option>
-            {divisions.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
+          <SelectField
+            {...customProps('division_id')}
+            value={values.division_id}
+            options={divisions.map((d) => ({ value: String(d.id), label: d.name }))}
+            placeholder="Pilih divisi"
+            onChange={(v) => set('division_id', v)}
+          />
           {error('division_id')}
         </Field>
 
@@ -237,19 +251,19 @@ export function BookingForm({
         {(() => {
           const startDate = (
             <Field label={values.multi_day ? 'Tanggal mulai' : 'Tanggal'} htmlFor={id('start_date')}>
-              <input {...fieldProps('start_date')} className="field__input" type="date" min={today} value={values.start_date} onChange={(e) => set('start_date', e.target.value)} />
+              <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => set('start_date', v)} />
               {error('start_date')}
             </Field>
           )
           const startTime = (
             <Field label="Jam mulai" htmlFor={id('start_time')}>
-              <input {...fieldProps('start_time')} className="field__input" type="time" value={values.start_time} onChange={(e) => set('start_time', e.target.value)} />
+              <TimeField {...customProps('start_time')} value={values.start_time} onChange={(v) => set('start_time', v)} />
               {error('start_time')}
             </Field>
           )
           const endTime = (
             <Field label="Jam selesai" htmlFor={id('end_time')}>
-              <input {...fieldProps('end_time')} className="field__input" type="time" value={values.end_time} onChange={(e) => set('end_time', e.target.value)} />
+              <TimeField {...customProps('end_time')} value={values.end_time} onChange={(v) => set('end_time', v)} />
               {error('end_time')}
             </Field>
           )
@@ -259,7 +273,7 @@ export function BookingForm({
               <div className="field-row">{startDate}{startTime}</div>
               <div className="field-row">
                 <Field label="Tanggal selesai" htmlFor={id('end_date')}>
-                  <input {...fieldProps('end_date')} className="field__input" type="date" min={values.start_date || today} value={values.end_date} onChange={(e) => set('end_date', e.target.value)} />
+                  <DateField {...customProps('end_date')} value={values.end_date} today={today} minDate={values.start_date || today} onChange={(v) => set('end_date', v)} />
                   {error('end_date')}
                 </Field>
                 {endTime}
@@ -378,7 +392,7 @@ export function NoActiveDriver() {
 function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <div className="field">
-      <label className="field__label" htmlFor={htmlFor}>{label}</label>
+      <label id={`${htmlFor}-label`} className="field__label" htmlFor={htmlFor}>{label}</label>
       {children}
     </div>
   )
