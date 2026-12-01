@@ -4,7 +4,7 @@
 |---|---|
 | **Sumber** | `templates/prd.md` (Disetujui oleh Naufal Hanif R, 2026-11-10) |
 | **Jira** | JAPRI-23 (teks halaman booking dan pesan Telegram ke driver), JAPRI-38 (sinkronisasi dengan PRD yang disetujui) |
-| **Acuan lain** | Design brief `docs/ux/monitoring-driver.md` (alur F1–F9, asumsi A1–A16), desain sistem `docs/system/monitoring-driver.md`, kontrak API `docs/api/monitoring-driver.md`, tinjauan `docs/security/2026-11-10-monitoring-driver.md` |
+| **Acuan lain** | Design brief `docs/ux/monitoring-driver.md` (alur F1–F9, asumsi A1–A16), desain sistem (vault Obsidian `Projects/Japri/02. ARD.md`), kontrak API (vault Obsidian `Projects/Japri/03. API Documentation.md`), tinjauan `docs/security/2026-11-10-monitoring-driver.md` |
 | **Penulis** | ux-writer |
 | **Status** | Draft. Menunggu persetujuan manusia (pemilik PRD). |
 | **Terakhir diubah** | 2026-11-11 |
@@ -417,7 +417,7 @@ Catatan:
 | `error.booking.cancel` | Booking belum bisa dibatalkan. Coba lagi. |
 | `error.booking.complete` | Booking belum bisa ditandai selesai. Coba lagi. |
 
-Pemetaan kode error API (`docs/api/monitoring-driver.md`) ke kunci teks:
+Pemetaan kode error API (vault Obsidian `Projects/Japri/03. API Documentation.md`) ke kunci teks:
 
 | Kode API | Kunci teks |
 |---|---|
