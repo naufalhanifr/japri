@@ -106,6 +106,8 @@ export function BookingForm({
     (['driver_id', 'start_date', 'end_date', 'start_time', 'end_time', 'multi_day'] as const).some((k) => values[k] !== original[k])
   const conflictOnSave = saveConflict && saveConflict.key === overlapKey ? saveConflict : null
   const blocked = scheduleChanged && overlaps.length > 0 && !conflictOnSave
+  // Setelah 409 bentrok, mencoba lagi pasti gagal: simpan nonaktif sampai driver atau jadwal diganti (keputusan PO).
+  const saveDisabled = blocked || conflictOnSave !== null
   // Booking lama yang tanggalnya sudah lewat tetap bisa diubah tanpa mengganti tanggal (sama dengan server).
   const pastAllowed = original !== null && original.start_date < today
   const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) =>
@@ -123,7 +125,7 @@ export function BookingForm({
     const found = validateBooking(values, today, !original || values.start_date !== original.start_date)
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
-    if (blocked) return
+    if (saveDisabled) return
     setSaving(true)
     setFailed(false)
     try {
@@ -372,11 +374,11 @@ export function BookingForm({
             <p className="field__hint">Perubahan otomatis dikirim ke driver.</p>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onCancel} disabled={saving}>Batal</Button>
-              <SubmitButton saving={saving} disabled={blocked}>Simpan perubahan</SubmitButton>
+              <SubmitButton saving={saving} disabled={saveDisabled}>Simpan perubahan</SubmitButton>
             </div>
           </>
         ) : (
-          <SubmitButton saving={saving} disabled={blocked} full>Simpan dan kirim ke driver</SubmitButton>
+          <SubmitButton saving={saving} disabled={saveDisabled} full>Simpan dan kirim ke driver</SubmitButton>
         )}
       </form>
   )

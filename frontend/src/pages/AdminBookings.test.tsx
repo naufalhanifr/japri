@@ -256,6 +256,14 @@ describe('Form booking (S5)', () => {
     expect(screen.getByText('Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
     expect(await screen.findByText('12:30-14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
     expect(screen.getByLabelText('Tujuan')).toHaveValue('Bandara Soekarno-Hatta')
+    expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeDisabled()
+
+    // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
+    found = []
+    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '16:00' } })
+    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '17:00' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled())
+    expect(screen.queryByText('Booking belum tersimpan')).not.toBeInTheDocument()
   })
 
   it('keeps the input and shows the failure banner when saving fails', async () => {
@@ -423,5 +431,6 @@ describe('Ubah booking dan bentrok (S6)', () => {
     expect(await within(dialog).findByText('Perubahan belum tersimpan')).toBeInTheDocument()
     expect(within(dialog).getByText('Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
     expect(await within(dialog).findByText('13:30-15:00 · Kantor Pusat Jakarta')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
   })
 })
