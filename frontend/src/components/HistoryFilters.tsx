@@ -1,9 +1,10 @@
 import { HISTORY_MAX_RANGE_DAYS } from '../config'
 import type { DriverOptionsState } from '../hooks/useHistory'
 import type { HistoryFilters as Filters, HistoryStatus } from '../lib/historyQuery'
-import { dateFilterLabel, hasFilters } from '../lib/historyQuery'
+import { dateFilterLabel, hasFilters, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
 import { Button } from './Button'
 import { DateRangePopover } from './DateRangePopover'
+import { SelectField, type SelectOption } from './Fields'
 import { Icon } from './Icon'
 
 interface Props {
@@ -16,11 +17,18 @@ interface Props {
   onRetryDrivers: () => void
 }
 
-const STATUS_OPTIONS: { value: HistoryStatus | ''; label: string }[] = [
-  { value: '', label: 'Selesai dan Dibatalkan' },
-  { value: 'selesai', label: 'Selesai' },
-  { value: 'dibatalkan', label: 'Dibatalkan' },
-]
+// Driver dan Status memakai bentuk yang sama dengan tombol tanggal (btn secondary, tinggi sama).
+const TRIGGER = 'btn btn--secondary btn--block field__trigger'
+
+function driverOptions(drivers: DriverOptionsState, selected: number | null): SelectOption[] {
+  const options: SelectOption[] = [{ value: '', label: 'Semua driver' }]
+  if (drivers.status === 'loading' && selected !== null) options.push({ value: String(selected), label: 'Memuat driver...' })
+  if (drivers.status === 'ready') {
+    for (const d of drivers.drivers) options.push({ value: String(d.id), label: `${d.name}${d.is_active ? '' : ' (nonaktif)'}` })
+  }
+  if (drivers.status === 'error' && selected !== null) options.push({ value: String(selected), label: 'Driver terpilih' })
+  return options
+}
 
 export function HistoryFilters({ filters, drivers, today, rangeProblem, onChange, onReset, onRetryDrivers }: Props) {
   const active = hasFilters(filters)
@@ -31,27 +39,16 @@ export function HistoryFilters({ filters, drivers, today, rangeProblem, onChange
     <section className="panel" aria-label="Filter riwayat">
       <div className="filters">
         <div className="field">
-          <label className="field__label" htmlFor="filter-driver">Driver</label>
-          <select
+          <label id="filter-driver-label" className="field__label" htmlFor="filter-driver">Driver</label>
+          <SelectField
             id="filter-driver"
-            className="field__input"
-            value={filters.driverId ?? ''}
-            onChange={(e) => onChange({ ...filters, driverId: e.target.value ? Number(e.target.value) : null })}
-          >
-            <option value="">Semua driver</option>
-            {drivers.status === 'loading' && filters.driverId !== null && (
-              <option value={filters.driverId}>Memuat driver...</option>
-            )}
-            {drivers.status === 'ready' &&
-              drivers.drivers.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}{d.is_active ? '' : ' (nonaktif)'}
-                </option>
-              ))}
-            {drivers.status === 'error' && filters.driverId !== null && (
-              <option value={filters.driverId}>Driver terpilih</option>
-            )}
-          </select>
+            labelId="filter-driver-label"
+            value={filters.driverId === null ? '' : String(filters.driverId)}
+            options={driverOptions(drivers, filters.driverId)}
+            placeholder="Semua driver"
+            triggerClassName={TRIGGER}
+            onChange={(v) => onChange({ ...filters, driverId: v ? Number(v) : null })}
+          />
           {drivers.status === 'error' && (
             <p className="field__error" role="alert">
               <Icon name="overdue" size={14} />
@@ -98,17 +95,16 @@ export function HistoryFilters({ filters, drivers, today, rangeProblem, onChange
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor="filter-status">Status</label>
-          <select
+          <label id="filter-status-label" className="field__label" htmlFor="filter-status">Status</label>
+          <SelectField
             id="filter-status"
-            className="field__input"
+            labelId="filter-status-label"
             value={filters.status ?? ''}
-            onChange={(e) => onChange({ ...filters, status: (e.target.value || null) as HistoryStatus | null })}
-          >
-            {STATUS_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
+            options={HISTORY_STATUS_OPTIONS}
+            placeholder="Semua"
+            triggerClassName={TRIGGER}
+            onChange={(v) => onChange({ ...filters, status: (v || null) as HistoryStatus | null })}
+          />
         </div>
 
         <div className="field filters__reset">

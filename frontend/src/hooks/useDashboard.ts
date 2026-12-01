@@ -4,7 +4,6 @@ import { fetchDashboard } from '../api/public'
 import type { DashboardData } from '../api/types'
 import { POLL_INTERVAL_MS } from '../config'
 import { createPoller, type Poller } from '../lib/poller'
-import { selectionKey, type Selection } from '../lib/selection'
 
 export type DashboardState =
   | { status: 'loading' }
@@ -22,32 +21,23 @@ interface Options {
   fetcher?: typeof fetchDashboard
 }
 
-export function useDashboard(selection: Selection, options: Options = {}) {
+export function useDashboard(options: Options = {}) {
   const { intervalMs = POLL_INTERVAL_MS, fetcher = fetchDashboard } = options
-  const key = selectionKey(selection)
-  const [raw, setRaw] = useState<{ key: string; value: DashboardState }>({ key, value: LOADING })
+  const [state, setState] = useState<DashboardState>(LOADING)
   const pollerRef = useRef<Poller | null>(null)
-  const selectionRef = useRef(selection)
-  useEffect(() => {
-    selectionRef.current = selection
-  })
 
   useEffect(() => {
     const poller = createPoller({
       intervalMs,
       task: async (signal) => {
         try {
-          const data = await fetcher(selectionRef.current, signal)
+          const data = await fetcher(signal)
           if (signal.aborted) return
-          setRaw({ key, value: { status: 'ready', data, stale: null } })
+          setState({ status: 'ready', data, stale: null })
         } catch (caught) {
           if (isAbortError(caught) || signal.aborted) return
           const error = toApiError(caught)
-          setRaw((prev) =>
-            prev.key === key && prev.value.status === 'ready'
-              ? { key, value: { ...prev.value, stale: error } }
-              : { key, value: { status: 'error', error } },
-          )
+          setState((prev) => (prev.status === 'ready' ? { ...prev, stale: error } : { status: 'error', error }))
           return error.kind === 'rate_limited' ? (error.retryAfterMs ?? undefined) : undefined
         }
       },
@@ -58,14 +48,12 @@ export function useDashboard(selection: Selection, options: Options = {}) {
       poller.stop()
       pollerRef.current = null
     }
-  }, [key, intervalMs, fetcher])
-
-  const state = raw.key === key ? raw.value : LOADING
+  }, [intervalMs, fetcher])
 
   const retry = useCallback(() => {
-    setRaw((prev) => (prev.value.status === 'error' ? { key, value: LOADING } : prev))
+    setState((prev) => (prev.status === 'error' ? LOADING : prev))
     pollerRef.current?.refresh()
-  }, [key])
+  }, [])
 
   return useMemo(() => ({ state, retry }), [state, retry])
 }

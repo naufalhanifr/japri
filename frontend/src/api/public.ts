@@ -1,15 +1,10 @@
 import { getJson } from './client'
 import type { DashboardData, DriverOption, HistoryPage, OpenBookingsData } from './types'
-import type { Selection } from '../lib/selection'
+import type { HistoryStatus } from '../lib/historyQuery'
 
-export function selectionParams(selection: Selection): Record<string, string> {
-  if (selection.kind === 'date') return { date: selection.date }
-  if (selection.kind === 'range') return { from: selection.start, to: selection.end }
-  return {}
-}
-
-export function fetchDashboard(selection: Selection, signal: AbortSignal): Promise<DashboardData> {
-  return getJson<DashboardData>('/api/public/dashboard', selectionParams(selection), signal)
+// Dashboard selalu hari ini: tanpa date, from, atau to (ARD bagian 15, butir 2).
+export function fetchDashboard(signal: AbortSignal): Promise<DashboardData> {
+  return getJson<DashboardData>('/api/public/dashboard', undefined, signal)
 }
 
 export function fetchOpenBookings(driverId: number, signal: AbortSignal): Promise<OpenBookingsData> {
@@ -20,7 +15,7 @@ export interface HistoryQuery {
   driverId: number | null
   from: string | null
   to: string | null
-  status: 'selesai' | 'dibatalkan' | null
+  status: HistoryStatus | null
   page: number
   pageSize: number
 }

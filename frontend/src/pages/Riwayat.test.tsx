@@ -47,6 +47,12 @@ function renderAt(url = '/riwayat') {
   )
 }
 
+// Dropdown Driver dan Status adalah combobox berbentuk tombol: buka, lalu klik opsinya.
+async function choose(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
+  await user.click(await screen.findByRole('combobox', { name: label }))
+  await user.click(screen.getByRole('option', { name: option }))
+}
+
 const day = (date: string) => screen.getByRole('button', { name: formatLongDate(date) })
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-24T03:00:00Z') }))
@@ -56,7 +62,7 @@ afterEach(() => {
 })
 
 describe('Riwayat (S3)', () => {
-  it('lists finished and cancelled bookings with the public columns and no actions', async () => {
+  it('lists bookings of every status with the public columns, Riwayat status labels, and no actions', async () => {
     stubApi(() =>
       json(
         page([
@@ -70,6 +76,8 @@ describe('Riwayat (S3)', () => {
             schedule_type: 'per_jam',
           }),
           booking({ id: 2, status: 'dibatalkan', destination: 'Bandara', schedule_type: 'full_day' }),
+          booking({ id: 3, status: 'terjadwal', destination: 'Bogor' }),
+          booking({ id: 4, status: 'berjalan', overdue: true, destination: 'Bekasi' }),
         ]),
       ),
     )
@@ -78,17 +86,25 @@ describe('Riwayat (S3)', () => {
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
       'Tanggal', 'Driver', 'Pemesan', 'Tujuan', 'Jam', 'Status',
     ])
-    expect(within(table).getAllByText('Driver 1')).toHaveLength(2)
-    expect(within(table).getAllByText('Toyota Avanza, B 1001 XYZ')).toHaveLength(2)
+    expect(within(table).getAllByText('Driver 1')).toHaveLength(4)
+    expect(within(table).getAllByText('Toyota Avanza, B 1001 XYZ')).toHaveLength(4)
     expect(within(table).getAllByText('Divisi Keuangan')[0]).toBeInTheDocument()
     expect(within(table).getByText('Bawa map dokumen')).toBeInTheDocument()
-    expect(within(table).getByText('Per jam')).toBeInTheDocument()
+    expect(within(table).getAllByText('Per jam').length).toBeGreaterThan(0)
     expect(within(table).getByText('Sehari penuh')).toBeInTheDocument()
     expect(within(table).getByText('Selesai')).toBeInTheDocument()
     expect(within(table).getByText('Dibatalkan')).toBeInTheDocument()
+    // Istilah khusus Riwayat (PRD Q10): Terjadwal tampil "Booking", Berjalan tampil "Sedang Jalan".
+    expect(within(table).getByText('Booking')).toBeInTheDocument()
+    expect(within(table).getByText('Sedang Jalan')).toBeInTheDocument()
+    expect(within(table).getByText('Melewati jam selesai')).toBeInTheDocument()
+    expect(within(table).queryByText('Terjadwal')).not.toBeInTheDocument()
+    expect(within(table).queryByText('Berjalan')).not.toBeInTheDocument()
     expect(within(table).queryByRole('button')).not.toBeInTheDocument()
     expect(within(table).queryByRole('link')).not.toBeInTheDocument()
-    expect(screen.getByText('Menampilkan 1-2 dari 2 booking')).toBeInTheDocument()
+    expect(screen.getByText('Menampilkan 1-4 dari 4 booking')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Riwayat Booking')
+    expect(screen.getByRole('heading', { name: 'Semua Driver' })).toBeInTheDocument()
   })
 
   it('shows a loading state before the first result', async () => {
@@ -101,8 +117,34 @@ describe('Riwayat (S3)', () => {
   it('offers inactive drivers in the driver filter', async () => {
     stubApi(() => json(page([])))
     renderAt()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('combobox', { name: 'Driver' }))
     expect(await screen.findByRole('option', { name: 'Slamet Riyadi (nonaktif)' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Budi Santoso' })).toBeInTheDocument()
+  })
+
+  it('offers the five statuses with the Riwayat labels and sends the matching value', async () => {
+    const user = userEvent.setup()
+    const { historyCalls } = stubApi(() => json(page([booking({ id: 1, status: 'terjadwal' })])))
+    renderAt()
+    await screen.findByRole('table')
+    await user.click(screen.getByRole('combobox', { name: 'Status' }))
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Semua', 'Booking', 'Sedang Jalan', 'Selesai', 'Dibatalkan'])
+    await user.click(screen.getByRole('option', { name: 'Booking' }))
+    expect(historyCalls().at(-1)!.searchParams.get('status')).toBe('terjadwal')
+    await choose(user, 'Status', 'Sedang Jalan')
+    expect(historyCalls().at(-1)!.searchParams.get('status')).toBe('berjalan')
+    await choose(user, 'Status', 'Semua')
+    expect(historyCalls().at(-1)!.searchParams.has('status')).toBe(false)
+  })
+
+  it('shows Driver, Status, and the date button with the same size and shape', async () => {
+    stubApi(() => json(page([])))
+    renderAt()
+    const driver = await screen.findByRole('combobox', { name: 'Driver' })
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    const date = screen.getByRole('button', { name: /Tanggal/ })
+    for (const control of [driver, status, date]) expect(control).toHaveClass('btn', 'btn--secondary', 'btn--block')
   })
 
   it('combines driver, status and date filters in one request and in the URL', async () => {
@@ -110,10 +152,9 @@ describe('Riwayat (S3)', () => {
     const { historyCalls } = stubApi(() => json(page([booking({ id: 1, status: 'selesai' })])))
     renderAt()
     await screen.findByRole('table')
-    await screen.findByRole('option', { name: 'Budi Santoso' })
 
-    await user.selectOptions(screen.getByLabelText('Driver'), '1')
-    await user.selectOptions(screen.getByLabelText('Status'), 'dibatalkan')
+    await choose(user, 'Driver', 'Budi Santoso')
+    await choose(user, 'Status', 'Dibatalkan')
     await user.click(screen.getByRole('button', { name: /Tanggal/ }))
     await user.click(screen.getByLabelText('Rentang'))
     await user.click(day('2026-11-10'))
@@ -155,7 +196,7 @@ describe('Riwayat (S3)', () => {
     const { historyCalls } = stubApi(() => json(page([booking({ id: 1 })], 40)))
     renderAt('/riwayat?page=2')
     await screen.findByRole('table')
-    await user.selectOptions(screen.getByLabelText('Status'), 'selesai')
+    await choose(user, 'Status', 'Selesai')
     expect(historyCalls().at(-1)!.searchParams.get('page')).toBe('1')
   })
 
@@ -227,7 +268,7 @@ describe('Riwayat (S3)', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
     expect(await screen.findByText('Bandara')).toBeInTheDocument()
-    expect(screen.getByLabelText('Driver')).toHaveValue('1')
+    expect(await screen.findByRole('combobox', { name: 'Driver' })).toHaveTextContent('Budi Santoso')
   })
 
   it('explains a driver that no longer exists', async () => {

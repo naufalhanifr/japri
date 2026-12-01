@@ -28,12 +28,14 @@ export function SelectField({
   options,
   placeholder,
   footer,
+  triggerClassName = 'field__input field__trigger',
   onChange,
 }: FieldA11y & {
   value: string
   options: SelectOption[]
   placeholder: string
   footer?: string
+  triggerClassName?: string
   onChange: (value: string) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -85,7 +87,7 @@ export function SelectField({
         id={id}
         type="button"
         role="combobox"
-        className="field__input field__trigger"
+        className={triggerClassName}
         aria-labelledby={labelId}
         aria-haspopup="listbox"
         aria-expanded={open}

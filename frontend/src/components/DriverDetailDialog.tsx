@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { DriverState, PublicBooking, PublicDriver } from '../api/types'
 import { useOpenBookings } from '../hooks/useOpenBookings'
 import { formatLongDate, todayWib, wibParts } from '../lib/date'
@@ -16,22 +16,20 @@ interface Props {
 
 export function DriverDetailDialog({ driver, state, today = todayWib(), onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  const titleId = useId()
   const { state: result, retry } = useOpenBookings(driver.id)
 
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
+    // showModal() memindahkan fokus ke tombol pertama (Tutup) tanpa ring di judul (ARD bagian 15, butir 6).
     if (!dialog.open) dialog.showModal()
-    titleRef.current?.focus()
   }, [])
 
   return (
     <dialog
       ref={dialogRef}
       className="detail"
-      aria-labelledby={titleId}
+      aria-label={`Rincian ${driver.name}`}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) dialogRef.current?.close()
@@ -46,9 +44,6 @@ export function DriverDetailDialog({ driver, state, today = todayWib(), onClose 
           </div>
           {state && <StatusBadge kind={state} />}
         </div>
-
-        <h2 id={titleId} ref={titleRef} tabIndex={-1} className="detail__title">Booking belum selesai</h2>
-        <p className="detail__hint">Hanya baca. Urut menurut waktu mulai.</p>
 
         <div className="detail__content" aria-live="polite" aria-busy={result.status === 'loading'}>
           {result.status === 'loading' && <DetailSkeleton />}

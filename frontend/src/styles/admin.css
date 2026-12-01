@@ -775,3 +775,14 @@
 .cal__day.is-blocked:hover {
   background: none;
 }
+
+/* Filter Riwayat: Driver dan Status berbentuk sama dengan tombol tanggal. */
+.btn.field__trigger {
+  font-weight: var(--jp-weight-medium);
+}
+
+.history-table__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jp-space-1);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateFilterLabel, historyToSearch, parseHistorySearch } from './historyQuery'
+import { dateFilterLabel, historyToSearch, HISTORY_STATUS_OPTIONS, parseHistorySearch } from './historyQuery'
 
 const parse = (query: string) => parseHistorySearch(new URLSearchParams(query))
 
@@ -8,9 +8,20 @@ describe('historyQuery', () => {
     expect(parse('driver=3&status=selesai&from=2026-11-01&to=2026-11-20&page=2')).toEqual({
       driverId: 3, status: 'selesai', from: '2026-11-01', to: '2026-11-20', page: 2, rangeProblem: null,
     })
-    expect(parse('driver=abc&status=terjadwal&from=nope&page=-4')).toEqual({
+    expect(parse('driver=abc&status=bukan&from=nope&page=-4')).toEqual({
       driverId: null, status: null, from: null, to: null, page: 1, rangeProblem: null,
     })
+  })
+
+  it('accepts all four statuses and labels them for Riwayat', () => {
+    for (const status of ['terjadwal', 'berjalan', 'selesai', 'dibatalkan']) expect(parse(`status=${status}`).status).toBe(status)
+    expect(HISTORY_STATUS_OPTIONS.map((o) => [o.value, o.label])).toEqual([
+      ['', 'Semua'],
+      ['terjadwal', 'Booking'],
+      ['berjalan', 'Sedang Jalan'],
+      ['selesai', 'Selesai'],
+      ['dibatalkan', 'Dibatalkan'],
+    ])
   })
 
   it('reports a bad range with the user-facing message', () => {

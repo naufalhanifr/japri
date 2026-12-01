@@ -65,7 +65,6 @@ export function Header() {
       <div className="site-header__bar">
         <div className="site-header__lead">
           <NavLink to="/" className="site-header__brand">Jadwal Driver</NavLink>
-          {admin && <span className="mode-chip">Admin</span>}
         </div>
         <button
           ref={buttonRef}
@@ -95,7 +94,6 @@ export function Header() {
           )}
           {showLogin && (
             <ButtonLink to="/login" className="site-header__login">
-              <Icon name="lock" size={16} />
               Login Admin
             </ButtonLink>
           )}
