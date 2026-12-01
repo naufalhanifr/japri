@@ -96,7 +96,7 @@ def _private(ctx, msg, chat_id, sender):
     if cmd == "start":
         if arg:
             return _link(ctx, chat_id, sender, arg)
-        ctx.send(chat_id, messages.LINK_ALREADY.format(name=driver["name"]) if driver else messages.LINK_NOT_LINKED)
+        ctx.send(chat_id, messages.LINK_ALREADY.format(name=_esc(driver["name"])) if driver else messages.LINK_NOT_LINKED)
     elif driver is None:
         if _CODE.match(text):
             _link(ctx, chat_id, sender, text)
@@ -112,7 +112,7 @@ def _link(ctx, chat_id, sender, code):
         ctx.conn, ctx.now, code, chat_id, sender["id"], sender.get("username"), name
     )
     if result == "ok":
-        ctx.send(chat_id, messages.LINK_OK.format(name=driver_name))
+        ctx.send(chat_id, messages.LINK_OK.format(name=_esc(driver_name)))
     else:
         ctx.send(chat_id, messages.LINK_TAKEN if result == "taken" else messages.LINK_INVALID)
 

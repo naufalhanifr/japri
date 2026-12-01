@@ -170,6 +170,14 @@ def test_start_without_code_for_linked_account_says_already_linked(tsession, tcl
     assert "sudah terhubung" in tg.sent[-1]["text"]
 
 
+def test_link_replies_escape_driver_name(tsession, tclient, tg):
+    driver = make_driver(tsession, name="Budi <b>&")
+    link_via_bot(tclient, new_code(tsession, driver["id"])["code"])
+    assert "Budi &lt;b&gt;&amp;" in tg.sent[-1]["text"]
+    post_update(tclient, message_update("/start"))
+    assert "Budi &lt;b&gt;&amp;" in tg.sent[-1]["text"]
+
+
 def test_start_addressed_to_other_bot_ignored(tclient, tg):
     post_update(tclient, message_update("/start@bot_lain"))
     assert tg.sent == []

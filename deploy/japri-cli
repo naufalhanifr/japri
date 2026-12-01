@@ -1,0 +1,11 @@
+#!/bin/sh
+# Menjalankan `python -m app.cli` sebagai user japri dengan environment produksi.
+# Pakai: sudo /srv/japri/deploy/japri-cli migrate
+# Selalu lewat skrip ini: CLI yang dijalankan sebagai root membuat file -wal/-shm milik root,
+# lalu aplikasi tidak bisa menulis database.
+set -eu
+cd /srv/japri/backend
+set -a
+. /etc/japri/japri.env
+set +a
+exec runuser -u japri -- /srv/japri/backend/.venv/bin/python -m app.cli "$@"

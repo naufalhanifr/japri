@@ -1,0 +1,26 @@
+[Unit]
+Description=Backup database SQLite Japri
+
+[Service]
+Type=oneshot
+User=japri
+Group=japri
+Environment=JAPRI_DB_PATH=/var/lib/japri/japri.db
+Environment=JAPRI_BACKUP_DIR=/var/backups/japri
+Environment=JAPRI_BACKUP_KEEP_DAYS=30
+ExecStart=/srv/japri/deploy/backup.sh
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/japri /var/backups/japri
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

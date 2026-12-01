@@ -1,0 +1,47 @@
+[Unit]
+Description=Japri backend (FastAPI, satu proses)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=japri
+Group=japri
+WorkingDirectory=/srv/japri/backend
+EnvironmentFile=/etc/japri/japri.env
+# Satu proses tanpa --workers: worker outbox hidup di proses ini (ARD ADR-002).
+# Hanya localhost: semua akses lewat nginx. --no-proxy-headers: IP klien hanya dari X-Real-IP (deps.client_ip).
+ExecStart=/srv/japri/backend/.venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --no-proxy-headers --no-server-header --no-access-log
+Restart=on-failure
+RestartSec=5
+
+# /var/lib/japri dibuat systemd, milik japri, mode 0700.
+StateDirectory=japri
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target
