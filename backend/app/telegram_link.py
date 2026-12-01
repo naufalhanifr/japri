@@ -14,8 +14,14 @@ CODE_LENGTH = 32
 def create_code(conn, actor, now, settings, driver_id):
     """Kode tautan sekali pakai (A7). Kode asli hanya ada di hasil ini; yang tersimpan hanya hash-nya."""
     with transaction(conn):
-        if conn.execute("SELECT 1 FROM driver WHERE id = ?", (driver_id,)).fetchone() is None:
+        driver = conn.execute("SELECT is_active FROM driver WHERE id = ?", (driver_id,)).fetchone()
+        if driver is None:
             raise AppError(404, "not_found", "Driver tidak ditemukan.")
+        if not driver["is_active"]:
+            raise AppError(
+                422, "driver_inactive", "Driver sudah dinonaktifkan dan tidak bisa dihubungkan ke Telegram.",
+                [{"field": "driver_id", "reason": "driver_inactive"}],
+            )
         stamp = to_db(now)
         conn.execute(
             "UPDATE telegram_link_token SET expires_at = ? WHERE driver_id = ? AND used_at IS NULL AND expires_at > ?",
@@ -52,7 +58,7 @@ def link_account(conn, now, code, chat_id, user_id, username, name):
         stamp = to_db(now)
         tok = conn.execute(
             "SELECT t.id, t.driver_id, d.name FROM telegram_link_token t JOIN driver d ON d.id = t.driver_id "
-            "WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ?",
+            "WHERE t.token_hash = ? AND t.used_at IS NULL AND t.expires_at > ? AND d.is_active = 1",
             (hash_token(code), stamp),
         ).fetchone()
         if tok is None:

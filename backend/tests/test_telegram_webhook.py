@@ -78,6 +78,19 @@ def test_failed_processing_releases_update_id_for_telegram_retry(tclient, tg, mo
     assert len(tg.sent) == 1
 
 
+def test_inactive_driver_gets_no_code_and_old_code_is_rejected(tsession, tclient, tg, conn, driver):
+    client, csrf = tsession
+    code = new_code(tsession, driver["id"])["code"]
+    client.patch(f"/api/admin/drivers/{driver['id']}", json={"is_active": False}, headers=hdr(csrf))
+    r = client.post(f"/api/admin/drivers/{driver['id']}/telegram-link", headers=hdr(csrf))
+    assert r.status_code == 422 and r.json()["error"]["code"] == "driver_inactive"
+    assert r.json()["error"]["details"] == [{"field": "driver_id", "reason": "driver_inactive"}]
+    before = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
+    link_via_bot(tclient, code)
+    assert conn.execute("SELECT COUNT(*) FROM driver_telegram_link").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before
+
+
 def test_unlinked_accounts_ignored_except_start(tclient, tg, conn):
     for text in ("Selesai", "/selesai", "halo", "/oke", "/budi pergi; besok"):
         post_update(tclient, message_update(text, user=777))
@@ -310,3 +323,4 @@ def test_bot_token_never_in_responses_or_audit(tsession, tclient, conn, driver, 
     link_via_bot(tclient, code["code"])
     dump = json.dumps([tuple(r) for r in conn.execute("SELECT * FROM audit_log")]) + caplog.text
     assert BOT_TOKEN not in dump and WEBHOOK_SECRET not in dump
+
