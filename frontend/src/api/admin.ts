@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from './client'
-import type { AdminProfile } from './types'
+import type { AdminDriversData, AdminProfile } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -63,4 +63,8 @@ export async function logoutAdmin(): Promise<void> {
     if (!(error instanceof ApiError && error.kind === 'unauthenticated')) throw error
   }
   setCsrfToken(null)
+}
+
+export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversData> {
+  return adminRequest<AdminDriversData>('/api/admin/drivers', { signal })
 }

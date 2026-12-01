@@ -1,0 +1,208 @@
+/* Halaman admin: S8 Kelola driver. */
+@media (min-width: 640px) {
+  .page__title-row--inline {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 639px) {
+  .page__action {
+    width: 100%;
+  }
+}
+
+.state-panel--center {
+  align-items: center;
+  padding: var(--jp-space-10) var(--jp-space-6);
+  text-align: center;
+}
+
+.state-panel__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--jp-radius-pill);
+  background: var(--jp-brand-tint);
+  color: var(--jp-ink);
+}
+
+.state-panel__icon--danger {
+  background: var(--jp-danger-tint);
+  color: var(--jp-danger);
+}
+
+/* Radio berbentuk kartu (05 Design System, Pilihan tipe jadwal). */
+.choice-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jp-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-cards label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+  min-height: var(--jp-size-control-mobile);
+  padding: 0 var(--jp-space-4) 0 var(--jp-space-3);
+  border: 1px solid var(--jp-line-strong);
+  border-radius: var(--jp-radius-control);
+  background: var(--jp-card);
+  font-weight: var(--jp-weight-medium);
+  cursor: pointer;
+}
+
+.choice-cards label.is-selected {
+  border-color: var(--jp-ink);
+  box-shadow: inset 0 0 0 1px var(--jp-ink);
+}
+
+.choice-cards label:has(input:disabled) {
+  color: var(--jp-disabled-fg);
+  cursor: not-allowed;
+}
+
+.choice-cards input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--jp-ink);
+}
+
+.choice-cards label:has(input:focus-visible) {
+  outline: var(--jp-size-focus-ring) solid var(--jp-brand-ring);
+  outline-offset: var(--jp-size-focus-offset);
+}
+
+.choice-cards input:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 639px) {
+  .choice-cards {
+    flex-direction: column;
+  }
+}
+
+/* Tombol aksi kecil: 32 px, tetap 44 px di mobile sebagai target sentuh. */
+.btn--small {
+  min-height: var(--jp-size-control-mobile);
+  padding: 0 var(--jp-space-3);
+  font-size: 13px;
+}
+
+@media (min-width: 640px) {
+  .btn--small {
+    min-height: 32px;
+  }
+}
+
+.btn--danger-line {
+  border-color: var(--jp-danger);
+  color: var(--jp-danger);
+}
+
+.btn--danger-line:hover:not(:disabled) {
+  background: var(--jp-danger-tint);
+}
+
+/* Kartu driver admin */
+.admin-driver-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-driver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-4);
+  padding: var(--jp-space-5);
+  background: var(--jp-card);
+  border: 1px solid var(--jp-line);
+  border-radius: var(--jp-radius-card);
+  box-shadow: var(--jp-shadow-card);
+}
+
+.admin-driver--inactive {
+  background: var(--jp-field-off);
+}
+
+.admin-driver__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--jp-space-3);
+}
+
+.admin-driver__name {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: var(--jp-weight-bold);
+}
+
+.admin-driver__alias,
+.admin-driver__facts dt {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-1);
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+}
+
+.admin-driver__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jp-space-1);
+  justify-content: flex-end;
+}
+
+.admin-driver__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--jp-space-3) var(--jp-space-4);
+  margin: 0;
+}
+
+.admin-driver__facts dd {
+  margin: var(--jp-space-1) 0 0;
+}
+
+.admin-driver__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--jp-space-2);
+}
+
+@media (max-width: 639px) {
+  .admin-driver {
+    padding: var(--jp-space-4);
+  }
+
+  .admin-driver__badges {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+    margin-top: var(--jp-space-2);
+  }
+}
+
+@media (min-width: 640px) {
+  .admin-driver__facts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .admin-driver__actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

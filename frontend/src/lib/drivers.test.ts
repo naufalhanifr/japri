@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest'
+import { adminDriver } from '../test-fixtures'
+import { driverActions, formatPhone, needsTelegram } from './drivers'
+
+const labels = (overrides: Parameters<typeof adminDriver>[1]) => driverActions(adminDriver(1, overrides)).map((a) => a.label)
+const unlinked = { linked: false, linked_at: null, display_name: null, username: null }
+
+describe('driverActions', () => {
+  it('follows S8 for each driver kind', () => {
+    expect(labels({})).toEqual(['Ubah', 'Atur Cuti', 'Hubungkan ulang', 'Nonaktifkan'])
+    expect(labels({ is_on_leave: true })).toEqual(['Ubah', 'Akhiri Cuti', 'Hubungkan ulang', 'Nonaktifkan'])
+    expect(labels({ telegram: unlinked })).toEqual(['Buat tautan Telegram', 'Ubah', 'Atur Cuti', 'Nonaktifkan'])
+    expect(labels({ is_active: false, telegram: unlinked })).toEqual(['Ubah', 'Aktifkan kembali'])
+  })
+})
+
+describe('needsTelegram', () => {
+  it('counts only active drivers without a link', () => {
+    expect(needsTelegram(adminDriver(1, { telegram: unlinked }))).toBe(true)
+    expect(needsTelegram(adminDriver(1, { is_active: false, telegram: unlinked }))).toBe(false)
+    expect(needsTelegram(adminDriver(1))).toBe(false)
+  })
+})
+
+describe('formatPhone', () => {
+  it('groups local numbers by four digits', () => {
+    expect(formatPhone('081200000101')).toBe('0812 0000 0101')
+    expect(formatPhone('0812345678')).toBe('0812 3456 78')
+  })
+  it('leaves other formats as stored', () => {
+    expect(formatPhone('+6281200000101')).toBe('+6281200000101')
+  })
+})

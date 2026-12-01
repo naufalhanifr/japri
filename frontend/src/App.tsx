@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { Header } from './components/Header'
 import { SessionExpiredDialog } from './components/SessionExpiredDialog'
 import { ToastProvider } from './components/Toast'
+import { AdminDrivers } from './pages/AdminDrivers'
 import { AdminPlaceholder } from './pages/AdminPlaceholder'
 import { Dashboard } from './pages/Dashboard'
 import { ErrorRoute, ErrorView } from './pages/ErrorRoute'
@@ -25,7 +26,7 @@ export function App() {
             <Route path="/login" element={<Masuk />} />
             <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminPlaceholder title="Booking" /></RequireAdmin>} />
-            <Route path="/admin/driver" element={<RequireAdmin><AdminPlaceholder title="Kelola driver" /></RequireAdmin>} />
+            <Route path="/admin/driver" element={<RequireAdmin><AdminDrivers /></RequireAdmin>} />
             <Route path="/galat/:kode" element={<ErrorRoute />} />
             <Route path="*" element={<ErrorView kind="not_found" />} />
           </Routes>

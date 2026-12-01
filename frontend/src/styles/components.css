@@ -236,6 +236,10 @@
 .badge--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
 .badge--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 .badge--overdue { background: var(--jp-overdue-bg); color: var(--jp-overdue-fg); }
+.badge--aktif { background: var(--jp-standby-bg); color: var(--jp-standby-fg); }
+.badge--nonaktif { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
+.badge--terhubung { background: var(--jp-sent-bg); color: var(--jp-sent-fg); }
+.badge--belum_terhubung { background: var(--jp-warn-bg); color: var(--jp-warn-fg); }
 
 /* Avatar */
 .avatar {
