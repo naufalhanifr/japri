@@ -611,6 +611,8 @@ button.driver-card:hover {
 .detail {
   width: min(520px, calc(100vw - 2 * var(--jp-space-4)));
   max-height: min(720px, calc(100dvh - 2 * var(--jp-space-6)));
+  /* Preflight Tailwind mengenolkan margin, termasuk margin: auto bawaan <dialog> yang menengahkannya. */
+  margin: auto;
   padding: 0;
   border: 0;
   border-radius: var(--jp-radius-card);
