@@ -288,7 +288,9 @@ def test_other_text_from_linked_account_gets_help(linked, tclient, tg):
 def test_list_is_capped_at_ten_buttons(linked, tclient, tg, division_id):
     session, driver = linked
     for i in range(12):
-        running(session, driver, division_id, destination=f"T{i}", start_time="08:00", end_time="09:00")
+        start = 7 * 60 + i * 15  # 15 menit berurutan, semua mulai sebelum jam 10:00 (clock uji)
+        running(session, driver, division_id, destination=f"T{i}", start_time=f"{start // 60:02}:{start % 60:02}",
+                end_time=f"{(start + 15) // 60:02}:{(start + 15) % 60:02}")
     post_update(tclient, message_update("/selesai"))
     keyboard = tg.sent[-1]["markup"]["inline_keyboard"]
     assert len(keyboard) == 11
