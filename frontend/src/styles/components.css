@@ -328,29 +328,47 @@
 /* Toast */
 .toast-region {
   position: fixed;
+  top: calc(var(--jp-size-header) + var(--jp-space-3));
   left: var(--jp-space-4);
   right: var(--jp-space-4);
-  bottom: var(--jp-space-4);
   z-index: 60;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: var(--jp-space-2);
   pointer-events: none;
+}
+
+/* Desktop: kanan atas di bawah header; mobile: selebar layar (S5, S8). */
+@media (min-width: 640px) {
+  .toast-region {
+    left: auto;
+    right: var(--jp-space-6);
+    align-items: flex-end;
+  }
 }
 
 .toast {
   display: flex;
   align-items: center;
   gap: var(--jp-space-3);
-  max-width: 420px;
+  width: 100%;
+  max-width: 360px;
   padding: var(--jp-space-3) var(--jp-space-3) var(--jp-space-3) var(--jp-space-4);
-  background: var(--jp-ink);
-  color: var(--jp-white);
-  border-radius: var(--jp-radius-control);
+  border: 1px solid;
+  border-radius: var(--jp-radius-card);
   box-shadow: var(--jp-shadow-pop);
+  font-weight: var(--jp-weight-medium);
   pointer-events: auto;
 }
+
+.toast > span {
+  flex: 1;
+}
+
+.toast--success { background: var(--jp-sent-bg); border-color: var(--jp-sent-line); color: var(--jp-sent-fg); }
+.toast--error { background: var(--jp-fail-bg); border-color: var(--jp-fail-line); color: var(--jp-fail-fg); }
+.toast--info { background: var(--jp-card); border-color: var(--jp-line); color: var(--jp-ink); }
 
 .toast__close {
   display: inline-flex;
@@ -361,15 +379,15 @@
   border: 0;
   border-radius: var(--jp-radius-small);
   background: transparent;
-  color: var(--jp-white);
+  color: inherit;
 }
 
 .toast__close:hover {
-  background: rgb(255 255 255 / 0.16);
+  background: color-mix(in oklch, currentColor 12%, transparent);
 }
 
 .toast__close:focus-visible {
-  outline-color: var(--jp-white);
+  outline-color: currentColor;
 }
 
 /* Error page */

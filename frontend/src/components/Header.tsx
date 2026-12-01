@@ -54,7 +54,7 @@ export function Header() {
       await logout()
       navigate('/', { replace: true })
     } catch {
-      toast('Belum bisa keluar. Coba lagi.')
+      toast('Belum bisa keluar. Coba lagi.', 'error')
     } finally {
       setLeaving(false)
     }
