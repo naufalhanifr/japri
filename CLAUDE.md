@@ -84,6 +84,15 @@ Skill berikut ada di `.claude/skills/`. Sebelum mulai bekerja, muat skill yang s
 
 - `antislop-copywriting`.
 
+### Halaman website dan landing page
+
+- `taste-skill` untuk membangun, mendesain ulang, atau mereview landing page dan website perusahaan/produk.
+- `antislop-pixel` untuk mereproduksi UI 1:1 dari screenshot atau website referensi.
+
+### Matt Pocock
+
+- Skill dari `mattpocock/skills` (mis. `tdd`, `diagnosing-bugs`, `grill-me`, `to-spec`, `triage`) dipakai sesuai deskripsinya masing-masing.
+
 ### Desain visual dan aset
 
 - `design` untuk logo, identitas, ikon, mockup, dan foto media sosial.
@@ -96,7 +105,6 @@ Skill berikut ada di `.claude/skills/`. Sebelum mulai bekerja, muat skill yang s
 
 Skill berikut tidak bisa dimuat Claude sendiri. Sarankan kepada pengguna jika relevan.
 
-- Gaya visual: `/high-end-visual-design`, `/minimalist-ui`, `/industrial-brutalist-ui`, `/gpt-taste`, `/stitch-design-taste`, `/design-taste-frontend-v1`, `/design-taste-frontend-v2-experimental`.
 - Mode hemat token: `/caveman`, `/megacave`, `/ultracave`, dan `/caveman-compress` untuk memadatkan file memori.
 - Info: `/ponytail-help`, `/ponytail-gain`, `/caveman-help`, `/caveman-stats`.
 

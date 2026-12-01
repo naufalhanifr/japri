@@ -10,6 +10,26 @@ Behavioral guidelines to reduce common LLM coding mistakes, derived from [Andrej
 
 **Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
+## Activation Workflow
+
+When this skill is loaded in a project:
+
+1. Check whether the current agent's project rules file already contains these guidelines.
+   - Codex: `AGENTS.md`
+   - Claude Code: `CLAUDE.md`
+   - Gemini CLI: `GEMINI.md`
+   - Cursor: `.cursor/rules/karpathy-guidelines.mdc`
+2. Treat the guidelines as already present if the file contains `karpathy-guidelines:start`, `# Karpathy Guidelines`, or the four principle headings from this skill.
+3. If the guidelines are already present, do not ask about installation. Apply the guidelines for the current task.
+4. If the guidelines are not present, ask exactly once before continuing:
+
+   "I can use the Karpathy guidelines for this session only, or add them to your agent rules file so future sessions use them too. Which do you want?"
+
+5. If the user chooses session-only, apply the guidelines for this session and do not edit files.
+6. If the user chooses to update the rules file, add the guidelines to the relevant file, preserving existing project instructions and wrapping the inserted block with:
+   - `<!-- karpathy-guidelines:start -->`
+   - `<!-- karpathy-guidelines:end -->`
+
 ## 1. Think Before Coding
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**
