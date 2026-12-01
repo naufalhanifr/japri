@@ -1,0 +1,10 @@
+[Unit]
+Description=Backup database Japri setiap 6 jam
+
+[Timer]
+OnCalendar=*-*-* 00/6:15:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

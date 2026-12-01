@@ -36,6 +36,8 @@ Variabel lingkungan:
 
 ## Penyajian di nginx (satu origin dengan /api)
 
+Konfigurasi produksi lengkap (HTTPS, header keamanan, rate limit) ada di `deploy/nginx/japri.conf`, dan panduannya di `deploy/README.md`. Potongan di bawah hanya menunjukkan bentuk dasarnya.
+
 Frontend memanggil `/api/...` secara relatif, tanpa CORS dan tanpa URL backend di bundle. nginx menyajikan `dist/` dan meneruskan `/api` ke backend:
 
 ```nginx
