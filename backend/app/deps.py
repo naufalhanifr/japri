@@ -60,7 +60,7 @@ def require_admin(
 ):
     token = request.cookies.get(auth.COOKIE_NAME)
     if not token:
-        raise AppError(401, "unauthenticated", "Silakan masuk terlebih dahulu.")
+        raise AppError(401, "unauthenticated", "Silakan login terlebih dahulu.")
     session = auth.load_session(conn, token, now, settings)
     if request.method not in _SAFE_METHODS:
         sent = request.headers.get("x-csrf-token", "")
