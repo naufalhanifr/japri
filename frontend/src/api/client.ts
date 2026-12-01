@@ -89,7 +89,7 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
     const retryAfterMs = parseRetryAfter(response.headers.get('Retry-After')) ?? undefined
     throw new ApiError('rate_limited', message ?? 'Terlalu banyak permintaan.', { ...errorOptions, retryAfterMs })
   }
-  if (response.status === 401) throw new ApiError('unauthenticated', message ?? 'Silakan masuk terlebih dahulu.', errorOptions)
+  if (response.status === 401) throw new ApiError('unauthenticated', message ?? 'Silakan login terlebih dahulu.', errorOptions)
   if (response.status === 403 && code === 'csrf_invalid') {
     throw new ApiError('csrf', message ?? 'Token keamanan tidak valid.', errorOptions)
   }

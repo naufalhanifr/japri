@@ -29,12 +29,12 @@ export function SessionExpiredDialog() {
       <div className="detail__inner">
         <div className="session-dialog__head">
           <h2 id={titleId} className="detail__title">Sesi berakhir</h2>
-          <button type="button" className="icon-button" aria-label="Tutup dan buka halaman masuk" onClick={proceed}>
+          <button type="button" className="icon-button" aria-label="Tutup dan buka halaman login" onClick={proceed}>
             <Icon name="close" size={16} />
           </button>
         </div>
         <Banner tone="warning" title="Silakan login lagi untuk melanjutkan.">
-          Isian yang belum disimpan tidak ikut tersimpan, jadi perlu diisi ulang setelah masuk.
+          Isian yang belum disimpan tidak ikut tersimpan, jadi perlu diisi ulang setelah login.
         </Banner>
         <div className="detail__actions">
           <Button variant="primary" onClick={proceed} autoFocus>
