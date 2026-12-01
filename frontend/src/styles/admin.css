@@ -420,8 +420,8 @@
   white-space: nowrap;
 }
 
-@media (min-width: 1024px) {
-  /* Di samping form, Ubah dan Batalkan tetap sebaris; Tandai selesai boleh turun. */
+@media (min-width: 640px) {
+  /* Ubah dan Batalkan tetap sebaris; Tandai selesai boleh turun bila kolom sempit. */
   .booking-table td[data-label="Aksi"] {
     min-width: 200px;
   }
@@ -631,7 +631,31 @@
 }
 
 @media (max-width: 639px) {
-  .booking-form .field__input {
+  .booking-form .field__input,
+  .booking-edit .field__input {
     font-size: 16px;
   }
+}
+
+/* S6 Ubah booking */
+@media (min-width: 640px) {
+  .detail.booking-edit {
+    width: min(560px, calc(100vw - 2 * var(--jp-space-4)));
+  }
+}
+
+.booking-edit__inner {
+  overflow-y: auto;
+}
+
+/* S7 ringkasan booking di dialog */
+.booking-summary {
+  padding: var(--jp-space-3);
+  border-radius: var(--jp-radius-control);
+  background: var(--jp-field-off);
+}
+
+.booking-summary__title {
+  color: var(--jp-ink);
+  font-weight: var(--jp-weight-medium);
 }

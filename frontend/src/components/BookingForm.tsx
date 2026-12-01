@@ -1,16 +1,20 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { checkOverlap, createBooking, type BookingSaved } from '../api/admin'
+import { checkOverlap, createBooking, updateBooking, type BookingSaved } from '../api/admin'
 import { ApiError, isAbortError } from '../api/client'
 import type { AdminBooking, AdminDriver } from '../api/types'
 import { bookingTimeRange } from '../lib/bookings'
 import {
   bookingPayload,
+  changedBookingFields,
+  changeLabels,
   emptyBooking,
   NOTES_MAX,
   previewLines,
   scheduleComplete,
+  shortDay,
   validateBooking,
+  valuesFromBooking,
   type BookingFormErrors,
   type BookingFormValues,
 } from '../lib/bookingForm'
@@ -31,24 +35,34 @@ function serverFieldError(code: string | null): BookingFormErrors | null {
   return null
 }
 
-// S5 Booking baru. `drivers` sudah tersaring: hanya Aktif dan tidak Cuti.
+// S5 Booking baru, atau S6 Ubah booking di dalam dialog bila `booking` diisi.
+// `drivers` sudah tersaring: hanya Aktif dan tidak Cuti.
 export function BookingForm({
   drivers,
   divisions,
   today,
+  booking,
   onSaved,
+  onCancel,
+  onConflict,
 }: {
   drivers: AdminDriver[]
   divisions: { id: number; name: string }[]
   today: string
+  booking?: AdminBooking
   onSaved: (saved: BookingSaved) => void
+  onCancel?: () => void
+  // Booking dibatalkan di tempat lain (409): jadwal perlu dimuat ulang agar status Dibatalkan terlihat.
+  onConflict?: () => void
 }) {
   const idBase = useId()
   const id = (field: keyof BookingFormValues) => `${idBase}-${field}`
-  const [values, setValues] = useState(() => emptyBooking(today))
+  const [original] = useState(() => (booking ? valuesFromBooking(booking) : null))
+  const [values, setValues] = useState(() => original ?? emptyBooking(today))
   const [errors, setErrors] = useState<BookingFormErrors>({})
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [cancelledElsewhere, setCancelledElsewhere] = useState(false)
   const [overlap, setOverlap] = useState<{ key: string; bookings: AdminBooking[] } | null>(null)
 
   const driver = drivers.find((d) => String(d.id) === values.driver_id) ?? null
@@ -64,7 +78,10 @@ export function BookingForm({
     const controller = new AbortController()
     // Jeda singkat agar mengetik jam tidak memicu satu permintaan per tombol.
     const timer = setTimeout(() => {
-      checkOverlap({ driver_id: Number(driver_id), start_date, end_date, start_time, end_time }, controller.signal).then(
+      checkOverlap(
+        { driver_id: Number(driver_id), start_date, end_date, start_time, end_time, exclude_booking_id: booking?.id },
+        controller.signal,
+      ).then(
         (result) => setOverlap({ key: overlapKey, bookings: result.bookings }),
         (error) => {
           // Peringatan bentrok hanya bantuan; gagal memeriksa tidak menghalangi simpan.
@@ -76,7 +93,7 @@ export function BookingForm({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [overlapKey])
+  }, [overlapKey, booking?.id])
 
   const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings : []
   const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) =>
@@ -90,12 +107,18 @@ export function BookingForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (saving) return
-    const found = validateBooking(values, today)
+    // Saat mengubah, tanggal lampau hanya ditolak bila tanggal mulai diganti (sama dengan server).
+    const found = validateBooking(values, today, !original || values.start_date !== original.start_date)
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
     setSaving(true)
     setFailed(false)
     try {
+      if (booking && original) {
+        const changes = changedBookingFields(values, original)
+        if (Object.keys(changes).length === 0) return onCancel?.()
+        return onSaved(await updateBooking(booking.id, changes))
+      }
       const saved = await createBooking(payload)
       // Driver dan tanggal tetap, isian lain dikosongkan untuk booking berikutnya (S5 Sukses menyimpan).
       setValues({ ...emptyBooking(values.start_date), driver_id: values.driver_id })
@@ -103,7 +126,10 @@ export function BookingForm({
       onSaved(saved)
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
-      if (fieldError) {
+      if (error instanceof ApiError && error.code === 'booking_cancelled') {
+        setCancelledElsewhere(true)
+        onConflict?.()
+      } else if (fieldError) {
         setErrors(fieldError)
         focusFirst(fieldError)
       } else {
@@ -122,14 +148,31 @@ export function BookingForm({
   const error = (field: keyof BookingFormValues) =>
     errors[field] ? <FieldError id={`${id(field)}-error`}>{errors[field]!}</FieldError> : null
 
-  return (
-    <section className="panel booking-form" aria-labelledby={`${idBase}-title`}>
-      <h2 id={`${idBase}-title`} className="panel__title">Booking baru</h2>
+  // Pratinjau mengikuti pesan server: ganti driver berarti "Jadwal baru" untuk driver baru (03 API, PATCH booking).
+  const driverChanged = original !== null && values.driver_id !== original.driver_id
+  const doneUpdated = booking?.status === 'selesai' && !driverChanged
+  const changed = original && !driverChanged ? changeLabels(changedBookingFields(values, original)) : []
+  const previewTitle = !booking || driverChanged ? 'Jadwal baru' : doneUpdated ? 'Booking selesai diperbarui' : 'Jadwal diubah'
+  const previewExtra = [...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []), ...(doneUpdated ? ['Booking ini sudah berstatus Selesai.'] : [])]
+  const driverOptions = drivers.map((d) => ({ id: d.id, label: `${d.name} · ${d.vehicle_type}${d.telegram.linked ? '' : ' · Belum terhubung'}` }))
+  // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
+  if (booking && !drivers.some((d) => d.id === booking.driver.id)) {
+    driverOptions.unshift({ id: booking.driver.id, label: `${booking.driver.name} · ${booking.driver.vehicle_type}` })
+  }
+
+  const form = (
       <form className="booking-form__fields" onSubmit={submit} noValidate>
-        {failed && (
-          <Banner tone="danger" title="Booking belum tersimpan">
-            Booking belum tersimpan, coba lagi. Isian Anda tetap ada.
-          </Banner>
+        {cancelledElsewhere && (
+          <Banner tone="danger" title="Perubahan belum tersimpan">Booking ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.</Banner>
+        )}
+        {failed &&
+          (booking ? (
+            <Banner tone="danger" title="Perubahan belum tersimpan">Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.</Banner>
+          ) : (
+            <Banner tone="danger" title="Booking belum tersimpan">Booking belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
+          ))}
+        {booking?.status === 'selesai' && (
+          <Banner tone="info" title="Booking ini sudah Selesai">Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.</Banner>
         )}
 
         <Field label="Driver" htmlFor={id('driver_id')}>
@@ -140,10 +183,8 @@ export function BookingForm({
             onChange={(e) => set('driver_id', e.target.value)}
           >
             <option value="">Pilih driver</option>
-            {drivers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} · {d.vehicle_type}{d.telegram.linked ? '' : ' · Belum terhubung'}
-              </option>
+            {driverOptions.map((d) => (
+              <option key={d.id} value={d.id}>{d.label}</option>
             ))}
           </select>
           {error('driver_id') ?? <p id={`${id('driver_id')}-hint`} className="field__hint">Hanya driver Aktif dan tidak Cuti.</p>}
@@ -280,24 +321,43 @@ export function BookingForm({
             <p className="field__label">Pesan yang diterima driver</p>
             <p className="field__hint">Pratinjau, bukan data nyata</p>
             <div className="message-preview__bubble">
-              <p className="message-preview__title">Jadwal baru</p>
-              {previewLines(values, division?.name ?? '').map((line) => <p key={line}>{line}</p>)}
+              <p className="message-preview__title">{previewTitle}</p>
+              {[...previewLines(values, division?.name ?? ''), ...previewExtra].map((line) => <p key={line}>{line}</p>)}
             </div>
           </div>
         )}
 
-        <Button type="submit" variant="primary" className="btn--full" disabled={saving} aria-busy={saving}>
-          {saving ? (
-            <>
-              <span className="spinner" aria-hidden="true" />
-              Menyimpan...
-            </>
-          ) : (
-            'Simpan dan kirim ke driver'
-          )}
-        </Button>
+        {booking ? (
+          <>
+            <p className="field__hint">Perubahan otomatis dikirim ke driver.</p>
+            <div className="detail__actions confirm-dialog__actions">
+              <Button onClick={onCancel} disabled={saving}>Batal</Button>
+              <SubmitButton saving={saving}>Simpan perubahan</SubmitButton>
+            </div>
+          </>
+        ) : (
+          <SubmitButton saving={saving} full>Simpan dan kirim ke driver</SubmitButton>
+        )}
       </form>
-    </section>
+  )
+
+  if (!booking) {
+    return (
+      <section className="panel booking-form" aria-labelledby={`${idBase}-title`}>
+        <h2 id={`${idBase}-title`} className="panel__title">Booking baru</h2>
+        {form}
+      </section>
+    )
+  }
+  return (
+    <EditDialog
+      title="Ubah booking"
+      subtitle={`${shortDay(booking.start_at.slice(0, 10))} · ${booking.driver.name}`}
+      busy={saving}
+      onCancel={() => onCancel?.()}
+    >
+      {form}
+    </EditDialog>
   )
 }
 
@@ -330,5 +390,74 @@ function FieldError({ id, children }: { id: string; children: string }) {
       <Icon name="overdue" size={14} />
       <span>{children}</span>
     </p>
+  )
+}
+
+function SubmitButton({ saving, full, children }: { saving: boolean; full?: boolean; children: string }) {
+  return (
+    <Button type="submit" variant="primary" className={full ? 'btn--full' : undefined} disabled={saving} aria-busy={saving}>
+      {saving ? (
+        <>
+          <span className="spinner" aria-hidden="true" />
+          Menyimpan...
+        </>
+      ) : (
+        children
+      )}
+    </Button>
+  )
+}
+
+// S6: jendela di desktop, lembar bawah di mobile.
+function EditDialog({
+  title,
+  subtitle,
+  busy,
+  onCancel,
+  children,
+}: {
+  title: string
+  subtitle: string
+  busy: boolean
+  onCancel: () => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+    return () => opener?.focus()
+  }, [opener])
+
+  const cancel = () => {
+    if (!busy) onCancel()
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      className="detail confirm-dialog booking-edit"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault()
+        cancel()
+      }}
+    >
+      <div className="detail__inner booking-edit__inner">
+        <div className="session-dialog__head">
+          <div>
+            <h2 id={titleId} className="detail__title">{title}</h2>
+            <p className="field__hint">{subtitle}</p>
+          </div>
+          <button type="button" className="icon-button" aria-label="Tutup" onClick={cancel} disabled={busy}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
   )
 }
