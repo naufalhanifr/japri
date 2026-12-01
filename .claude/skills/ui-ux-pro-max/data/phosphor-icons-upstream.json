@@ -9,7 +9,7 @@
   },
   "status": "active",
   "verifiedAt": "2026-08-13",
-  "iconCount": 1511,
+  "iconCount": 1510,
   "weights": [
     "thin",
     "light",
@@ -21818,28 +21818,6 @@
       "updatedIn": 1.4,
       "clientImport": "import { PaperPlaneTilt } from \"@phosphor-icons/react\"",
       "ssrImport": "import { PaperPlaneTilt } from \"@phosphor-icons/react/ssr\""
-    },
-    {
-      "name": "paperclip-horizontal",
-      "component": "PaperclipHorizontal",
-      "codepoint": 58770,
-      "categories": [
-        "communications",
-        "editor",
-        "objects",
-        "office"
-      ],
-      "figmaCategory": "office & editing",
-      "tags": [
-        "attachments",
-        "email",
-        "mail",
-        "office"
-      ],
-      "publishedIn": 1.1,
-      "updatedIn": 1.1,
-      "clientImport": "import { PaperclipHorizontal } from \"@phosphor-icons/react\"",
-      "ssrImport": "import { PaperclipHorizontal } from \"@phosphor-icons/react/ssr\""
     },
     {
       "name": "parachute",
