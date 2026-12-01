@@ -219,8 +219,10 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 10px 2px 8px;
+  /* Lencana status 05 Design System 2.1: tinggi 24 px, padding 6/8 px, jarak ikon 4 px. */
+  gap: var(--jp-space-1);
+  min-height: 24px;
+  padding: 0 var(--jp-space-2) 0 6px;
   border-radius: var(--jp-radius-pill);
   font-size: var(--jp-font-caption);
   line-height: var(--jp-font-line-caption);
