@@ -1,6 +1,6 @@
 # Security Review: [Nama Fitur / Perubahan]
 
-> Acuan: `templates/prd.md`. Cakupan dan ancaman dihubungkan ke FR dan NFR-2 (keamanan) di PRD. Risiko yang sudah tercatat di PRD dicek ulang di sini.
+> Acuan: PRD di vault Obsidian (`Projects/Japri/01. PRD.md`). Cakupan dan ancaman dihubungkan ke FR dan NFR-2 (keamanan) di PRD. Risiko yang sudah tercatat di PRD dicek ulang di sini.
 
 | | |
 |---|---|

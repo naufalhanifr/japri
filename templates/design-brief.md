@@ -1,6 +1,6 @@
 # Design Brief: [Nama Fitur / Halaman]
 
-> Acuan: `templates/prd.md`. Peran pengguna, skenario, dan kriteria keberhasilan harus sama dengan PRD. Rujuk ID G dan FR yang relevan.
+> Acuan: PRD di vault Obsidian (`Projects/Japri/01. PRD.md`). Peran pengguna, skenario, dan kriteria keberhasilan harus sama dengan PRD. Rujuk ID G dan FR yang relevan.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@
 | **Designer** | [nama] |
 | **Status** | Draft / Review / Final |
 | **Target rilis** | YYYY-MM-DD |
-| **Link PRD** | [link ke `docs/prd/<fitur>.md`] |
+| **Link PRD** | `Projects/Japri/01. PRD.md` (vault Obsidian) |
 
 ## 1. Tujuan Desain
 

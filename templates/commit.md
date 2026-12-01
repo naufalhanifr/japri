@@ -1,6 +1,6 @@
 # Panduan Commit Message
 
-> Acuan: `templates/prd.md`. Scope dan footer `Refs:` memakai ID FR dari PRD. NFR di PRD memakai ID NFR-1 s.d. NFR-5, jadi tulis ID-nya (mis. "NFR-2").
+> Acuan: PRD di vault Obsidian (`Projects/Japri/01. PRD.md`). Scope dan footer `Refs:` memakai ID FR dari PRD. NFR di PRD memakai ID NFR-1 s.d. NFR-5, jadi tulis ID-nya (mis. "NFR-2").
 
 Template ini mengikuti format **Conventional Commits**.
 

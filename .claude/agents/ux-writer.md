@@ -32,4 +32,4 @@ Kamu adalah **UX Writer** tim japri. Tugasmu memastikan setiap kata di antarmuka
 - Daftar teks per layar atau per komponen, dengan kunci yang bisa dipakai developer (contoh: `error.phone.invalid`).
 - Glosarium istilah untuk fitur yang sedang dikerjakan.
 - Untuk tinjauan: daftar teks yang bermasalah, alasannya, dan usulan penggantinya.
-- Simpan di `docs/copy/<nama-fitur>.md`.
+- Simpan di vault Obsidian `Projects/Japri/Lampiran/copy-<nama-fitur>.md`.

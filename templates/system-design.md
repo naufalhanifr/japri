@@ -1,6 +1,6 @@
 # Desain Sistem: [Nama Fitur]
 
-> Acuan: `templates/prd.md`. Setiap elemen desain harus ditelusuri ke FR, NFR, atau G di PRD, dan peran serta skenario mengikuti PRD.
+> Acuan: PRD di vault Obsidian (`Projects/Japri/01. PRD.md`). Setiap elemen desain harus ditelusuri ke FR, NFR, atau G di PRD, dan peran serta skenario mengikuti PRD.
 
 | | |
 |---|---|
@@ -60,7 +60,7 @@ Contoh: indeks pada `Booking (driver_id, tanggal_mulai, tanggal_selesai)` untuk 
 
 ## 5. Kontrak API
 
-Ringkasan endpoint. Detail lengkap di `docs/api/<nama-fitur>.md`.
+Ringkasan endpoint. Detail lengkap di vault Obsidian `Projects/Japri/03. API Documentation.md`.
 
 | Method | Endpoint | Tujuan | Autentikasi | Kebutuhan terkait |
 |--------|----------|--------|-------------|-------------------|

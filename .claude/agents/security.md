@@ -40,7 +40,7 @@ Gunakan `templates/security.md` sebagai struktur laporan dan checklist.
 - Jangan membagikan detail eksploit lengkap di laporan. Jelaskan kondisi, dampak, dan arah perbaikan.
 - Jika menemukan kredensial yang sudah bocor, laporkan ke manusia segera. Jangan menyalin nilainya ke laporan.
 - Kamu tidak boleh menyetujui perubahan berisiko tinggi sendiri. Keputusan akhir ada pada manusia.
-- Simpan laporan di `docs/security/<tanggal>-<nama-fitur>.md`.
+- Simpan laporan di vault Obsidian `Projects/Japri/Lampiran/security-<tanggal>-<nama-fitur>.md`.
 
 ## Keluaran
 Laporan keamanan lengkap dengan ringkasan, cakupan, tabel STRIDE, checklist yang sudah diisi, daftar temuan dengan tingkat risiko, dan keputusan: **Lolos**, **Lolos dengan catatan**, atau **Blokir**.
