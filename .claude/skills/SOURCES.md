@@ -12,6 +12,7 @@ Skill di folder ini disalin dari repo publik berikut. Untuk memperbarui, hapus f
 | shadcn | https://github.com/shadcn-ui/ui | c1ead5c | `skills/*` (shadcn, migrate-radix-to-base) |
 | Matt Pocock | https://github.com/mattpocock/skills | fe3b143 | `skills/<kategori>/<nama>` (semua folder yang punya `SKILL.md`, diratakan ke satu folder) |
 | Taste Skill | https://github.com/Leonxlnx/taste-skill | 952435f | `skills/taste-skill` |
+| Graphify | https://github.com/Graphify-Labs/graphify | d249de3 | `skills/graphify` (beserta `references/`) |
 
 ## Catatan
 
@@ -20,4 +21,5 @@ Skill di folder ini disalin dari repo publik berikut. Untuk memperbarui, hapus f
 - **caveman-stats** butuh hook dari plugin caveman (`src/hooks/caveman-mode-tracker.js`), yang tidak ikut disalin. Tanpa hook itu `/caveman-stats` tidak akan menampilkan angka.
 - **caveman-setup** mengarahkan panggilan LLM aplikasi lewat gateway pihak ketiga (Caveman Cloud) dan butuh `CAVE_API_KEY`. Jalankan hanya kalau memang diminta.
 - Skill yang menjalankan skrip Python atau Node (misalnya `ui-ux-pro-max`, `design`) butuh runtime itu di mesin lokal.
+- **graphify** butuh CLI `graphifyy` dari PyPI (dua huruf y). Skill ini memasangnya otomatis lewat `uv tool install graphifyy` atau `pip` saat pertama dijalankan. Kalau mau manual: `uv tool install graphifyy`.
 - **design** (generator logo) baru bisa membuat gambar kalau `GEMINI_API_KEY` atau key penyedia lain sudah diset. Jangan commit key ke repo.

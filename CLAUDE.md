@@ -34,6 +34,7 @@ Skill berikut ada di `.claude/skills/`. Sebelum mulai bekerja, muat skill yang s
 
 ### Memahami codebase
 
+- `graphify` jika folder `graphify-out/` ada, atau jika pengguna meminta peta codebase.
 - `caveman-explore` untuk orientasi awal atau pencarian lintas banyak file.
 - `cavecrew` untuk memutuskan delegasi ke agent `cavecrew-investigator`, `cavecrew-builder`, atau `cavecrew-reviewer`.
 
