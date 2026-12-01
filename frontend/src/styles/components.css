@@ -77,7 +77,7 @@
   font-weight: var(--jp-weight-medium);
 }
 
-@media (min-width: 720px) {
+@media (min-width: 640px) {
   .site-header__bar {
     padding: 0 var(--jp-space-6);
   }
@@ -722,7 +722,7 @@
   background: var(--jp-hover-row);
 }
 
-@media (min-width: 720px) {
+@media (min-width: 640px) {
   .site-header__lead {
     margin-right: auto;
   }
@@ -744,43 +744,18 @@
   }
 }
 
-/* Menu admin lebih panjang: tetap memakai tombol Menu sampai layar lebar */
-@media (min-width: 720px) and (max-width: 1023px) {
-  .site-header--admin .site-header__bar {
+/* Tablet (640-1023 px): tautan lengkap seperti desktop, nama admin disembunyikan agar header tidak terpotong. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .site-header__bar {
     padding: 0 var(--jp-space-4);
   }
 
-  .site-header--admin .site-header__menu-button {
-    display: inline-flex;
+  .site-header__link {
+    padding: 0 var(--jp-space-2);
   }
 
-  .site-header--admin .site-header__nav {
+  .site-header__who {
     display: none;
-    position: absolute;
-    flex-direction: column;
-    gap: 0;
-    padding: var(--jp-space-2) var(--jp-space-4) var(--jp-space-4);
-    border-bottom: 1px solid var(--jp-line);
-  }
-
-  .site-header--admin .site-header__nav.is-open {
-    display: flex;
-  }
-
-  .site-header--admin .site-header__link {
-    min-height: var(--jp-size-control-mobile);
-  }
-
-  .site-header--admin .site-header__who {
-    display: block;
-    min-height: 0;
-    max-width: none;
-    padding: var(--jp-space-2) var(--jp-space-3);
-    white-space: normal;
-  }
-
-  .site-header--admin .site-header__logout {
-    margin: var(--jp-space-2) 0 0;
   }
 }
 

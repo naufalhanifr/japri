@@ -96,7 +96,7 @@
   /* bp-tablet-min: 640px (media query tidak bisa memakai var) */
   /* bp-desktop-min: 1024px (media query tidak bisa memakai var) */
   /* bp-wide-min: 1200px (media query tidak bisa memakai var) */
-  /* bp-menu-collapse: 720px (media query tidak bisa memakai var) */
+  /* bp-menu-collapse: 640px (media query tidak bisa memakai var) */
 
   /* Sama dengan --font-sans dan --font-heading di index.css; @theme inline tidak menulisnya ke :root. */
   --jp-font-family: 'Roboto Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
