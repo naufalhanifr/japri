@@ -1,6 +1,6 @@
 import re
 
-from . import audit
+from . import audit, telegram_link
 from .db import transaction
 from .errors import AppError
 from .timeutil import to_db, to_wib_iso
@@ -197,6 +197,7 @@ def update(conn, actor, now, driver_id, changes):
                 before=before, after=after,
             )
             if before["is_active"] and not after["is_active"]:
+                telegram_link.revoke(conn, actor, now, driver_id)
                 open_count = conn.execute(
                     "SELECT COUNT(*) FROM booking WHERE driver_id = ? AND status = 'active'", (driver_id,)
                 ).fetchone()[0]
