@@ -44,6 +44,26 @@ def test_create_rejects_invalid(session, field, value):
     assert r.status_code == 422
 
 
+def test_duplicate_plate_warns_but_saves(session):
+    client, csrf = session
+    a = make_driver(session, vehicle_plate="B 1234 XX")
+    assert a["warnings"] == []
+    client.patch(f"/api/admin/drivers/{a['id']}", json={"is_active": False}, headers=hdr(csrf))
+    b = make_driver(session, name="Lain", vehicle_plate="  b 1234 xx ")
+    assert (b["vehicle_plate"], b["warnings"]) == ("B 1234 XX", ["plate_duplicate"])
+    c = make_driver(session, name="Cici", vehicle_plate="B 1 C")
+
+    def patch(body):
+        r = client.patch(f"/api/admin/drivers/{c['id']}", json=body, headers=hdr(csrf))
+        assert r.status_code == 200, r.text
+        return r.json()["warnings"]
+
+    assert patch({"vehicle_plate": "b 1234 xx"}) == ["plate_duplicate"]
+    assert patch({"vehicle_plate": "B 1234 XX", "name": "Cici 2"}) == []  # plat tidak berubah
+    assert patch({"vehicle_type": "Avanza"}) == []
+    assert patch({"vehicle_plate": "B 2 C"}) == []
+
+
 def test_patch_updates_and_unchanged_patch_writes_no_audit(session, conn):
     client, csrf = session
     d = make_driver(session)
@@ -152,6 +172,6 @@ def test_division_cli_and_dropdown_order(session, settings, capsys):
 
 def test_service_audit_actor_is_recorded(conn, admin_id, clock):
     actor = Actor.admin(admin_id, "admin@example.test")
-    d = drivers.create(conn, actor, clock(), {"name": "Eka", "phone": "081234567890", "vehicle_type": "T", "vehicle_plate": "b 9"})
+    d, _ = drivers.create(conn, actor, clock(), {"name": "Eka", "phone": "081234567890", "vehicle_type": "T", "vehicle_plate": "b 9"})
     assert d["command_alias"] == "eka"
     assert audit_rows(conn, "driver")[0]["actor_label"] == "admin@example.test"

@@ -50,7 +50,8 @@ def list_drivers(
 
 @router.post("/drivers", status_code=201)
 def create_driver(body: DriverIn, conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_admin)):
-    return drivers.create(conn, Actor.admin(session.admin.id, session.admin.email), now, body.model_dump())
+    driver, warnings = drivers.create(conn, Actor.admin(session.admin.id, session.admin.email), now, body.model_dump())
+    return {**driver, "warnings": warnings}
 
 
 @router.patch("/drivers/{driver_id}")

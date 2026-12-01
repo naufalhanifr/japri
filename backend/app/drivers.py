@@ -43,6 +43,14 @@ def _alias_taken(conn, alias, exclude_id=None):
     ).fetchone() is not None
 
 
+def _plate_warnings(conn, plate, exclude_id=None):
+    """S9: plat yang sudah dipakai driver lain (termasuk nonaktif) hanya diperingatkan, tidak ditolak."""
+    taken = conn.execute(
+        "SELECT 1 FROM driver WHERE UPPER(TRIM(vehicle_plate)) = ? AND id IS NOT ?", (plate, exclude_id)
+    ).fetchone()
+    return ["plate_duplicate"] if taken else []
+
+
 def _alias_from_name(conn, name):
     base = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:24] or "driver"
     alias, n = base, 1
@@ -130,6 +138,7 @@ def list_all(conn, now, is_active=None, telegram_linked=None):
 
 
 def create(conn, actor, now, data):
+    """Kembalikan (AdminDriver, warnings)."""
     phone = _clean_phone(data["phone"])
     plate = data["vehicle_plate"].strip().upper()
     with transaction(conn):
@@ -139,6 +148,7 @@ def create(conn, actor, now, data):
                 raise _invalid("command_alias", "alias_taken", "Kode perintah sudah dipakai driver lain.")
         else:
             alias = _alias_from_name(conn, data["name"])
+        warnings = _plate_warnings(conn, plate)
         stamp = to_db(now)
         cur = conn.execute(
             "INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, created_at, updated_at) "
@@ -150,7 +160,7 @@ def create(conn, actor, now, data):
             conn, actor=actor, entity_type="driver", entity_id=cur.lastrowid, action="create", now=now,
             after=_snapshot(row),
         )
-    return _load(conn, cur.lastrowid, now)
+    return _load(conn, cur.lastrowid, now), warnings
 
 
 def update(conn, actor, now, driver_id, changes):
@@ -172,6 +182,8 @@ def update(conn, actor, now, driver_id, changes):
                 raise _invalid("command_alias", "alias_taken", "Kode perintah sudah dipakai driver lain.")
         warnings = []
         if after != before:
+            if after["vehicle_plate"] != before["vehicle_plate"]:
+                warnings += _plate_warnings(conn, after["vehicle_plate"], driver_id)
             conn.execute(
                 "UPDATE driver SET name = ?, phone = ?, vehicle_type = ?, vehicle_plate = ?, is_active = ?, "
                 "is_on_leave = ?, command_alias = ?, updated_at = ? WHERE id = ?",
