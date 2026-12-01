@@ -112,6 +112,7 @@ describe('Konfirmasi status driver (S11)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Nonaktifkan Budi Santoso?' })
     expect(within(dialog).getByText('Masih ada booking belum selesai')).toBeInTheDocument()
     expect(within(dialog).getByText(/masih punya 2 booking belum selesai/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Tautan Telegram driver ini juga dicabut/)).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Nonaktifkan' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -298,6 +299,19 @@ describe('Tautan Telegram (S10)', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Buat tautan hubungkan ulang' }))
     expect(await within(dialog).findByLabelText('Atau kode (bila tautan tidak terbuka)')).toHaveValue('KODE123')
+  })
+
+  it('explains that a deactivated driver cannot get a link, without offering a retry', async () => {
+    stubServer(() =>
+      json({ error: { code: 'driver_inactive', message: 'Driver sudah dinonaktifkan dan tidak bisa dihubungkan ke Telegram.', details: [{ field: 'driver_id', reason: 'driver_inactive' }] } }, 422),
+    )
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Buat tautan Telegram Agus Prasetyo' }))
+    const dialog = screen.getByRole('dialog', { name: 'Tautan Telegram' })
+    expect(await within(dialog).findByText('Driver ini sudah dinonaktifkan, jadi tautan tidak bisa dibuat.')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Tutup' }).at(-1)!)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('shows only the code when the bot username is not set, and retries after a failure', async () => {

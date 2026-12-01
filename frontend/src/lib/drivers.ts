@@ -47,7 +47,7 @@ export function statusDialog(action: Exclude<StatusAction, 'activate'>, driver: 
   if (action === 'deactivate') {
     return {
       title: `Nonaktifkan ${driver.name}?`,
-      body: 'Driver tidak akan bisa dibooking dan tidak tampil sebagai Standby. Riwayatnya tetap ada. Anda bisa mengaktifkan kembali kapan saja.',
+      body: 'Driver tidak bisa dipilih untuk booking dan tidak tampil sebagai Standby. Riwayatnya tetap ada. Tautan Telegram driver ini juga dicabut. Jika diaktifkan kembali, buat tautan Telegram baru.',
       confirmLabel: 'Nonaktifkan',
       tone: 'danger' as const,
       warnOpen,
@@ -56,7 +56,7 @@ export function statusDialog(action: Exclude<StatusAction, 'activate'>, driver: 
   if (action === 'leave_start') {
     return {
       title: `Atur ${driver.name} Cuti?`,
-      body: 'Driver tidak akan bisa dibooking selama Cuti. Kartu di dashboard berstatus Cuti. Tidak ada pesan ke driver.',
+      body: 'Driver tidak bisa dipilih untuk booking selama Cuti. Kartu di dashboard berstatus Cuti. Tidak ada pesan ke driver.',
       confirmLabel: 'Atur Cuti',
       tone: 'primary' as const,
       warnOpen,
@@ -64,7 +64,7 @@ export function statusDialog(action: Exclude<StatusAction, 'activate'>, driver: 
   }
   return {
     title: `Akhiri Cuti ${driver.name}?`,
-    body: `${driver.name} bisa dibooking lagi. Kartu di dashboard kembali berstatus Standby. Tidak ada pesan ke driver.`,
+    body: `${driver.name} bisa dipilih untuk booking lagi. Kartu di dashboard kembali berstatus Standby. Tidak ada pesan ke driver.`,
     confirmLabel: 'Akhiri Cuti',
     tone: 'primary' as const,
     warnOpen,

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createTelegramLink, type TelegramLink } from '../api/admin'
+import { ApiError } from '../api/client'
 import type { AdminDriver } from '../api/types'
 import { linkValidHours } from '../lib/drivers'
 import { Avatar } from './Avatar'
@@ -12,6 +13,7 @@ type Step =
   | { kind: 'confirm' }
   | { kind: 'creating' }
   | { kind: 'failed' }
+  | { kind: 'inactive' }
   | { kind: 'ready'; link: TelegramLink; hours: number; copied: 'link' | 'code' | null }
 
 // S10. Driver yang sudah terhubung lewat konfirmasi Hubungkan ulang dulu; yang belum langsung dibuatkan tautan.
@@ -28,8 +30,9 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
     try {
       const link = await createTelegramLink(driver.id)
       setStep({ kind: 'ready', link, hours: linkValidHours(link.expires_at, Date.now()), copied: null })
-    } catch {
-      setStep({ kind: 'failed' })
+    } catch (error) {
+      // 422 driver_inactive: driver dinonaktifkan (mungkin oleh admin lain), mencoba lagi tidak berguna.
+      setStep({ kind: error instanceof ApiError && error.code === 'driver_inactive' ? 'inactive' : 'failed' })
     }
   }
 
@@ -118,6 +121,15 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onClose}>Tutup</Button>
               <Button variant="primary" onClick={() => void create()} autoFocus>Coba lagi</Button>
+            </div>
+          </>
+        )}
+
+        {step.kind === 'inactive' && (
+          <>
+            <Banner tone="danger" title="Tautan belum bisa dibuat">Driver ini sudah dinonaktifkan, jadi tautan tidak bisa dibuat.</Banner>
+            <div className="detail__actions confirm-dialog__actions">
+              <Button onClick={onClose} autoFocus>Tutup</Button>
             </div>
           </>
         )}
