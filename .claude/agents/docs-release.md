@@ -35,5 +35,5 @@ Sebelum rilis, verifikasi dan laporkan status setiap item:
 
 ## Keluaran
 - Perubahan dokumentasi dalam file yang relevan.
-- Draf catatan rilis di vault Obsidian `Projects/Japri/Lampiran/release-<versi>.md`.
+- Draf catatan rilis: jangan menulis ke vault sendiri. Serahkan sebagai draf ke session PO, yang menulisnya ke vault Obsidian `Projects/Japri/Lampiran/release-<versi>.md`.
 - Status checklist rilis dengan daftar item yang masih terbuka, jika ada.

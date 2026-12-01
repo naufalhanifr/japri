@@ -26,7 +26,7 @@ Gunakan `templates/design-brief.md` sebagai struktur wajib untuk brief. Rujuk PR
 - Jangan mengklaim sebuah alur sudah diuji dengan pengguna jika belum ada riset. Tandai sebagai asumsi.
 - Setiap alur wajib punya kondisi kosong, error, dan loading, bukan hanya jalur sukses.
 - Kerjakan konten teks bersama `ux-writer`. Jangan mengarang microcopy final sendiri jika ada agent itu di tim.
-- Simpan hasil di vault Obsidian `Projects/Japri/Lampiran/ux-<nama-fitur>.md`.
+- Simpan hasil: jangan menulis ke vault sendiri. Serahkan sebagai draf ke session PO, yang menulisnya ke vault Obsidian `Projects/Japri/Lampiran/ux-<nama-fitur>.md`.
 
 ## Keluaran
 - Design brief dan alur pengguna yang sudah diisi.
