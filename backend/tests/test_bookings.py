@@ -151,14 +151,26 @@ def test_overlap_counts_active_only_and_ignores_touching(session, conn, driver, 
     assert client.get("/api/admin/bookings/overlap-check", params={**q, "end_time": "13:00"}).status_code == 422
 
 
-def test_warnings_for_leave_and_linked(session, conn, driver, division_id):
-    client, csrf = session
-    client.patch(f"/api/admin/drivers/{driver['id']}", json={"is_on_leave": True}, headers=hdr(csrf))
-    assert make_booking(session, driver["id"], division_id)["warnings"] == ["driver_on_leave", "driver_not_linked"]
+def test_warning_for_unlinked_driver(session, conn, driver, division_id):
+    assert make_booking(session, driver["id"], division_id)["warnings"] == ["driver_not_linked"]
     conn.execute(
         "INSERT INTO driver_telegram_link (driver_id, telegram_chat_id, telegram_user_id, telegram_name, linked_at) "
         "VALUES (?, 5, 5, 'B', 'x')", (driver["id"],))
-    assert make_booking(session, driver["id"], division_id)["warnings"] == ["driver_on_leave"]
+    assert make_booking(session, driver["id"], division_id)["warnings"] == []
+
+
+def test_driver_on_leave_cannot_be_booked(session, driver, division_id):
+    client, csrf = session
+    b = make_booking(session, driver["id"], division_id)["booking"]
+    client.patch(f"/api/admin/drivers/{driver['id']}", json={"is_on_leave": True}, headers=hdr(csrf))
+    r = post(session, booking_body(driver["id"], division_id))
+    assert error(r) == (422, "driver_on_leave") and r.json()["error"]["details"][0]["field"] == "driver_id"
+    other = make_driver(session, name="Lain", vehicle_plate="B 9 Z")
+    moved = make_booking(session, other["id"], division_id)["booking"]
+    r = client.patch(f"/api/admin/bookings/{moved['id']}", json={"driver_id": driver["id"]}, headers=hdr(csrf))
+    assert error(r) == (422, "driver_on_leave")
+    # booking yang sudah ada tetap bisa diedit selama driver tidak diganti
+    assert client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
 
 
 def test_multi_day_is_one_range_shown_each_day(session, driver, division_id):
