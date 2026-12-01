@@ -62,11 +62,19 @@ def test_lockout_after_limit_without_revealing_email(client, admin_id, settings)
     assert "email" not in blocked_known.json()["error"]["message"].lower()
 
 
-def test_lockout_per_email_from_any_ip(client, admin_id, settings):
+def test_lockout_per_email_blocks_failing_ips_but_not_clean_ip(client, admin_id, settings):
     for i in range(settings.login_max_failures):
         login(client, password="salah-salah-salah", ip=f"10.0.0.{i + 1}")
+    assert login(client, ip="10.0.0.1").status_code == 429
+    assert login(client, email="lain@example.test", ip="10.0.0.1").status_code == 401
+    assert login(client, ip="10.9.9.9").status_code == 200
+
+
+def test_clean_ip_wrong_password_once_then_locked_by_email(client, admin_id, settings):
+    for i in range(settings.login_max_failures):
+        login(client, password="salah-salah-salah", ip=f"10.0.0.{i + 1}")
+    assert login(client, password="salah-salah-salah", ip="10.9.9.9").status_code == 401
     assert login(client, ip="10.9.9.9").status_code == 429
-    assert login(client, email="lain@example.test", ip="10.9.9.9").status_code == 401
 
 
 def test_lockout_per_ip_for_any_email(client, admin_id, settings):

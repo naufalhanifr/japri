@@ -24,7 +24,7 @@ Perintah lain: `migrate --to N`, `migrate-down --steps N`, `reset-password --ema
 | `DB_PATH` | `data/japri.db` | |
 | `SESSION_TTL_MINUTES` | 480 | masa berlaku mutlak sesi (SA 2.2, Needs confirmation) |
 | `SESSION_IDLE_MINUTES` | 30 | batas tidak aktif (SA 2.2, Needs confirmation) |
-| `LOGIN_MAX_FAILURES` | 10 | gagal per IP atau per email dalam jendela (SA 4.3, Needs confirmation) |
+| `LOGIN_MAX_FAILURES` | 10 | gagal per IP atau per email dalam jendela (SA 4.3, Needs confirmation); kunci per email hanya berlaku untuk IP yang pernah gagal untuk email itu (SEC-1) |
 | `LOGIN_WINDOW_MINUTES` | 15 | |
 | `COOKIE_SECURE` | true | set false hanya untuk uji lokal tanpa HTTPS |
 | `TRUSTED_PROXIES` | `127.0.0.1,::1` | `X-Real-IP` hanya dipercaya dari alamat ini (nginx) |

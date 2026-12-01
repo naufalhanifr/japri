@@ -96,10 +96,15 @@ def purge_expired(conn, now, settings):
 def login(conn, settings, email, password, ip, user_agent, now):
     email = normalize_email(email)
     purge_expired(conn, now, settings)
-    retry_after = max(
-        _blocked_seconds(conn, "ip", ip, now, settings),
-        _blocked_seconds(conn, "email_norm", email, now, settings),
-    )
+    retry_after = _blocked_seconds(conn, "ip", ip, now, settings)
+    # Kunci per email hanya berlaku untuk IP yang pernah gagal untuk email itu, agar pihak luar
+    # tidak bisa mengunci admin yang login dari IP bersih (SEC-1).
+    since = to_db(now - timedelta(minutes=settings.login_window_minutes))
+    if conn.execute(
+        "SELECT 1 FROM login_attempt WHERE email_norm = ? AND ip = ? AND success = 0 AND attempted_at > ?",
+        (email, ip, since),
+    ).fetchone():
+        retry_after = max(retry_after, _blocked_seconds(conn, "email_norm", email, now, settings))
     if retry_after:
         log.info("login diblokir sementara ip=%s", ip)
         raise AppError(
