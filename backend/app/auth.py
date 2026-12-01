@@ -105,7 +105,7 @@ def login(conn, settings, email, password, ip, user_agent, now):
         raise AppError(
             429,
             "too_many_attempts",
-            "Terlalu banyak percobaan masuk. Akses masuk diblokir sementara, coba lagi nanti.",
+            "Terlalu banyak percobaan login. Login diblokir sementara, coba lagi nanti.",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -158,11 +158,11 @@ def load_session(conn, token, now, settings):
         (security.hash_token(token),),
     ).fetchone()
     if row is None or not row["is_active"]:
-        raise AppError(401, "unauthenticated", "Silakan masuk terlebih dahulu.")
+        raise AppError(401, "unauthenticated", "Silakan login terlebih dahulu.")
     idle_limit = from_db(row["last_seen_at"]) + timedelta(minutes=settings.session_idle_minutes)
     if now >= from_db(row["expires_at"]) or now >= idle_limit:
         conn.execute("DELETE FROM session WHERE token_hash = ?", (row["token_hash"],))
-        raise AppError(401, "session_expired", "Sesi Anda sudah berakhir. Silakan masuk lagi.")
+        raise AppError(401, "session_expired", "Sesi Anda sudah berakhir. Silakan login lagi.")
     identity = AdminIdentity(row["admin_id"], row["email"], row["display_name"])
     return AdminSession(identity, row["csrf_token"], row["token_hash"])
 
