@@ -1,4 +1,4 @@
-import type { DashboardData, DriverCardData, PublicBooking, PublicDriver } from './api/types'
+import type { AdminDriver, DashboardData, DriverCardData, PublicBooking, PublicDriver } from './api/types'
 
 export const driver = (id: number, name = `Driver ${id}`): PublicDriver => ({
   id,
@@ -44,3 +44,20 @@ export function dashboard(overrides: Partial<DashboardData> = {}): DashboardData
     ...overrides,
   }
 }
+
+export const adminDriver = (id: number, overrides: Partial<AdminDriver> = {}): AdminDriver => ({
+  id,
+  name: `Driver ${id}`,
+  phone: '081200000101',
+  vehicle_type: 'Toyota Avanza',
+  vehicle_plate: `B ${1000 + id} XYZ`,
+  is_active: true,
+  is_on_leave: false,
+  command_alias: `driver${id}`,
+  state: 'standby',
+  telegram: { linked: true, linked_at: '2026-11-20T09:00:00+07:00', display_name: null, username: null },
+  open_bookings_count: 0,
+  created_at: '2026-11-01T09:00:00+07:00',
+  updated_at: '2026-11-01T09:00:00+07:00',
+  ...overrides,
+})

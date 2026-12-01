@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
+  | 'link' | 'blocked' | 'car'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -58,6 +59,24 @@ const GLYPHS: Record<IconName, ReactNode> = {
     <>
       <path d="M6.5 2.5H2.5v11h4" {...LINE} strokeWidth={1.6} />
       <path d="M6.5 8h7M10.8 5.2L13.6 8l-2.8 2.8" {...LINE} strokeWidth={1.6} />
+    </>
+  ),
+  link: (
+    <>
+      <path d="M6.6 9.4l2.8-2.8" {...LINE} strokeWidth={1.6} />
+      <path d="M7.3 4.6l1.1-1.1a2.6 2.6 0 0 1 3.7 3.7l-1.1 1.1M8.7 11.4l-1.1 1.1a2.6 2.6 0 0 1-3.7-3.7l1.1-1.1" {...LINE} strokeWidth={1.6} />
+    </>
+  ),
+  blocked: (
+    <>
+      <circle cx="8" cy="8" r="5.25" {...LINE} strokeWidth={1.6} />
+      <path d="M4.3 4.3l7.4 7.4" {...LINE} strokeWidth={1.6} />
+    </>
+  ),
+  car: (
+    <>
+      <path d="M2.5 11.5V8l1.6-3.7h7.8L13.5 8v3.5z" {...LINE} strokeWidth={1.6} />
+      <path d="M2.5 8h11M4.5 11.5v1.5M11.5 11.5v1.5" {...LINE} strokeWidth={1.6} />
     </>
   ),
   offline: (

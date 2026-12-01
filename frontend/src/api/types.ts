@@ -70,3 +70,24 @@ export interface AdminProfile {
   email: string
   display_name: string
 }
+
+export interface AdminDriver {
+  id: number
+  name: string
+  phone: string
+  vehicle_type: string
+  vehicle_plate: string
+  is_active: boolean
+  is_on_leave: boolean
+  command_alias: string
+  state: DriverState | null
+  telegram: { linked: boolean; linked_at: string | null; display_name: string | null; username: string | null }
+  open_bookings_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface AdminDriversData {
+  items: AdminDriver[]
+  summary: { running: number; standby: number; on_leave: number }
+}
