@@ -35,7 +35,7 @@ def test_create_success_audit_and_hook(session, conn, admin_id, driver, division
     assert (b["status"], b["status_label"], b["overdue"], b["source"]) == ("terjadwal", "Terjadwal", False, "web")
     assert (b["start_at"], b["end_at"]) == ("2026-11-23T14:00:00+07:00", "2026-11-23T16:00:00+07:00")
     assert (b["division"], b["driver"]["name"], b["created_by"]["id"], b["notes"]) == ("Operasional", "Budi Santoso", admin_id, "Bawa berkas")
-    assert r["overlap_count"] == 0 and r["warnings"] == ["driver_not_linked"]
+    assert "overlap_count" not in r and r["warnings"] == ["driver_not_linked"]
     (row,) = audit_rows(conn)
     assert (row["action"], row["entity_id"], row["actor_admin_id"]) == ("create", b["id"], admin_id)
     assert row["before_json"] is None and json.loads(row["after_json"])["status"] == "active"
@@ -127,28 +127,55 @@ def test_unknown_inactive_driver(session, driver, division_id):
     assert error(post(session, booking_body(driver["id"], division_id))) == (422, "driver_inactive")
 
 
-def test_overlap_counts_active_only_and_ignores_touching(session, conn, driver, division_id):
+def test_overlap_with_active_or_pending_is_rejected_and_touching_is_not(session, conn, driver, division_id):
     client, csrf = session
     first = make_booking(session, driver["id"], division_id)["booking"]
-    make_booking(session, driver["id"], division_id, start_time="16:00", end_time="18:00")
-    cancelled = make_booking(session, driver["id"], division_id, start_time="14:30", end_time="15:00")["booking"]
+    cancelled = make_booking(session, driver["id"], division_id, start_time="17:00", end_time="18:00")["booking"]
     client.post(f"/api/admin/bookings/{cancelled['id']}/cancel", headers=hdr(csrf))
-    conn.execute(
+    pend = conn.execute(
         "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
-        "created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'per_jam', '2026-11-23T07:00:00Z', "
-        "'2026-11-23T09:00:00Z', 'pending', 1, '2026-11-23T00:00:00Z', '2026-11-23T00:00:00Z')", (driver["id"], division_id))
-    r = make_booking(session, driver["id"], division_id, start_time="15:00", end_time="17:00")
-    assert r["overlap_count"] == 2
-    touching = make_booking(session, driver["id"], division_id, start_time="18:00", end_time="19:00")
-    assert touching["overlap_count"] == 0
+        "created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'per_jam', '2026-11-23T11:00:00Z', "
+        "'2026-11-23T12:00:00Z', 'pending', 1, '2026-11-23T00:00:00Z', '2026-11-23T00:00:00Z')", (driver["id"], division_id)).lastrowid
+    before = len(audit_rows(conn))
+    r = post(session, booking_body(driver["id"], division_id, start_time="15:00", end_time="17:00"))
+    assert error(r) == (409, "booking_overlap")
+    assert [d["booking_id"] for d in r.json()["error"]["details"]] == [first["id"]]
+    r = post(session, booking_body(driver["id"], division_id, start_time="18:30", end_time="19:30"))
+    assert [d["booking_id"] for d in r.json()["error"]["details"]] == [pend]
+    assert len(audit_rows(conn)) == before
+    make_booking(session, driver["id"], division_id, start_time="16:00", end_time="17:00")  # bersentuhan saja
+    make_booking(session, driver["id"], division_id, start_time="17:00", end_time="18:00")  # yang dibatalkan tidak dihitung
     other = make_driver(session, name="Lain", vehicle_plate="B 2 A")
-    assert make_booking(session, other["id"], division_id)["overlap_count"] == 0
-    q = {"driver_id": driver["id"], "start_date": "2026-11-23", "end_date": "2026-11-23", "start_time": "14:00", "end_time": "16:00"}
+    make_booking(session, other["id"], division_id)
+    q = {"driver_id": driver["id"], "start_date": "2026-11-23", "end_date": "2026-11-23", "start_time": "15:30", "end_time": "18:30"}
     check = client.get("/api/admin/bookings/overlap-check", params=q).json()
-    assert check["count"] == 2 and check["bookings"][0]["id"] == first["id"]
+    assert check["count"] == 4 and check["bookings"][0]["id"] == first["id"]
+    assert check["bookings"][-1]["status"] == "menunggu_konfirmasi"
     check = client.get("/api/admin/bookings/overlap-check", params={**q, "exclude_booking_id": first["id"]}).json()
-    assert check["count"] == 1
+    assert check["count"] == 3
     assert client.get("/api/admin/bookings/overlap-check", params={**q, "end_time": "13:00"}).status_code == 422
+
+
+def test_edit_rejects_overlap_only_when_schedule_or_driver_changes(session, conn, driver, division_id):
+    client, csrf = session
+    a = make_booking(session, driver["id"], division_id)["booking"]
+    b = make_booking(session, driver["id"], division_id, start_time="16:00", end_time="18:00")["booking"]
+
+    def patch(booking_id, body):
+        return client.patch(f"/api/admin/bookings/{booking_id}", json=body, headers=hdr(csrf))
+
+    assert error(patch(b["id"], {"start_time": "15:00"})) == (409, "booking_overlap")
+    assert patch(b["id"], {"destination": "Baru"}).status_code == 200
+    legacy = conn.execute(
+        "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
+        "created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'per_jam', '2026-11-23T07:30:00Z', "
+        "'2026-11-23T08:30:00Z', 'active', 1, '2026-11-23T00:00:00Z', '2026-11-23T00:00:00Z')", (driver["id"], division_id)).lastrowid
+    assert patch(legacy, {"notes": "Tetap bisa diedit"}).status_code == 200
+    assert error(patch(legacy, {"end_time": "15:45"})) == (409, "booking_overlap")
+    other = make_driver(session, name="Lain", vehicle_plate="B 2 A")
+    make_booking(session, other["id"], division_id)
+    assert error(patch(a["id"], {"driver_id": other["id"]})) == (409, "booking_overlap")
+    assert patch(b["id"], {"driver_id": other["id"]}).status_code == 200
 
 
 def test_warning_for_unlinked_driver(session, conn, driver, division_id):
@@ -156,7 +183,7 @@ def test_warning_for_unlinked_driver(session, conn, driver, division_id):
     conn.execute(
         "INSERT INTO driver_telegram_link (driver_id, telegram_chat_id, telegram_user_id, telegram_name, linked_at) "
         "VALUES (?, 5, 5, 'B', 'x')", (driver["id"],))
-    assert make_booking(session, driver["id"], division_id)["warnings"] == []
+    assert make_booking(session, driver["id"], division_id, start_time="16:00", end_time="18:00")["warnings"] == []
 
 
 def test_driver_on_leave_cannot_be_booked(session, driver, division_id):
@@ -189,9 +216,9 @@ def test_list_default_today_filters_labels_and_pagination(session, conn, driver,
     client, csrf = session
     sched = make_booking(session, driver["id"], division_id)["booking"]
     run = make_booking(session, driver["id"], division_id, **RUNNING)["booking"]
-    done = make_booking(session, driver["id"], division_id, **RUNNING)["booking"]
+    done = make_booking(session, driver["id"], division_id, start_time="08:00", end_time="09:00")["booking"]
     client.post(f"/api/admin/bookings/{done['id']}/complete", headers=hdr(csrf))
-    gone = make_booking(session, driver["id"], division_id)["booking"]
+    gone = make_booking(session, driver["id"], division_id, start_time="17:00", end_time="18:00")["booking"]
     client.post(f"/api/admin/bookings/{gone['id']}/cancel", headers=hdr(csrf))
     pend = conn.execute(
         "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, source, "
@@ -428,7 +455,7 @@ def test_concurrent_complete_exactly_one_wins(settings, conn, admin_id, clock, d
     assert [r["action"] for r in audit_rows(conn)] == ["complete"]
 
 
-def test_concurrent_overlapping_creates_all_succeed(settings, conn, admin_id, clock, driver_row, division_id, notifier):
+def test_concurrent_overlapping_creates_exactly_one_succeeds(settings, conn, admin_id, clock, driver_row, division_id, notifier):
     from datetime import date, time
 
     data = dict(driver_id=driver_row, requester_name="M", division_id=division_id, destination="T", notes=None,
@@ -442,12 +469,12 @@ def test_concurrent_overlapping_creates_all_succeed(settings, conn, admin_id, cl
         try:
             results.append(bookings.create(c, Actor.admin(admin_id, "a@x"), clock(), notifier, data)["booking"]["id"])
         except Exception as exc:
-            results.append(repr(exc))
+            results.append(getattr(exc, "code", repr(exc)))
         finally:
             c.close()
 
     threads = [threading.Thread(target=worker) for _ in range(8)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert sorted(results) == list(range(1, 9))
-    assert len(audit_rows(conn)) == 8
+    assert sorted(results, key=str) == [1] + ["booking_overlap"] * 7
+    assert len(audit_rows(conn)) == 1

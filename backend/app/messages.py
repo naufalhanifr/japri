@@ -30,6 +30,8 @@ DONE = "Booking selesai: {what}. Terima kasih."
 DONE_ALREADY = "Booking ini sudah {state}."
 DONE_NOT_STARTED = "Booking ini belum berjalan."
 DONE_UNKNOWN = "Booking tidak ditemukan."
+GROUP_OVERLAP = "{name} sudah punya booking pada waktu itu. Pilih jam lain atau driver lain."
+OKE_OVERLAP = "Booking ini bentrok dengan booking lain milik Anda. Minta admin mengubah jadwalnya."
 FORMAT_HINT = (
     "Format: /{alias} tujuan; tanggal jam-mulai-jam-selesai; pemesan; Divisi; catatan (boleh kosong)\n"
     "Contoh: /{alias} Bandara Halim; 30 Okt 15:30-17:30; Maya; SDM"

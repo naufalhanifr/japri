@@ -201,6 +201,8 @@ def _group(ctx, msg, chat_id, user_id):
             status="pending", source="telegram_group",
         )
     except AppError as exc:
+        if exc.code == "booking_overlap":
+            return ctx.send(chat_id, messages.GROUP_OVERLAP.format(name=_esc(driver["name"])))
         ctx.send(chat_id, f"{_esc(_BOOKING_ERRORS.get(exc.code, exc.message))}\n{_esc(hint)}")
 
 
@@ -293,5 +295,5 @@ def _oke(ctx, msg, chat_id, user_id):
         return ctx.send(chat_id, "Booking ini sudah dibatalkan.")
     try:
         bookings.confirm(ctx.conn, Actor.driver(driver["id"], driver["name"]), ctx.now, ctx.notifier, booking["id"])
-    except AppError:
-        ctx.send(chat_id, "Booking ini sudah dikonfirmasi.")
+    except AppError as exc:
+        ctx.send(chat_id, messages.OKE_OVERLAP if exc.code == "booking_overlap" else "Booking ini sudah dikonfirmasi.")

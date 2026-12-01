@@ -134,12 +134,22 @@ def _driver_warnings(conn, driver_id):
 
 
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None):
-    """Booking active milik driver yang beririsan (FR-23). Yang hanya bersentuhan di batas jam tidak dihitung."""
+    """Booking active atau pending milik driver yang beririsan (FR-4, ADR-001). Rentang [start_at, end_at)."""
     return conn.execute(
-        _SELECT + " WHERE b.driver_id = ? AND b.status = 'active' AND b.start_at < ? AND b.end_at > ? "
+        _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? AND b.end_at > ? "
         "AND b.id IS NOT ? ORDER BY b.start_at, b.id",
         (driver_id, end_at, start_at, exclude_id),
     ).fetchall()
+
+
+def _reject_overlap(conn, driver_id, start_at, end_at, exclude_id=None):
+    """Dipanggil di transaksi yang sama dengan penyimpanan, jadi dua permintaan serentak tidak lolos bersama."""
+    rows = overlapping(conn, driver_id, start_at, end_at, exclude_id)
+    if rows:
+        raise AppError(
+            409, "booking_overlap", "Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.",
+            [{"field": "start_time", "reason": "booking_overlap", "booking_id": row["id"]} for row in rows],
+        )
 
 
 def overlap_check(conn, now, driver_id, start_at, end_at, exclude_id=None):
@@ -195,6 +205,7 @@ def create(conn, actor, now, notifier, data, *, status="active", source="web"):
     with transaction(conn):
         _require_bookable_driver(conn, data["driver_id"])
         divisions.require_active(conn, data["division_id"])
+        _reject_overlap(conn, data["driver_id"], start_at, end_at)
         stamp = to_db(now)
         cur = conn.execute(
             "INSERT INTO booking (driver_id, requester_name, division_id, destination, notes, schedule_type, "
@@ -216,9 +227,8 @@ def create(conn, actor, now, notifier, data, *, status="active", source="web"):
             conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"], now=now
         )
         warnings = _driver_warnings(conn, data["driver_id"])
-        overlap_count = len(overlapping(conn, data["driver_id"], start_at, end_at, booking_id))
         row = _get(conn, booking_id)
-    return {"booking": view(row, now), "overlap_count": overlap_count, "warnings": warnings, "telegram": telegram}
+    return {"booking": view(row, now), "warnings": warnings, "telegram": telegram}
 
 
 def update(conn, actor, now, notifier, booking_id, changes):
@@ -248,6 +258,10 @@ def update(conn, actor, now, notifier, booking_id, changes):
                 warnings = _driver_warnings(conn, after["driver_id"])
             if wib_date(from_db(after["start_at"])) != wib_date(from_db(before["start_at"])):
                 _check_not_past(after["start_at"], now)
+            moved = any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
+            # booking selesai tidak ikut dihitung bentrok, jadi memindahnya juga tidak dicek
+            if moved and row["status"] in ("active", "pending"):
+                _reject_overlap(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id)
             conn.execute(
                 "UPDATE booking SET driver_id = ?, requester_name = ?, division_id = ?, destination = ?, notes = ?, "
                 "schedule_type = ?, start_at = ?, end_at = ?, updated_at = ? WHERE id = ?",
@@ -273,9 +287,8 @@ def update(conn, actor, now, notifier, booking_id, changes):
                     conn, kind="booking_updated", booking_id=booking_id, driver_id=after["driver_id"], now=now,
                     changed=audit.changed_fields(before, after),
                 )
-        overlap_count = len(overlapping(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id))
         result = view(_get(conn, booking_id), now)
-    return {"booking": result, "overlap_count": overlap_count, "warnings": warnings, "telegram": telegram}
+    return {"booking": result, "warnings": warnings, "telegram": telegram}
 
 
 def cancel(conn, actor, now, notifier, booking_id):
@@ -335,6 +348,8 @@ def confirm(conn, actor, now, notifier, booking_id):
     """Driver menjawab /oke di grup: pending menjadi active. Update bersyarat, jadi `/oke` ganda hanya sekali berhasil."""
     with transaction(conn):
         row = _get(conn, booking_id)
+        if row["status"] == "pending":
+            _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id)
         stamp = to_db(now)
         cur = conn.execute(
             "UPDATE booking SET status = 'active', ack_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'",

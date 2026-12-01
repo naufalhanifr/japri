@@ -213,3 +213,24 @@ def test_web_booking_goes_to_private_chat_not_group(grp, tapp, tg, division_id):
     make_booking(grp[0], grp[1]["id"], division_id)
     flush(tapp)
     assert tg.to(GROUP_ID) == [] and len(tg.to(DRIVER_CHAT)) == 1
+
+
+def test_overlapping_group_command_is_rejected_with_reply(grp, tclient, tg, conn, division_id):
+    make_booking(grp[0], grp[1]["id"], division_id, start_date="2026-11-24", end_date="2026-11-24",
+                 start_time="15:00", end_time="17:00")
+    before = counts(conn)
+    post_update(tclient, group_update(CMD))
+    assert counts(conn) == before
+    assert tg.to(GROUP_ID)[-1]["text"] == "Budi Santoso sudah punya booking pada waktu itu. Pilih jam lain atau driver lain."
+
+
+def test_oke_on_legacy_overlap_is_rejected(grp, tclient, tg, conn):
+    post_update(tclient, group_update(CMD))
+    [b] = bookings(conn)
+    conn.execute(
+        "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
+        "created_by_admin_id, created_at, updated_at) SELECT driver_id, 'M', division_id, 'T', 'per_jam', start_at, end_at, "
+        "'active', created_by_admin_id, created_at, updated_at FROM booking WHERE id = ?", (b["id"],))
+    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
+    assert bookings(conn)[0]["status"] == "pending"
+    assert tg.to(GROUP_ID)[-1]["text"] == "Booking ini bentrok dengan booking lain milik Anda. Minta admin mengubah jadwalnya."
