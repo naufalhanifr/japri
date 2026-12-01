@@ -20,7 +20,7 @@ export function waitLabel(seconds: number): string {
 }
 
 export function safeReturnPath(value: unknown): string {
-  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/masuk')
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/login') && !value.startsWith('/masuk')
     ? value
     : '/'
 }

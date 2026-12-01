@@ -20,7 +20,7 @@ export function SessionExpiredDialog() {
 
   const proceed = () => {
     acknowledgeExpired()
-    navigate('/masuk', { replace: true, state: { expired: true, from: location.pathname + location.search } })
+    navigate('/login', { replace: true, state: { expired: true, from: location.pathname + location.search } })
   }
 
   if (!open) return null

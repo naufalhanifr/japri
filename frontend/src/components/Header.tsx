@@ -28,7 +28,7 @@ export function Header() {
   const [leaving, setLeaving] = useState(false)
   const admin = state.status === 'admin' ? state.admin : null
   const links = admin ? ADMIN_LINKS : PUBLIC_LINKS
-  const showLogin = state.status === 'anonymous' && location.pathname !== '/masuk'
+  const showLogin = state.status === 'anonymous' && location.pathname !== '/login'
   const [lastPath, setLastPath] = useState(location.pathname)
 
   if (lastPath !== location.pathname) {
@@ -94,7 +94,7 @@ export function Header() {
             </>
           )}
           {showLogin && (
-            <ButtonLink to="/masuk" className="site-header__login">
+            <ButtonLink to="/login" className="site-header__login">
               <Icon name="lock" size={16} />
               Login Admin
             </ButtonLink>
