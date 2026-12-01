@@ -27,7 +27,7 @@ function stubApi(routes: {
   bookings?: () => Response
   messages?: (url: URL) => Response
   drivers?: unknown[]
-  overlap?: unknown[]
+  overlap?: unknown[] | (() => unknown[])
   create?: (body: unknown) => Response
   update?: () => Response
   status?: (path: string) => Response
@@ -42,7 +42,7 @@ function stubApi(routes: {
       calls.push(url)
       if (init?.method === 'PATCH') {
         patches.push({ path: url.pathname, body: JSON.parse(String(init.body)) })
-        return (routes.update ?? (() => json({ booking: adminBooking(1), overlap_count: 0, warnings: [], telegram: null })))()
+        return (routes.update ?? (() => json({ booking: adminBooking(1), warnings: [], telegram: null })))()
       }
       if (init?.method === 'POST' && /\/(cancel|complete)$/.test(url.pathname)) {
         posts.push(url.pathname)
@@ -51,11 +51,14 @@ function stubApi(routes: {
       if (init?.method === 'POST') {
         const body = JSON.parse(String(init.body))
         posts.push(body)
-        return (routes.create ?? (() => json({ booking: adminBooking(99), overlap_count: 0, warnings: [], telegram: null }, 201)))(body)
+        return (routes.create ?? (() => json({ booking: adminBooking(99), warnings: [], telegram: null }, 201)))(body)
       }
       if (url.pathname === '/api/admin/drivers') return json({ items: routes.drivers ?? [], summary: { running: 0, standby: 0, on_leave: 0 } })
       if (url.pathname === '/api/admin/divisions') return json({ items: [{ id: 1, name: 'Keuangan' }] })
-      if (url.pathname === '/api/admin/bookings/overlap-check') return json({ count: (routes.overlap ?? []).length, bookings: routes.overlap ?? [] })
+      if (url.pathname === '/api/admin/bookings/overlap-check') {
+        const found = typeof routes.overlap === 'function' ? routes.overlap() : (routes.overlap ?? [])
+        return json({ count: found.length, bookings: found })
+      }
       if (url.pathname === '/api/admin/bookings') return (routes.bookings ?? (() => json({ items: [], page: 1, page_size: 100, total: 0 })))()
       return (routes.messages ?? (() => json({ items: [], page: 1, page_size: 20, total: 0, failed_count: 0 })))(url)
     }),
@@ -194,22 +197,32 @@ describe('Form booking (S5)', () => {
     expect(calls.posts).toHaveLength(0)
   })
 
-  it('warns about overlapping bookings, previews the message, saves, and refreshes the schedule', async () => {
-    const calls = stubApi({
-      drivers: [budi],
-      overlap: [adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })],
-    })
-    renderAt()
+  async function fillForm() {
     await choose('Driver', 'Budi Santoso')
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
     await choose('Divisi', 'Keuangan')
     fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
     fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara Soekarno-Hatta')
+  }
+  const bogor = adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })
+  const overlapError = () =>
+    json(
+      {
+        error: {
+          code: 'booking_overlap',
+          message: 'Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.',
+          details: [{ field: 'start_time', reason: 'booking_overlap', booking_id: 7 }],
+        },
+      },
+      409,
+    )
 
-    expect(await screen.findByText('Driver ini sudah punya 1 booking pada waktu ini.')).toBeInTheDocument()
-    expect(screen.getByText('12:30-14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
-    expect(screen.getByText('Pemesan: Sari (Keuangan)')).toBeInTheDocument()
+  it('previews the message, saves, and refreshes the schedule', async () => {
+    const calls = stubApi({ drivers: [budi] })
+    renderAt()
+    await fillForm()
+    expect(await screen.findByText('Pemesan: Sari (Keuangan)')).toBeInTheDocument()
 
     const schedulesBefore = calls.filter((c) => c.pathname === '/api/admin/bookings').length
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
@@ -218,6 +231,39 @@ describe('Form booking (S5)', () => {
     await waitFor(() => expect(calls.filter((c) => c.pathname === '/api/admin/bookings').length).toBe(schedulesBefore + 2)) // POST simpan, lalu satu GET muat ulang
     expect(screen.getByLabelText('Tujuan')).toHaveValue('')
     expect(screen.getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Budi Santoso')
+  })
+
+  it('blocks saving while the driver already has a booking at that time (FR-4)', async () => {
+    const pending = adminBooking(8, { status: 'menunggu_konfirmasi', destination: 'Bandara Halim', start_at: '2026-11-24T10:30:00+07:00', end_at: '2026-11-24T13:30:00+07:00' })
+    const calls = stubApi({ drivers: [budi], overlap: [pending, bogor] })
+    renderAt()
+    await fillForm()
+    expect(await screen.findByText('Driver sudah punya booking pada waktu ini.')).toBeInTheDocument()
+    expect(screen.getByText('10:30-13:30 · Bandara Halim · Menunggu konfirmasi')).toBeInTheDocument()
+    expect(screen.getByText('12:30-14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
+    expect(screen.getByText('Pilih jam lain atau driver lain.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeDisabled()
+    expect(calls.posts).toHaveLength(0)
+  })
+
+  it('shows the server conflict when another admin saved the same time first', async () => {
+    let found: unknown[] = []
+    stubApi({ drivers: [budi], overlap: () => found, create: () => ((found = [bogor]), overlapError()) })
+    renderAt()
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
+    expect(await screen.findByText('Booking belum tersimpan')).toBeInTheDocument()
+    expect(screen.getByText('Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
+    expect(await screen.findByText('12:30-14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
+    expect(screen.getByLabelText('Tujuan')).toHaveValue('Bandara Soekarno-Hatta')
+    expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeDisabled()
+
+    // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
+    found = []
+    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '16:00' } })
+    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '17:00' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled())
+    expect(screen.queryByText('Booking belum tersimpan')).not.toBeInTheDocument()
   })
 
   it('keeps the input and shows the failure banner when saving fails', async () => {
@@ -339,5 +385,52 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     expect(await within(dialog).findByText('Booking ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.')).toBeInTheDocument()
     expect(within(dialog).queryByText(/Coba lagi/)).not.toBeInTheDocument()
     expect(schedules(calls)).toBe(before + 1)
+  })
+})
+
+describe('Ubah booking dan bentrok (S6)', () => {
+  const budi = adminDriver(1, { name: 'Budi Santoso' })
+  const sari = adminBooking(5, {
+    driver: { id: 1, name: 'Budi Santoso', vehicle_type: 'Toyota Innova', vehicle_plate: 'B 1 X', is_active: true },
+    division_id: 1,
+    destination: 'Bandara Soekarno-Hatta',
+    start_at: '2099-11-23T13:00:00+07:00',
+    end_at: '2099-11-23T16:00:00+07:00',
+  })
+  const other = adminBooking(7, { destination: 'Kantor Pusat Jakarta', start_at: '2099-11-23T13:30:00+07:00', end_at: '2099-11-23T15:00:00+07:00' })
+
+  it('does not block changes that keep the driver and schedule', async () => {
+    const calls = stubApi({ drivers: [budi], bookings: () => page([sari]), overlap: [other] })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
+    await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Bandara Halim')
+    expect(within(dialog).queryByText('Driver sudah punya booking pada waktu ini.')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
+    await waitFor(() => expect(calls.patches).toHaveLength(1))
+  })
+
+  it('blocks a new time that overlaps and explains a conflict found while saving', async () => {
+    let found: unknown[] = [other]
+    const conflict = () =>
+      json({ error: { code: 'booking_overlap', message: 'Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.', details: [] } }, 409)
+    stubApi({ drivers: [budi], bookings: () => page([sari]), overlap: () => found, update: conflict })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    fireEvent.change(within(dialog).getByLabelText('Jam selesai'), { target: { value: '17:30' } })
+    expect(await within(dialog).findByText('Driver sudah punya booking pada waktu ini.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
+
+    found = []
+    fireEvent.change(within(dialog).getByLabelText('Jam selesai'), { target: { value: '17:00' } })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeEnabled())
+    found = [other]
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
+    expect(await within(dialog).findByText('Perubahan belum tersimpan')).toBeInTheDocument()
+    expect(within(dialog).getByText('Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
+    expect(await within(dialog).findByText('13:30-15:00 · Kantor Pusat Jakarta')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminBooking, TelegramMessage } from '../api/types'
-import { bookingActions, bookingStatusNote, bookingTimeRange, messageFailure, messageSummary, messageTitle } from './bookings'
+import { bookingActions, bookingStatusNote, bookingTimeRange, messageFailure, messageSummary, messageTitle, overlapLine } from './bookings'
 
 const b = (overrides: Partial<AdminBooking>) => ({ start_at: '2026-11-23T08:00:00+07:00', end_at: '2026-11-23T09:30:00+07:00', created_at: '2026-11-23T10:00:00+07:00', ...overrides }) as AdminBooking
 const m = (overrides: Partial<TelegramMessage>) =>
@@ -46,5 +46,13 @@ describe('Telegram log rows', () => {
       text: 'Telegram atau jaringan sedang bermasalah. Pesan ini tidak dikirim ulang otomatis.',
       fixInDrivers: false,
     })
+  })
+})
+
+describe('overlapLine', () => {
+  it('marks bookings still waiting for the driver', () => {
+    const base = b({ destination: 'Kantor Wilayah Bogor', start_at: '2026-11-23T12:30:00+07:00', end_at: '2026-11-23T14:00:00+07:00' })
+    expect(overlapLine({ ...base, status: 'terjadwal' })).toBe('12:30-14:00 · Kantor Wilayah Bogor')
+    expect(overlapLine({ ...base, status: 'menunggu_konfirmasi' })).toBe('12:30-14:00 · Kantor Wilayah Bogor · Menunggu konfirmasi')
   })
 })
