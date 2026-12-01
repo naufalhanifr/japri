@@ -78,7 +78,7 @@ Pesan Telegram: `app.state.notifier.enqueue(conn, kind=, booking_id=, driver_id=
 
 | Telegram | Akses | Hasil |
 |---|---|---|
-| `POST /api/admin/drivers/{id}/telegram-link` | sesi + CSRF | 201 `{code, deep_link, expires_at}`; kode tampil sekali, di database hanya hash; kode lama driver itu hangus |
+| `POST /api/admin/drivers/{id}/telegram-link` | sesi + CSRF | 201 `{code, deep_link, expires_at}`; kode tampil sekali, di database hanya hash; kode lama driver itu hangus; 422 `driver_inactive` untuk driver nonaktif, dan kode milik driver nonaktif ditolak bot |
 | `GET /api/admin/telegram-messages?status=&driver_id=&booking_id=&page=&page_size=` | sesi | log kirim (A15): `{items, page, page_size, total, failed_count}`; `status` `pending`, `sent`, `failed`, `skipped` |
 | `POST /api/telegram/webhook` | header secret | 200 kosong untuk update apa pun (juga yang diabaikan); 403 bila secret salah atau tidak diset. `update_id` yang sama diproses sekali |
 
