@@ -1,12 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
+
+// Jenis Toast di 05 Design System 2.4.
+export type ToastKind = 'success' | 'error' | 'info'
 
 interface ToastItem {
   id: number
   message: string
+  kind: ToastKind
 }
 
-const ToastContext = createContext<(message: string) => void>(() => {})
+const ICONS: Record<ToastKind, IconName> = { success: 'done', error: 'overdue', info: 'info' }
+
+const ToastContext = createContext<(message: string, kind?: ToastKind) => void>(() => {})
 
 export const TOAST_DURATION_MS = 5000
 
@@ -19,7 +25,10 @@ let nextId = 1
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const dismiss = useCallback((id: number) => setItems((list) => list.filter((t) => t.id !== id)), [])
-  const show = useCallback((message: string) => setItems((list) => [...list, { id: nextId++, message }]), [])
+  const show = useCallback(
+    (message: string, kind: ToastKind = 'success') => setItems((list) => [...list, { id: nextId++, message, kind }]),
+    [],
+  )
   const value = useMemo(() => show, [show])
 
   return (
@@ -41,8 +50,8 @@ function ToastView({ item, onDismiss }: { item: ToastItem; onDismiss: (id: numbe
   }, [item.id, onDismiss])
 
   return (
-    <div className="toast">
-      <Icon name="done" size={16} />
+    <div className={`toast toast--${item.kind}`}>
+      <Icon name={ICONS[item.kind]} size={16} />
       <span>{item.message}</span>
       <button type="button" className="toast__close" onClick={() => onDismiss(item.id)} aria-label="Tutup pemberitahuan">
         <Icon name="close" size={14} />
