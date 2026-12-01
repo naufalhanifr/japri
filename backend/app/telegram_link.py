@@ -83,3 +83,20 @@ def link_account(conn, now, code, chat_id, user_id, username, name):
             entity_id=tok["driver_id"], action="link", now=now, before=_snapshot(old), after=_snapshot(new),
         )
         return "ok", tok["name"]
+
+
+def revoke(conn, actor, now, driver_id):
+    """Driver dinonaktifkan (SEC-5): hapus tautan dan hanguskan kode yang belum dipakai. Dipanggil di transaksi pemanggil."""
+    stamp = to_db(now)
+    old = conn.execute("SELECT * FROM driver_telegram_link WHERE driver_id = ?", (driver_id,)).fetchone()
+    expired = conn.execute(
+        "UPDATE telegram_link_token SET expires_at = ? WHERE driver_id = ? AND used_at IS NULL AND expires_at > ?",
+        (stamp, driver_id, stamp),
+    ).rowcount
+    if old is not None:
+        conn.execute("DELETE FROM driver_telegram_link WHERE driver_id = ?", (driver_id,))
+    if old is not None or expired:
+        audit.write(
+            conn, actor=actor, entity_type="driver_telegram_link", entity_id=driver_id, action="unlink", now=now,
+            before=_snapshot(old), after={"event": "driver_deactivated", "codes_expired": expired},
+        )

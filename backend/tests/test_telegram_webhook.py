@@ -310,3 +310,29 @@ def test_bot_token_never_in_responses_or_audit(tsession, tclient, conn, driver, 
     link_via_bot(tclient, code["code"])
     dump = json.dumps([tuple(r) for r in conn.execute("SELECT * FROM audit_log")]) + caplog.text
     assert BOT_TOKEN not in dump and WEBHOOK_SECRET not in dump
+
+
+def test_deactivate_revokes_link_and_codes_but_keeps_bookings(linked, tclient, tg, conn, division_id):
+    session, driver = linked
+    client, csrf = session
+    code = new_code(session, driver["id"])["code"]
+    b = running(session, driver, division_id)
+    r = client.patch(f"/api/admin/drivers/{driver['id']}", json={"is_active": False}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["warnings"] == ["has_open_bookings"]
+    assert r.json()["telegram"]["linked"] is False
+    assert conn.execute("SELECT COUNT(*) FROM driver_telegram_link").fetchone()[0] == 0
+    (row,) = conn.execute("SELECT * FROM audit_log WHERE action = 'unlink'").fetchall()
+    assert (row["entity_type"], row["entity_id"]) == ("driver_telegram_link", driver["id"])
+    assert f'"telegram_chat_id": {DRIVER_CHAT}' in row["before_json"] and '"codes_expired": 1' in row["after_json"]
+    assert status_of(conn, b["id"]) == "active"
+
+    sent = len(tg.to(DRIVER_CHAT))
+    post_update(tclient, message_update("Selesai"))
+    post_update(tclient, callback_update(f"done:{b['id']}"))
+    assert status_of(conn, b["id"]) == "active" and len(tg.to(DRIVER_CHAT)) == sent
+    link_via_bot(tclient, code)
+    assert conn.execute("SELECT COUNT(*) FROM driver_telegram_link").fetchone()[0] == 0
+
+    again = client.patch(f"/api/admin/drivers/{driver['id']}", json={"is_active": True}, headers=hdr(csrf)).json()
+    assert again["is_active"] is True and again["telegram"]["linked"] is False
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'unlink'").fetchone()[0] == 1
