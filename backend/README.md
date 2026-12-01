@@ -95,7 +95,7 @@ Kontrak untuk Frontend: `contracts/public-api.openapi.json` (dibuat dari respons
 | P1 `GET /api/public/dashboard?date=` atau `from=&to=` | default hari ini WIB. `generated_at`, `range{start_date,end_date,includes_today}`, `summary{running,standby,on_leave,total_trips}`, `drivers[]` (kartu: `driver`, `state`, `open_bookings_count`, `current`, `running_count`, `next`), `timeline{start_date,end_date,items[{driver_id,bookings[]}]}`, `recent_history[]` (5 booking `selesai`, `start_at` menurun) |
 | P2 `GET /api/public/schedule?from=&to=&driver_id=&page=&page_size=` | `{items,page,page_size,total}`: booking `terjadwal`, `berjalan`, `selesai` yang beririsan dengan rentang, urut `start_at` |
 | P3 `GET /api/public/drivers/{id}/open-bookings` | `{driver, bookings[]}`: semua booking berstatus terjadwal atau berjalan milik driver aktif; 404 bila driver tidak ada atau nonaktif |
-| P4 `GET /api/public/history?driver_id=&from=&to=&status=&page=&page_size=` | `{items,...}`: booking `selesai` dan `dibatalkan`, urut `start_at` menurun lalu `id` menurun; `status=selesai` atau `dibatalkan` |
+| P4 `GET /api/public/history?driver_id=&from=&to=&status=&page=&page_size=` | `{items,...}`: semua booking kecuali `menunggu_konfirmasi`, urut `start_at` menurun lalu `id` menurun; `status=terjadwal`, `berjalan`, `selesai`, atau `dibatalkan` (lainnya 422 `validation_error`); `terjadwal` dan `berjalan` membelah `active` pada `start_at` dan waktu sekarang |
 | P5 `GET /api/public/drivers` | `{items[{id,name,vehicle_type,vehicle_plate,is_active}]}`: semua driver termasuk nonaktif, untuk filter Riwayat |
 
 Aturan yang perlu diketahui Frontend:
