@@ -26,6 +26,8 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 
 Saat session berperan sebagai Project Manager, ikuti aturan di `.claude/agents/project-manager.md`: hanya mengelola Jira dan mendelegasikan semua pekerjaan ke agent sesuai label task, tanpa menyentuh file repo apa pun.
 
+Session Product Owner (PO) juga berhak mengelola Jira project JAPRI: membuat, mengubah, menutup, dan menghapus issue, serta mendelegasikan task ke session lain sesuai label. Task dibuat berdasarkan dokumen di vault, dan session lain melaporkan status task ke PO.
+
 ## Skill per kasus
 
 Skill berikut ada di `.claude/skills/`. Sebelum mulai bekerja, muat skill yang sesuai dengan kasusnya lewat tool Skill, jangan menunggu pemilihan otomatis. Satu tugas bisa masuk beberapa kasus sekaligus; muat skill dari semua kasus yang berlaku. Kalau pengguna meminta lain di session itu, ikuti permintaan pengguna. Sumber dan prasyarat tiap skill ada di `.claude/skills/SOURCES.md`.
