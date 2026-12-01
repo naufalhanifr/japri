@@ -1,4 +1,4 @@
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAdmin } from './auth/RequireAdmin'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -22,7 +22,8 @@ export function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/riwayat" element={<Riwayat />} />
-            <Route path="/masuk" element={<Masuk />} />
+            <Route path="/login" element={<Masuk />} />
+            <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminPlaceholder title="Booking" /></RequireAdmin>} />
             <Route path="/admin/driver" element={<RequireAdmin><AdminPlaceholder title="Kelola driver" /></RequireAdmin>} />
             <Route path="/galat/:kode" element={<ErrorRoute />} />
@@ -33,4 +34,10 @@ export function App() {
       </AuthProvider>
     </ToastProvider>
   )
+}
+
+// Tautan lama /masuk tetap jalan: query, hash, dan state ikut ke /login.
+function LegacyLoginRedirect() {
+  const { search, hash, state } = useLocation()
+  return <Navigate to={{ pathname: '/login', search, hash }} replace state={state} />
 }

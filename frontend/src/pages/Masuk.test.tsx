@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminRequest, setCsrfToken } from '../api/admin'
 import { App } from '../App'
@@ -60,7 +60,7 @@ function stubServer(overrides: Partial<Server> = {}) {
   return server
 }
 
-function renderApp(url = '/masuk') {
+function renderApp(url = '/login') {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <App />
@@ -214,7 +214,7 @@ describe('S4 Login admin', () => {
 
   it('goes straight to the page when a session already exists', async () => {
     stubServer({ sessionActive: true })
-    renderApp('/masuk')
+    renderApp('/login')
     expect(await screen.findByText('Nama Admin')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()
   })
@@ -222,7 +222,23 @@ describe('S4 Login admin', () => {
   it('offers Login Admin to anonymous visitors on public pages', async () => {
     stubServer()
     renderApp('/')
-    expect(await screen.findByRole('link', { name: 'Login Admin' })).toHaveAttribute('href', '/masuk')
+    expect(await screen.findByRole('link', { name: 'Login Admin' })).toHaveAttribute('href', '/login')
+  })
+
+  it('redirects the old /masuk link to /login with its query', async () => {
+    stubServer()
+    function Where() {
+      const { pathname, search } = useLocation()
+      return <output data-testid="where">{pathname + search}</output>
+    }
+    render(
+      <MemoryRouter initialEntries={['/masuk?dari=telegram']}>
+        <App />
+        <Where />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/login?dari=telegram')
   })
 })
 

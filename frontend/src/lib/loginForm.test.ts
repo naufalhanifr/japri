@@ -34,6 +34,7 @@ describe('safeReturnPath', () => {
     expect(safeReturnPath('/admin/booking')).toBe('/admin/booking')
     expect(safeReturnPath('//evil.example')).toBe('/')
     expect(safeReturnPath('https://evil.example')).toBe('/')
+    expect(safeReturnPath('/login')).toBe('/')
     expect(safeReturnPath('/masuk')).toBe('/')
     expect(safeReturnPath(undefined)).toBe('/')
   })
