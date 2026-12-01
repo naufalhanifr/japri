@@ -141,6 +141,15 @@
   background: var(--jp-hover-row);
 }
 
+.btn--danger {
+  background: var(--jp-danger);
+  color: var(--jp-white);
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: var(--jp-danger-hover);
+}
+
 .btn--ghost {
   background: transparent;
   color: var(--jp-brand);
@@ -509,7 +518,7 @@
   background: var(--jp-card);
   border: 1px solid var(--jp-line);
   border-radius: var(--jp-radius-card);
-  box-shadow: 0 8px 24px rgb(16 24 40 / 0.14);
+  box-shadow: var(--jp-shadow-pop);
 }
 
 .picker__hint {
