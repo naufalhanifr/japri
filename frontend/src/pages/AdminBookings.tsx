@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { fetchAdminBookings, fetchTelegramMessages } from '../api/admin'
-import type { AdminBooking, TelegramMessage } from '../api/types'
+import { fetchAdminBookings, fetchAdminDrivers, fetchDivisions, fetchTelegramMessages } from '../api/admin'
+import type { AdminBooking, AdminDriver, TelegramMessage } from '../api/types'
+import { BookingForm, NoActiveDriver } from '../components/BookingForm'
 import { Button } from '../components/Button'
 import { DatePicker } from '../components/DatePicker'
 import { Icon } from '../components/Icon'
 import { StatusBadge, type StatusKind } from '../components/StatusBadge'
+import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
 import { bookingActions, bookingStatusNote, bookingTimeRange, messageFailure, messageSummary, messageTitle, type BookingAction } from '../lib/bookings'
@@ -26,6 +28,10 @@ export function AdminBookings() {
     page: await fetchAdminBookings(range, signal),
     now: Date.now(),
   }))
+  const drivers = useResource('drivers', fetchAdminDrivers)
+  const divisions = useResource('divisions', fetchDivisions)
+  const toast = useToast()
+  const [logVersion, setLogVersion] = useState(0)
   // shortcut: aksi baris belum membuka apa pun; S6 dan S7 menyusul di JAPRI-81 dan 82.
   const [, setPending] = useState<{ action: BookingAction; booking: AdminBooking } | null>(null)
 
@@ -44,6 +50,22 @@ export function AdminBookings() {
       </div>
 
       <div className="booking-layout">
+        {drivers.state.status === 'ready' && divisions.state.status === 'ready' && (
+          bookable(drivers.state.data.items).length === 0 ? (
+            <NoActiveDriver />
+          ) : (
+            <BookingForm
+              drivers={bookable(drivers.state.data.items)}
+              divisions={divisions.state.data.items}
+              today={today}
+              onSaved={() => {
+                toast('Booking disimpan')
+                schedule.reload()
+                setLogVersion((n) => n + 1)
+              }}
+            />
+          )
+        )}
         <div className="booking-layout__main">
           <section className="panel" aria-labelledby="schedule-title">
             <div className="panel__head">
@@ -85,12 +107,15 @@ export function AdminBookings() {
             )}
           </section>
 
-          <TelegramLog />
+          <TelegramLog version={logVersion} />
         </div>
       </div>
     </main>
   )
 }
+
+// Hanya driver Aktif dan tidak Cuti yang ditawarkan (FR-8); server tetap menolak yang lain.
+const bookable = (drivers: AdminDriver[]) => drivers.filter((d) => d.is_active && !d.is_on_leave)
 
 function statusKinds(booking: AdminBooking): StatusKind[] {
   if (booking.status === 'berjalan' && booking.overdue) return ['berjalan', 'overdue']
@@ -182,12 +207,12 @@ const MESSAGE_BADGE: Record<TelegramMessage['status'], StatusKind> = {
   skipped: 'pesan_tidak_dikirim',
 }
 
-function TelegramLog() {
+function TelegramLog({ version }: { version: number }) {
   const [search, setSearch] = useSearchParams()
-  const all = useResource('log:all', (signal) => fetchTelegramMessages(false, LOG_SIZE, signal))
+  const all = useResource(`log:all:${version}`, (signal) => fetchTelegramMessages(false, LOG_SIZE, signal))
   const failedCount = all.state.status === 'ready' ? all.state.data.failed_count : 0
   const onlyFailed = search.get('log') === 'gagal' && failedCount > 0
-  const failed = useResource(onlyFailed ? 'log:failed' : 'log:off', (signal) =>
+  const failed = useResource(onlyFailed ? `log:failed:${version}` : 'log:off', (signal) =>
     onlyFailed ? fetchTelegramMessages(true, LOG_SIZE, signal) : Promise.resolve(null),
   )
   const shown = onlyFailed ? failed : all

@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TelegramMessage } from '../api/types'
-import { adminBooking } from '../test-fixtures'
+import { adminBooking, adminDriver } from '../test-fixtures'
 import { AdminBookings } from './AdminBookings'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
@@ -23,18 +23,33 @@ const message = (id: number, overrides: Partial<TelegramMessage> = {}): Telegram
   ...overrides,
 })
 
-function stubApi(routes: { bookings?: () => Response; messages?: (url: URL) => Response }) {
+function stubApi(routes: {
+  bookings?: () => Response
+  messages?: (url: URL) => Response
+  drivers?: unknown[]
+  overlap?: unknown[]
+  create?: (body: unknown) => Response
+}) {
   const calls: URL[] = []
+  const posts: unknown[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://x')
       calls.push(url)
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body))
+        posts.push(body)
+        return (routes.create ?? (() => json({ booking: adminBooking(99), overlap_count: 0, warnings: [], telegram: null }, 201)))(body)
+      }
+      if (url.pathname === '/api/admin/drivers') return json({ items: routes.drivers ?? [], summary: { running: 0, standby: 0, on_leave: 0 } })
+      if (url.pathname === '/api/admin/divisions') return json({ items: [{ id: 1, name: 'Keuangan' }] })
+      if (url.pathname === '/api/admin/bookings/overlap-check') return json({ count: (routes.overlap ?? []).length, bookings: routes.overlap ?? [] })
       if (url.pathname === '/api/admin/bookings') return (routes.bookings ?? (() => json({ items: [], page: 1, page_size: 100, total: 0 })))()
       return (routes.messages ?? (() => json({ items: [], page: 1, page_size: 20, total: 0, failed_count: 0 })))(url)
     }),
   )
-  return calls
+  return Object.assign(calls, { posts })
 }
 
 const page = (items: unknown[]) => json({ items, page: 1, page_size: 100, total: items.length })
@@ -125,5 +140,82 @@ describe('Log Telegram (S5)', () => {
     stubApi({})
     renderAt()
     expect(await screen.findByText('Belum ada pesan terkirim')).toBeInTheDocument()
+  })
+})
+
+describe('Form booking (S5)', () => {
+  const budi = adminDriver(1, { name: 'Budi Santoso' })
+  const agus = adminDriver(2, { name: 'Agus Prasetyo', telegram: { linked: false, linked_at: null, display_name: null, username: null } })
+  const rahmat = adminDriver(3, { name: 'Rahmat Hidayat', is_on_leave: true })
+  const hari = adminDriver(4, { name: 'Hari Wibowo', is_active: false })
+
+  it('tells the admin to add a driver when no driver can be booked', async () => {
+    stubApi({ drivers: [rahmat, hari] })
+    renderAt()
+    expect(await screen.findByText('Belum ada driver aktif')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ke Kelola driver' })).toHaveAttribute('href', '/admin/driver')
+  })
+
+  it('offers only active drivers not on leave and warns about an unlinked driver', async () => {
+    stubApi({ drivers: [budi, agus, rahmat, hari] })
+    renderAt()
+    const select = await screen.findByLabelText('Driver')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Pilih driver',
+      'Budi Santoso · Toyota Avanza',
+      'Agus Prasetyo · Toyota Avanza · Belum terhubung',
+    ])
+    await userEvent.selectOptions(select, '2')
+    expect(screen.getByText('Driver belum terhubung ke Telegram')).toBeInTheDocument()
+  })
+
+  it('shows required field errors from S5 without sending', async () => {
+    const calls = stubApi({ drivers: [budi] })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Simpan dan kirim ke driver' }))
+    expect(screen.getByText('Pilih driver.')).toBeInTheDocument()
+    expect(screen.getByText('Tujuan wajib diisi.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Driver')).toHaveFocus()
+    expect(calls.posts).toHaveLength(0)
+  })
+
+  it('warns about overlapping bookings, previews the message, saves, and refreshes the schedule', async () => {
+    const calls = stubApi({
+      drivers: [budi],
+      overlap: [adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })],
+    })
+    renderAt()
+    await userEvent.selectOptions(await screen.findByLabelText('Driver'), '1')
+    await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
+    await userEvent.selectOptions(screen.getByLabelText('Divisi'), '1')
+    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
+    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
+    await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara Soekarno-Hatta')
+
+    expect(await screen.findByText('Driver ini sudah punya 1 booking pada waktu ini.')).toBeInTheDocument()
+    expect(screen.getByText('12:30-14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
+    expect(screen.getByText('Pemesan: Sari (Keuangan)')).toBeInTheDocument()
+
+    const schedulesBefore = calls.filter((c) => c.pathname === '/api/admin/bookings').length
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
+    await waitFor(() => expect(calls.posts).toHaveLength(1))
+    expect(calls.posts[0]).toMatchObject({ driver_id: 1, requester_name: 'Sari', division_id: 1, start_time: '13:00', end_time: '16:00', schedule_type: 'per_jam' })
+    await waitFor(() => expect(calls.filter((c) => c.pathname === '/api/admin/bookings').length).toBe(schedulesBefore + 2)) // POST simpan, lalu satu GET muat ulang
+    expect(screen.getByLabelText('Tujuan')).toHaveValue('')
+    expect(screen.getByLabelText('Driver')).toHaveValue('1')
+  })
+
+  it('keeps the input and shows the failure banner when saving fails', async () => {
+    stubApi({ drivers: [budi], create: () => fail() })
+    renderAt()
+    await userEvent.selectOptions(await screen.findByLabelText('Driver'), '1')
+    await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
+    await userEvent.selectOptions(screen.getByLabelText('Divisi'), '1')
+    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
+    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
+    await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara')
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
+    expect(await screen.findByText('Booking belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Tujuan')).toHaveValue('Bandara')
   })
 })

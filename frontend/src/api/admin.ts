@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from './client'
-import type { AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
+import type { AdminBooking, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -103,4 +103,41 @@ export function fetchTelegramMessages(onlyFailed: boolean, pageSize: number, sig
   const params: Record<string, string> = { page_size: String(pageSize) }
   if (onlyFailed) params.status = 'failed'
   return adminRequest('/api/admin/telegram-messages', { params, signal })
+}
+
+export function fetchDivisions(signal?: AbortSignal): Promise<{ items: { id: number; name: string }[] }> {
+  return adminRequest('/api/admin/divisions', { signal })
+}
+
+export interface ScheduleQuery {
+  driver_id: number
+  start_date: string
+  end_date: string
+  start_time: string
+  end_time: string
+  exclude_booking_id?: number
+}
+
+export function checkOverlap(query: ScheduleQuery, signal?: AbortSignal): Promise<{ count: number; bookings: AdminBooking[] }> {
+  const params = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))
+  return adminRequest('/api/admin/bookings/overlap-check', { params, signal })
+}
+
+export type BookingBody = Omit<ScheduleQuery, 'exclude_booking_id'> & {
+  requester_name: string
+  division_id: number
+  destination: string
+  notes: string
+  schedule_type: 'per_jam' | 'full_day'
+}
+
+export interface BookingSaved {
+  booking: AdminBooking
+  overlap_count: number
+  warnings: string[]
+  telegram: { status: string; error_code: string | null } | null
+}
+
+export function createBooking(body: BookingBody): Promise<BookingSaved> {
+  return adminRequest('/api/admin/bookings', { method: 'POST', body })
 }

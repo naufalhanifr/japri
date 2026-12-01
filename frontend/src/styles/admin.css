@@ -421,8 +421,9 @@
 }
 
 @media (min-width: 1024px) {
-  .booking-table__actions {
-    flex-wrap: nowrap;
+  /* Di samping form, Ubah dan Batalkan tetap sebaris; Tandai selesai boleh turun. */
+  .booking-table td[data-label="Aksi"] {
+    min-width: 200px;
   }
 }
 
@@ -535,5 +536,102 @@
   .booking-table th,
   .booking-table td {
     padding-inline: var(--jp-space-2);
+  }
+}
+
+/* S5 form booking: form di kiri mulai 1024 px, bertumpuk di bawahnya. */
+.booking-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-5);
+}
+
+@media (min-width: 1024px) {
+  .booking-layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--jp-space-6);
+  }
+}
+
+.booking-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-4);
+}
+
+.booking-form__type,
+.choice-cards.booking-form__type {
+  flex-direction: row;
+  flex-wrap: nowrap;
+}
+
+.booking-form__type legend {
+  margin-bottom: var(--jp-space-1);
+}
+
+.booking-form__type label {
+  flex: 1;
+}
+
+.booking-form__notes {
+  min-height: 96px;
+  padding: var(--jp-space-2) var(--jp-space-3);
+  resize: vertical;
+}
+
+.booking-form__notes-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--jp-space-3);
+}
+
+.booking-form__notes-meta > span {
+  flex: none;
+}
+
+.booking-form__notes-meta .is-over {
+  color: var(--jp-danger);
+}
+
+.booking-form__overlap {
+  display: block;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+  min-height: var(--jp-size-control-mobile);
+  font-weight: var(--jp-weight-medium);
+  cursor: pointer;
+}
+
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--jp-ink);
+}
+
+.message-preview__bubble {
+  margin-top: var(--jp-space-2);
+  padding: var(--jp-space-3);
+  border-radius: var(--jp-radius-card);
+  background: var(--jp-tg-bg);
+}
+
+.message-preview__bubble p {
+  max-width: 90%;
+}
+
+.message-preview__title {
+  font-weight: var(--jp-weight-bold);
+}
+
+@media (max-width: 639px) {
+  .booking-form .field__input {
+    font-size: 16px;
   }
 }
