@@ -1,3 +1,4 @@
+import type { DriverChanges } from '../api/admin'
 import type { AdminDriver } from '../api/types'
 
 export type DriverAction = 'edit' | 'telegram' | 'leave_start' | 'leave_end' | 'deactivate' | 'activate'
@@ -25,4 +26,47 @@ export function driverActions(driver: AdminDriver): { action: DriverAction; labe
 
 export function formatPhone(phone: string): string {
   return /^\d+$/.test(phone) ? phone.replace(/(\d{4})(?=\d)/g, '$1 ') : phone
+}
+
+export type StatusAction = Extract<DriverAction, 'deactivate' | 'activate' | 'leave_start' | 'leave_end'>
+
+// Perubahan status yang lewat dialog S11. Aktifkan kembali tidak punya layar konfirmasi.
+export const isConfirmedStatus = (action: DriverAction): action is Exclude<StatusAction, 'activate'> =>
+  action === 'deactivate' || action === 'leave_start' || action === 'leave_end'
+
+export const STATUS_CHANGES: Record<StatusAction, DriverChanges> = {
+  deactivate: { is_active: false },
+  activate: { is_active: true },
+  leave_start: { is_on_leave: true },
+  leave_end: { is_on_leave: false },
+}
+
+// Teks dialog S11.
+export function statusDialog(action: Exclude<StatusAction, 'activate'>, driver: AdminDriver) {
+  const warnOpen = action !== 'leave_end' && driver.open_bookings_count > 0
+  if (action === 'deactivate') {
+    return {
+      title: `Nonaktifkan ${driver.name}?`,
+      body: 'Driver tidak akan bisa dibooking dan tidak tampil sebagai Standby. Riwayatnya tetap ada. Anda bisa mengaktifkan kembali kapan saja.',
+      confirmLabel: 'Nonaktifkan',
+      tone: 'danger' as const,
+      warnOpen,
+    }
+  }
+  if (action === 'leave_start') {
+    return {
+      title: `Atur ${driver.name} Cuti?`,
+      body: 'Driver tidak akan bisa dibooking selama Cuti. Kartu di dashboard berstatus Cuti. Tidak ada pesan ke driver.',
+      confirmLabel: 'Atur Cuti',
+      tone: 'primary' as const,
+      warnOpen,
+    }
+  }
+  return {
+    title: `Akhiri Cuti ${driver.name}?`,
+    body: `${driver.name} bisa dibooking lagi. Kartu di dashboard kembali berstatus Standby. Tidak ada pesan ke driver.`,
+    confirmLabel: 'Akhiri Cuti',
+    tone: 'primary' as const,
+    warnOpen,
+  }
 }

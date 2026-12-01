@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -84,5 +84,70 @@ describe('Kelola driver (S8)', () => {
     expect(await screen.findByRole('heading', { name: 'Daftar driver belum bisa dimuat' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
     expect(await screen.findByRole('article', { name: 'Budi Santoso' })).toBeInTheDocument()
+  })
+})
+
+describe('Konfirmasi status driver (S11)', () => {
+  const budi = adminDriver(1, { name: 'Budi Santoso', open_bookings_count: 2 })
+  const rahmat = adminDriver(2, { name: 'Rahmat Hidayat', is_on_leave: true, state: 'cuti' })
+  const hari = adminDriver(3, { name: 'Hari Wibowo', is_active: false, state: null })
+
+  function stubServer(patch: () => Response = () => json({ ...budi, warnings: [] })) {
+    const calls: { method: string; path: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        calls.push({ method, path: new URL(String(input), 'http://x').pathname, body: init?.body ? JSON.parse(String(init.body)) : null })
+        return method === 'PATCH' ? patch() : list([budi, rahmat, hari])
+      }),
+    )
+    return calls
+  }
+
+  it('deactivates after confirming, warns about open bookings, and reloads the list', async () => {
+    const calls = stubServer()
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan Budi Santoso' }))
+    const dialog = screen.getByRole('dialog', { name: 'Nonaktifkan Budi Santoso?' })
+    expect(within(dialog).getByText('Masih ada booking belum selesai')).toBeInTheDocument()
+    expect(within(dialog).getByText(/masih punya 2 booking belum selesai/)).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Nonaktifkan' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.filter((c) => c.method === 'PATCH')).toEqual([
+      { method: 'PATCH', path: '/api/admin/drivers/1', body: { is_active: false } },
+    ])
+    expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2)
+  })
+
+  it('keeps the dialog open with an error when saving fails', async () => {
+    stubServer(() => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500))
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Atur Cuti Budi Santoso' }))
+    const dialog = screen.getByRole('dialog', { name: 'Atur Budi Santoso Cuti?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Atur Cuti' }))
+    expect(await within(dialog).findByText('Belum berhasil. Status driver tidak berubah. Coba lagi.')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batal' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('ends leave without the open booking warning', async () => {
+    const calls = stubServer()
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Akhiri Cuti Rahmat Hidayat' }))
+    const dialog = screen.getByRole('dialog', { name: 'Akhiri Cuti Rahmat Hidayat?' })
+    expect(within(dialog).queryByText('Masih ada booking belum selesai')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Akhiri Cuti' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ is_on_leave: false })
+  })
+
+  it('reactivates directly without a dialog', async () => {
+    const calls = stubServer()
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Aktifkan kembali Hari Wibowo' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')).toMatchObject({ path: '/api/admin/drivers/3', body: { is_active: true } }))
   })
 })

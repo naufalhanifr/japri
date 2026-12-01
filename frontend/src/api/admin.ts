@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from './client'
-import type { AdminDriversData, AdminProfile } from './types'
+import type { AdminDriver, AdminDriversData, AdminProfile } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -67,4 +67,12 @@ export async function logoutAdmin(): Promise<void> {
 
 export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversData> {
   return adminRequest<AdminDriversData>('/api/admin/drivers', { signal })
+}
+
+export type DriverChanges = Partial<
+  Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate' | 'command_alias' | 'is_active' | 'is_on_leave'>
+>
+
+export function updateAdminDriver(id: number, changes: DriverChanges): Promise<AdminDriver & { warnings: string[] }> {
+  return adminRequest(`/api/admin/drivers/${id}`, { method: 'PATCH', body: changes })
 }

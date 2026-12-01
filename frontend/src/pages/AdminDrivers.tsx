@@ -1,26 +1,41 @@
 import { useId, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { fetchAdminDrivers } from '../api/admin'
+import { fetchAdminDrivers, updateAdminDriver } from '../api/admin'
 import type { AdminDriver } from '../api/types'
 import { Avatar } from '../components/Avatar'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
+import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Icon } from '../components/Icon'
 import { StatusBadge } from '../components/StatusBadge'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
-import { driverActions, formatPhone, needsTelegram, type DriverAction } from '../lib/drivers'
+import {
+  driverActions,
+  formatPhone,
+  isConfirmedStatus,
+  needsTelegram,
+  STATUS_CHANGES,
+  statusDialog,
+  type DriverAction,
+  type StatusAction,
+} from '../lib/drivers'
 
 const UNLINKED = 'belum_terhubung'
 
-export type PendingAction = { action: DriverAction | 'create'; driver: AdminDriver | null }
+type Pending = { action: DriverAction | 'create'; driver: AdminDriver | null }
+
+const CHANGE_FAILED = 'Belum berhasil. Status driver tidak berubah. Coba lagi.'
 
 export function AdminDrivers() {
   usePageTitle('Kelola driver')
   const { state, reload } = useResource('drivers', fetchAdminDrivers)
   const [search, setSearch] = useSearchParams()
-  // shortcut: aksi belum membuka dialog; S9, S10, dan S11 menyusul di JAPRI-76, 77, dan 78.
-  const [, setPending] = useState<PendingAction | null>(null)
+  // shortcut: Tambah, Ubah, dan Telegram belum membuka apa pun; S9 dan S10 menyusul di JAPRI-77 dan 78.
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [changeError, setChangeError] = useState<string | null>(null)
+  const [activateError, setActivateError] = useState(false)
 
   const drivers = state.status === 'ready' ? state.data.items : []
   const unlinked = drivers.filter(needsTelegram)
@@ -28,6 +43,35 @@ export function AdminDrivers() {
   const shown = onlyUnlinked ? unlinked : drivers
   const setFilter = (next: boolean) => setSearch(next ? { telegram: UNLINKED } : {}, { replace: true })
   const create = () => setPending({ action: 'create', driver: null })
+
+  const close = () => {
+    setPending(null)
+    setChangeError(null)
+  }
+
+  const save = async (driver: AdminDriver, action: StatusAction) => {
+    setBusy(true)
+    setChangeError(null)
+    setActivateError(false)
+    try {
+      await updateAdminDriver(driver.id, STATUS_CHANGES[action])
+      reload()
+      if (action !== 'activate') close()
+    } catch {
+      if (action === 'activate') setActivateError(true)
+      else setChangeError(CHANGE_FAILED)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onAction = (driver: AdminDriver, action: DriverAction) => {
+    if (action === 'activate') {
+      void save(driver, action)
+      return
+    }
+    setPending({ action, driver })
+  }
 
   return (
     <main id="main" className="page" tabIndex={-1}>
@@ -61,6 +105,10 @@ export function AdminDrivers() {
         </section>
       )}
 
+      {activateError && (
+        <Banner tone="danger" title="Belum berhasil">{CHANGE_FAILED}</Banner>
+      )}
+
       {drivers.length > 0 && (
         <>
           {unlinked.length > 0 && (
@@ -88,17 +136,73 @@ export function AdminDrivers() {
           <ul className="admin-driver-list">
             {shown.map((driver) => (
               <li key={driver.id}>
-                <DriverRow driver={driver} onAction={(action) => setPending({ action, driver })} />
+                <DriverRow driver={driver} busy={busy} onAction={(action) => onAction(driver, action)} />
               </li>
             ))}
           </ul>
         </>
       )}
+
+      {pending?.driver && pending.action !== 'create' && isConfirmedStatus(pending.action) && (
+        <DriverStatusDialog
+          action={pending.action}
+          driver={pending.driver}
+          busy={busy}
+          error={changeError}
+          onConfirm={(action, driver) => save(driver, action)}
+          onCancel={close}
+        />
+      )}
     </main>
   )
 }
 
-function DriverRow({ driver, onAction }: { driver: AdminDriver; onAction: (action: DriverAction) => void }) {
+function DriverStatusDialog({
+  action,
+  driver,
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+}: {
+  action: Exclude<StatusAction, 'activate'>
+  driver: AdminDriver
+  busy: boolean
+  error: string | null
+  onConfirm: (action: StatusAction, driver: AdminDriver) => void
+  onCancel: () => void
+}) {
+  const copy = statusDialog(action, driver)
+  return (
+    <ConfirmDialog
+      title={copy.title}
+      confirmLabel={copy.confirmLabel}
+      tone={copy.tone}
+      busy={busy}
+      error={error}
+      onConfirm={() => onConfirm(action, driver)}
+      onCancel={onCancel}
+    >
+      <p>{copy.body}</p>
+      {copy.warnOpen && (
+        <Banner tone="warning" title="Masih ada booking belum selesai">
+          Driver ini masih punya {driver.open_bookings_count} booking belum selesai. Booking itu tidak dibatalkan
+          otomatis. Anda bisa mengubah, membatalkan, atau menyelesaikannya lewat halaman Booking.
+        </Banner>
+      )}
+    </ConfirmDialog>
+  )
+}
+
+function DriverRow({
+  driver,
+  busy,
+  onAction,
+}: {
+  driver: AdminDriver
+  busy: boolean
+  onAction: (action: DriverAction) => void
+}) {
   const nameId = useId()
   return (
     <article className={`admin-driver${driver.is_active ? '' : ' admin-driver--inactive'}`} aria-labelledby={nameId}>
@@ -137,11 +241,13 @@ function DriverRow({ driver, onAction }: { driver: AdminDriver; onAction: (actio
         </Banner>
       )}
       <div className="admin-driver__actions">
-        {driverActions(driver).map(({ action, label }) => (
+        {/* Kunci per posisi: tombol yang sama tetap ada saat labelnya berubah (Atur Cuti jadi Akhiri Cuti), jadi fokus tidak hilang. */}
+        {driverActions(driver).map(({ action, label }, index) => (
           <Button
-            key={action}
+            key={index}
             className={`btn--small${action === 'deactivate' ? ' btn--danger-line' : ''}`}
             aria-label={`${label} ${driver.name}`}
+            disabled={busy && action === 'activate'}
             onClick={() => onAction(action)}
           >
             {label}
