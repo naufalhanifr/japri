@@ -132,6 +132,7 @@
             "title": "Standby"
           },
           "total_trips": {
+            "description": "Jika rentang adalah hari ini saja: jumlah perjalanan di semua kartu driver (sama dengan jumlah trip_total). Untuk rentang lain: booking Terjadwal, Berjalan, dan Selesai driver aktif yang beririsan dengan rentang.",
             "title": "Total Trips",
             "type": "integer"
           }
@@ -200,6 +201,33 @@
               }
             ],
             "title": "State"
+          },
+          "trip_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Jumlah item trips. Null bila trips null.",
+            "title": "Trip Total"
+          },
+          "trips": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PublicBooking"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Perjalanan driver hari ini (WIB): Terjadwal, Berjalan, dan Selesai yang mulai hari ini, ditambah booking Berjalan yang mulai sebelum hari ini. Dibatalkan dan Menunggu konfirmasi tidak ikut. Urut start_at menurun lalu id menurun. Null bila rentang tidak memuat hari ini.",
+            "title": "Trips"
           }
         },
         "required": [
@@ -208,7 +236,9 @@
           "open_bookings_count",
           "current",
           "running_count",
-          "next"
+          "next",
+          "trips",
+          "trip_total"
         ],
         "title": "DriverCard",
         "type": "object"

@@ -474,3 +474,99 @@ def test_riwayat_booking_tanpa_jam_selesai_berakhir_saat_ditutup(client, conn, a
     assert closed in ids(get(client, "/history", **{"from": "2026-11-23", "to": "2026-11-23"}).json()["items"])
     assert closed not in ids(get(client, "/history", **{"from": "2026-11-24", "to": "2026-11-30"}).json()["items"])
     assert closed in ids(get(client, "/history", status="selesai").json()["items"])
+
+
+def test_kartu_driver_memuat_perjalanan_hari_ini_terbaru_di_atas(client, world):
+    body = get(client, "/dashboard").json()
+    andi, budi, citra = card(body, world.andi), card(body, world.budi), card(body, world.citra)
+    # Terjadwal 14:00 di atas Selesai 08:00. Menunggu konfirmasi dan Dibatalkan tidak ikut.
+    assert ids(andi["trips"]) == [world.andi_next, world.andi_done] and andi["trip_total"] == 2
+    assert [t["status"] for t in andi["trips"]] == ["terjadwal", "selesai"]
+    assert ids(budi["trips"]) == [world.budi_late, world.budi_early] and budi["trip_total"] == 2  # besok tidak ikut
+    assert [t["status"] for t in budi["trips"]] == ["berjalan", "berjalan"] and budi["trips"][1]["overdue"] is True
+    assert ids(citra["trips"]) == [world.citra_run] and citra["trip_total"] == 1
+    assert all(world.dedi != c["driver"]["id"] for c in body["drivers"])  # driver nonaktif tidak punya kartu
+    assert PENDING_DEST not in str(body["drivers"]) and CANCELLED_DEST not in str(body["drivers"])
+    # Field lama tidak berubah.
+    assert andi["open_bookings_count"] == 1 and andi["next"]["id"] == world.andi_next and andi["current"] is None
+    assert budi["running_count"] == 2 and budi["state"] == "sedang_jalan"
+
+
+def test_perjalanan_urut_start_at_menurun_lalu_id_menurun(client, conn, admin_id, division_id, world):
+    eka = add_driver(conn, "Eka", plate="B 5 XX")
+    a = add_booking(conn, admin_id, division_id, eka, "2026-11-23 15:00", "2026-11-23 16:00")
+    b = add_booking(conn, admin_id, division_id, eka, "2026-11-23 15:00", "2026-11-23 15:30")
+    c = add_booking(conn, admin_id, division_id, eka, "2026-11-23 06:00", None, status="completed")
+    d = add_booking(conn, admin_id, division_id, eka, "2026-11-23 23:30", "2026-11-23 23:59")
+    trips = card(get(client, "/dashboard").json(), eka)
+    assert ids(trips["trips"]) == [d, b, a, c] and trips["trip_total"] == 4
+
+
+def test_booking_selesai_tetap_ada_sampai_hari_berganti(client, clock, world):
+    assert world.andi_done in ids(card(get(client, "/dashboard").json(), world.andi)["trips"])
+    clock.advance(hours=13, minutes=59)  # 23:59 WIB, masih 23 Nov
+    assert world.andi_done in ids(card(get(client, "/dashboard").json(), world.andi)["trips"])
+    clock.advance(minutes=1)  # 00:00 WIB 24 Nov
+    body = get(client, "/dashboard").json()
+    nextday = card(body, world.andi)
+    # Selesai kemarin hilang. Booking Terjadwal kemarin yang kini lewat jam mulai berstatus Berjalan, jadi tetap ikut.
+    assert ids(nextday["trips"]) == [world.andi_next] and nextday["trips"][0]["status"] == "berjalan"
+    assert nextday["trip_total"] == 1 and world.andi_done not in ids(nextday["trips"])
+    assert ids(card(body, world.budi)["trips"]) == [world.budi_tomorrow, world.budi_late, world.budi_early]
+    assert world.andi_done in ids(get(client, "/history", status="selesai").json()["items"])  # tetap ada di Riwayat
+
+
+def test_perjalanan_dihitung_pada_hari_mulai_dan_hanya_untuk_hari_ini(client, conn, admin_id, division_id, world):
+    eka = add_driver(conn, "Eka", plate="B 5 XX")
+    old = add_booking(conn, admin_id, division_id, eka, "2026-11-22 20:00", "2026-11-23 06:00", status="completed")
+    today = add_booking(conn, admin_id, division_id, eka, "2026-11-23 09:00", "2026-11-23 09:30", status="completed")
+    now_card = card(get(client, "/dashboard").json(), eka)
+    assert ids(now_card["trips"]) == [today] and old not in ids(now_card["trips"])
+    past = get(client, "/dashboard", **{"from": "2026-11-01", "to": "2026-11-20"}).json()
+    assert all(c["trips"] is None and c["trip_total"] is None for c in past["drivers"])
+    assert get(client, "/dashboard", date="2026-11-23").json()["drivers"][0]["trips"] is not None
+
+
+def test_perjalanan_di_dashboard_tidak_membawa_data_pribadi(client, conn, admin_id, division_id, world):
+    conn.execute("UPDATE booking SET cancelled_by = 'driver', cancel_reason = 'ALASAN-RAHASIA' WHERE id = ?", (world.andi_cancelled,))
+    text = get(client, "/dashboard").text
+    for secret in (PHONE, TG_USERNAME, TG_NAME, ADMIN_NAME, "ALASAN-RAHASIA", str(TG_CHAT_ID), "cancel_reason", "phone"):
+        assert secret not in text, secret
+    trip = card(get(client, "/dashboard").json(), world.andi)["trips"][0]
+    assert set(trip) == {"id", "driver", "requester_name", "division", "destination", "notes", "schedule_type",
+                         "start_at", "end_at", "status", "overdue"}
+
+
+def test_booking_berjalan_yang_mulai_sebelum_hari_ini_tetap_ada_di_perjalanan(client, conn, admin_id, division_id, world):
+    eka = add_driver(conn, "Eka", plate="B 5 XX")
+    open_ended = add_booking(conn, admin_id, division_id, eka, "2026-11-20 09:00", None)  # tanpa jam selesai, mulai 3 hari lalu
+    overnight = add_booking(conn, admin_id, division_id, eka, "2026-11-22 20:00", "2026-11-23 06:00")  # lewat tengah malam, overdue
+    done_before = add_booking(conn, admin_id, division_id, eka, "2026-11-22 08:00", "2026-11-22 09:00", status="completed")
+    cancelled_before = add_booking(conn, admin_id, division_id, eka, "2026-11-22 08:00", "2026-11-22 09:00", status="cancelled")
+    pending_before = add_booking(conn, admin_id, division_id, eka, "2026-11-22 10:00", "2026-11-22 11:00", status="pending")
+    today = add_booking(conn, admin_id, division_id, eka, "2026-11-23 09:00", "2026-11-23 09:30")
+    kartu = card(get(client, "/dashboard").json(), eka)
+    assert ids(kartu["trips"]) == [today, overnight, open_ended] and kartu["trip_total"] == 3
+    assert [t["status"] for t in kartu["trips"]] == ["berjalan", "berjalan", "berjalan"]
+    assert kartu["trips"][1]["overdue"] is True and kartu["trips"][2]["end_at"] is None
+    assert {done_before, cancelled_before, pending_before}.isdisjoint(ids(kartu["trips"]))
+    assert kartu["state"] == "sedang_jalan" and kartu["current"]["id"] == overnight  # akhir paling awal
+
+
+def test_total_trips_sama_dengan_jumlah_perjalanan_di_semua_kartu_hari_ini(client, conn, admin_id, division_id, world):
+    eka = add_driver(conn, "Eka", plate="B 5 XX")
+    add_booking(conn, admin_id, division_id, eka, "2026-11-20 09:00", None)
+    add_booking(conn, admin_id, division_id, eka, "2026-11-22 20:00", "2026-11-23 06:00", status="completed")  # mulai kemarin, selesai
+    add_booking(conn, admin_id, division_id, eka, "2026-11-23 16:00", "2026-11-23 17:00")
+    for params in ({}, {"date": "2026-11-23"}, {"from": "2026-11-23", "to": "2026-11-23"}):
+        body = get(client, "/dashboard", **params).json()
+        assert body["summary"]["total_trips"] == sum(c["trip_total"] for c in body["drivers"]) == sum(len(c["trips"]) for c in body["drivers"])
+    assert get(client, "/dashboard").json()["summary"]["total_trips"] == 7
+
+
+def test_total_trips_rentang_lain_tetap_menghitung_booking_yang_beririsan(client, world):
+    wide = get(client, "/dashboard", **{"from": "2026-11-23", "to": "2026-11-24"}).json()
+    assert wide["summary"]["total_trips"] == 6  # 5 hari ini + budi_tomorrow, bukan jumlah trip_total (hari ini saja)
+    assert sum(c["trip_total"] for c in wide["drivers"]) == 5
+    past = get(client, "/dashboard", **{"from": "2026-11-01", "to": "2026-11-20"}).json()
+    assert past["summary"]["total_trips"] == 0 and all(c["trip_total"] is None for c in past["drivers"])
