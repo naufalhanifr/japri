@@ -19,7 +19,7 @@ def test_connection_pragmas(conn):
 
 def test_migrations_discovered_with_down():
     found = migrate.discover()
-    assert [m.version for m in found] == [1, 2, 3, 4, 5, 6, 7]
+    assert [m.version for m in found] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert all(m.up_sql.strip() and m.down_sql.strip() for m in found)
 
 
@@ -27,19 +27,19 @@ def test_up_creates_tables_and_is_idempotent(conn):
     names = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"admin", "session", "login_attempt", "audit_log", "driver", "division", "driver_telegram_link", "booking", "telegram_link_token", "telegram_message", "telegram_update", "schema_migration"} <= names
     assert migrate.up(conn) == []
-    assert migrate.current_version(conn) == 7
+    assert migrate.current_version(conn) == 8
 
 
 def test_up_down_up_gives_identical_schema(conn):
     first = schema(conn)
-    assert migrate.down(conn, steps=7) == [7, 6, 5, 4, 3, 2, 1]
+    assert migrate.down(conn, steps=8) == [8, 7, 6, 5, 4, 3, 2, 1]
     assert [t for t in schema(conn) if t[1] != "schema_migration"] == []
     migrate.up(conn)
     assert schema(conn) == first
 
 
 def test_down_one_step_only_removes_latest(conn):
-    assert migrate.down(conn) == [7]
+    assert migrate.down(conn, steps=2) == [8, 7]
     assert "cancelled_by" not in [r[1] for r in conn.execute("PRAGMA table_info(booking)")]
     assert migrate.current_version(conn) == 6
 
@@ -54,14 +54,14 @@ def test_foreign_keys_enforced(conn):
 
 def test_failed_migration_rolls_back(tmp_path):
     shutil.copytree(migrate.MIGRATIONS_DIR, tmp_path / "m")
-    (tmp_path / "m" / "0008_bad.up.sql").write_text("CREATE TABLE ok_table (id INTEGER);\nCREATE TABLE ok_table (id INTEGER);")
-    (tmp_path / "m" / "0008_bad.down.sql").write_text("DROP TABLE ok_table;")
+    (tmp_path / "m" / "0009_bad.up.sql").write_text("CREATE TABLE ok_table (id INTEGER);\nCREATE TABLE ok_table (id INTEGER);")
+    (tmp_path / "m" / "0009_bad.down.sql").write_text("DROP TABLE ok_table;")
     c = connect(str(tmp_path / "x.db"))
     with pytest.raises(Exception, match="already exists"):
         migrate.up(c, directory=tmp_path / "m")
     names = {r["name"] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "ok_table" not in names and "admin" in names
-    assert migrate.current_version(c) == 7
+    assert migrate.current_version(c) == 8
     assert not c.in_transaction
 
 
@@ -135,7 +135,7 @@ def test_up_and_down_keep_every_row_on_a_database_with_data(tmp_path):
     before = _dump(c)
     assert len(before["booking"]) == 40 and len(before["message"]) == 40
 
-    assert migrate.up(c) == [6, 7]
+    assert migrate.up(c, target=7) == [6, 7]
     assert c.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
     assert _dump(c) == before
@@ -171,5 +171,31 @@ def test_up_0007_refuses_when_alias_cancel_is_taken(tmp_path):
     c.execute("INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, created_at, updated_at) "
               "VALUES ('X', '0811', 'T', 'B 1', 'cancel', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')")
     with pytest.raises(Exception, match="migrasi_ditolak_alias_cancel_sudah_dipakai_driver"):
-        migrate.up(c)
+        migrate.up(c, target=7)
     assert migrate.current_version(c) == 6 and not c.in_transaction
+
+
+def test_division_list_migration_keeps_old_divisions_and_is_idempotent(tmp_path):
+    c = connect(str(tmp_path / "div.db"))
+    migrate.up(c, target=7)
+    c.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('a@x.test', 'h', 'A', '2026-11-01T00:00:00Z')")
+    c.execute("INSERT INTO division (name, is_active, sort_order) VALUES ('Operasional', 1, 1), ('sdm', 0, 9), ('Keuangan', 1, 2)")
+    c.execute("INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, created_at, updated_at) "
+              "VALUES ('D', '0811', 'T', 'B 1', 'd', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')")
+    c.execute("INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
+              "created_by_admin_id, created_at, updated_at) VALUES (1, 'M', 1, 'T', 'per_jam', '2026-11-01T01:00:00Z', "
+              "'2026-11-01T02:00:00Z', 'completed', 1, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')")
+
+    def state():
+        return [tuple(r) for r in c.execute("SELECT name, is_active, sort_order FROM division ORDER BY id")]
+
+    assert migrate.up(c) == [8]
+    first = state()
+    assert [r for r in first if r[1] == 1 and r[0].lower() in ("pkp", "yanfaskes", "sdm", "kepesertaan", "pelayanan")] \
+        and sorted((r[2], r[0].lower()) for r in first if r[1] == 1) == [
+            (1, "pkp"), (2, "yanfaskes"), (3, "sdm"), (4, "kepesertaan"), (5, "pelayanan")]
+    assert ("Operasional", 0, 1) in first and ("Keuangan", 0, 2) in first  # dinonaktifkan, tidak dihapus
+    assert len(first) == 7 and c.execute("SELECT name FROM division WHERE id = 1").fetchone()[0] == "Operasional"
+    assert c.execute("SELECT division_id FROM booking").fetchone()[0] == 1
+    assert migrate.down(c) == [8] and state() == first  # data migrasi satu arah: mundur tidak mengubah apa pun
+    assert migrate.up(c) == [8] and state() == first

@@ -425,7 +425,7 @@ def test_edit_validates_division_and_driver_only_when_changed(session, conn, dri
     b = make_booking(session, driver["id"], division_id)["booking"]
     conn.execute("UPDATE division SET is_active = 0")
     assert client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
-    other_div = conn.execute("INSERT INTO division (name) VALUES ('SDM')").lastrowid
+    other_div = conn.execute("INSERT INTO division (name) VALUES ('Divisi Uji')").lastrowid
     assert client.patch(f"/api/admin/bookings/{b['id']}", json={"division_id": other_div}, headers=hdr(csrf)).status_code == 200
     assert error(client.patch(f"/api/admin/bookings/{b['id']}", json={"division_id": 999}, headers=hdr(csrf))) == (422, "division_invalid")
     off = make_driver(session, name="Off", vehicle_plate="B 3 A")
