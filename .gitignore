@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 .venv/
+graphify-out/
 backend/data/
 *.db
 *.db-wal

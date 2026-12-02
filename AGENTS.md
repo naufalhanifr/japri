@@ -38,9 +38,13 @@ Skill berikut ada di `.Codex/skills/`. Sebelum mulai bekerja, muat skill yang se
 - `karpathy-guidelines` dan `ponytail`.
 - `antislop-code` saat menulis atau mengubah komentar kode.
 
+### Graphify otomatis, setiap session
+
+- Jalankan Graphify dari root repo pada awal setiap session. Jika `graphify-out/graph.json` belum ada, jalankan `backend/.venv/bin/graphify . --code-only --no-viz`; jika sudah ada, jalankan `backend/.venv/bin/graphify update .`.
+- Gunakan graph yang ada untuk pertanyaan tentang codebase, arsitektur, relasi file, atau konten proyek. `graphify-out/` adalah artefak lokal yang tidak di-commit.
+
 ### Memahami codebase
 
-- `graphify` jika folder `graphify-out/` ada, atau jika pengguna meminta peta codebase.
 - `caveman-explore` untuk orientasi awal atau pencarian lintas banyak file.
 - `cavecrew` untuk memutuskan delegasi ke agent `cavecrew-investigator`, `cavecrew-builder`, atau `cavecrew-reviewer`.
 
