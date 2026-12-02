@@ -782,15 +782,5 @@ button.driver-card:hover {
 
 .pager__buttons {
   display: flex;
-  gap: var(--jp-space-2);
-}
-
-@media (max-width: 639px) {
-  .pager__buttons {
-    width: 100%;
-  }
-
-  .pager__buttons .btn {
-    flex: 1;
-  }
+  gap: var(--jp-space-1);
 }

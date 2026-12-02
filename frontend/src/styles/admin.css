@@ -805,9 +805,12 @@
 }
 
 .pager__page {
-  min-width: var(--jp-size-control-mobile);
-  min-height: var(--jp-size-control-mobile);
-  padding: 0 var(--jp-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 var(--jp-space-1);
   border: 1px solid transparent;
   border-radius: var(--jp-radius-control);
   background: none;
@@ -817,8 +820,14 @@
   cursor: pointer;
 }
 
-.pager__page:hover {
+.pager__page:hover:not(:disabled) {
   background: var(--jp-hover-row);
+}
+
+.pager__arrow:disabled {
+  color: var(--jp-ink2);
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .pager__page.is-current {
