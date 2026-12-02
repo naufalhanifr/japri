@@ -185,3 +185,13 @@ def test_worker_prunes_webhook_updates_older_than_seven_days(tapp, conn, clock):
     conn.execute("INSERT INTO telegram_update (update_id, received_at) VALUES (1, '2026-11-10T00:00:00Z'), (2, '2026-11-20T00:00:00Z')")
     flush(tapp)
     assert [r[0] for r in conn.execute("SELECT update_id FROM telegram_update")] == [2]
+
+
+def test_message_log_is_newest_first_with_total(setup, tapp):
+    (client, csrf), driver, division_id = setup
+    for h in (11, 13, 15):
+        make_booking((client, csrf), driver["id"], division_id, confirm=False, start_time=f"{h:02}:00", end_time=f"{h + 1:02}:00")
+    page = client.get("/api/admin/telegram-messages", params={"page": 1, "page_size": 2}).json()
+    assert (page["total"], page["page"], page["page_size"]) == (3, 1, 2)
+    assert [i["id"] for i in page["items"]] == [3, 2]
+    assert [i["id"] for i in client.get("/api/admin/telegram-messages", params={"page": 2, "page_size": 2}).json()["items"]] == [1]
