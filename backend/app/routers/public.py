@@ -2,7 +2,7 @@ from datetime import date
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from .. import public
 from ..deps import get_now, get_public_conn, get_settings
@@ -43,7 +43,9 @@ class DashboardSummary(BaseModel):
     running: Optional[int]
     standby: Optional[int]
     on_leave: Optional[int]
-    total_trips: int
+    total_trips: int = Field(description=(
+        "Jika rentang adalah hari ini saja: jumlah perjalanan di semua kartu driver (sama dengan jumlah trip_total). "
+        "Untuk rentang lain: booking Terjadwal, Berjalan, dan Selesai driver aktif yang beririsan dengan rentang."))
 
 
 class DriverCard(BaseModel):
@@ -53,8 +55,11 @@ class DriverCard(BaseModel):
     current: Optional[PublicBooking]
     running_count: Optional[int]
     next: Optional[PublicBooking]
-    trips: Optional[list[PublicBooking]]
-    trip_total: Optional[int]
+    trips: Optional[list[PublicBooking]] = Field(description=(
+        "Perjalanan driver hari ini (WIB): Terjadwal, Berjalan, dan Selesai yang mulai hari ini, ditambah booking "
+        "Berjalan yang mulai sebelum hari ini. Dibatalkan dan Menunggu konfirmasi tidak ikut. Urut start_at menurun "
+        "lalu id menurun. Null bila rentang tidak memuat hari ini."))
+    trip_total: Optional[int] = Field(description="Jumlah item trips. Null bila trips null.")
 
 
 class TimelineItem(BaseModel):
