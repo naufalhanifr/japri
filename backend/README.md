@@ -1,12 +1,12 @@
 # Japri backend (langkah 1 sampai 8: kerangka, auth admin, audit, driver, Divisi, booking, endpoint publik, Telegram)
 
-Python 3.12+, FastAPI, SQLite (WAL). Rujukan: System Architecture NVA-202, bagian 2.1 sampai 2.3, 2.10, 4, 5.4 (P1 sampai P5), 5.5 (A1 sampai A3), 9 (D2, D4 sampai D8, D11).
+Python 3.14, FastAPI, SQLite (WAL). Rujukan: System Architecture NVA-202, bagian 2.1 sampai 2.3, 2.10, 4, 5.4 (P1 sampai P5), 5.5 (A1 sampai A3), 9 (D2, D4 sampai D8, D11).
 
 ## Menjalankan
 
 ```
 cd backend
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
+uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python -r requirements.txt
 export JAPRI_DB_PATH=data/japri.db
 .venv/bin/python -m app.cli migrate
 .venv/bin/python -m app.cli create-admin --email admin@contoh.id --display-name "Nama"   # kata sandi lewat prompt
@@ -119,6 +119,6 @@ Ukur waktu respons dengan data contoh: `.venv/bin/python tests/measure_public.py
 ## Tes
 
 ```
-.venv/bin/pip install -r requirements-dev.txt
+uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python -m pytest -q
 ```
