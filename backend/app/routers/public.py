@@ -53,6 +53,8 @@ class DriverCard(BaseModel):
     current: Optional[PublicBooking]
     running_count: Optional[int]
     next: Optional[PublicBooking]
+    trips: Optional[list[PublicBooking]]
+    trip_total: Optional[int]
 
 
 class TimelineItem(BaseModel):

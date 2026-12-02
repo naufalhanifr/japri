@@ -93,13 +93,14 @@ Kontrak untuk Frontend: `contracts/public-api.openapi.json` (dibuat dari respons
 
 | | Hasil |
 |---|---|
-| P1 `GET /api/public/dashboard?date=` atau `from=&to=` | default hari ini WIB. `generated_at`, `range{start_date,end_date,includes_today}`, `summary{running,standby,on_leave,total_trips}`, `drivers[]` (kartu: `driver`, `state`, `open_bookings_count`, `current`, `running_count`, `next`), `timeline{start_date,end_date,items[{driver_id,bookings[]}]}`, `recent_history[]` (5 booking `selesai`, `start_at` menurun) |
+| P1 `GET /api/public/dashboard?date=` atau `from=&to=` | default hari ini WIB. `generated_at`, `range{start_date,end_date,includes_today}`, `summary{running,standby,on_leave,total_trips}`, `drivers[]` (kartu: `driver`, `state`, `open_bookings_count`, `current`, `running_count`, `next`, `trips`, `trip_total`), `timeline{start_date,end_date,items[{driver_id,bookings[]}]}`, `recent_history[]` (5 booking `selesai`, `start_at` menurun) |
 | P2 `GET /api/public/schedule?from=&to=&driver_id=&page=&page_size=` | `{items,page,page_size,total}`: booking `terjadwal`, `berjalan`, `selesai` yang beririsan dengan rentang, urut `start_at` |
 | P3 `GET /api/public/drivers/{id}/open-bookings` | `{driver, bookings[]}`: semua booking berstatus terjadwal atau berjalan milik driver aktif; 404 bila driver tidak ada atau nonaktif |
 | P4 `GET /api/public/history?driver_id=&from=&to=&status=&page=&page_size=` | `{items,...}`: semua booking kecuali `menunggu_konfirmasi`, urut `start_at` menurun lalu `id` menurun; `status=terjadwal`, `berjalan`, `selesai`, atau `dibatalkan` (lainnya 422 `validation_error`); `terjadwal` dan `berjalan` membelah `active` pada `start_at` dan waktu sekarang |
 | P5 `GET /api/public/drivers` | `{items[{id,name,vehicle_type,vehicle_plate,is_active}]}`: semua driver termasuk nonaktif, untuk filter Riwayat |
 
 Aturan yang perlu diketahui Frontend:
+- `trips` dan `trip_total` (ARD 17, E2 dan E3): semua booking Terjadwal, Berjalan, dan Selesai driver itu yang mulai pada hari WIB ini, urut `start_at` menurun lalu `id` menurun. Dibatalkan dan Menunggu konfirmasi tidak ikut. Booking Selesai tetap ada sampai hari berganti. `trip_total` = jumlah `trips`. Booking lintas hari lama dihitung pada hari mulainya. Keduanya `null` bila rentang tidak memuat hari ini.
 - Rentang yang **tidak memuat hari ini**: `range.includes_today=false`, `summary.running/standby/on_leave` dan di tiap kartu `state`, `current`, `next`, `running_count` bernilai `null` (status live tidak bermakna). Daftar booking tiap driver pada rentang itu ada di `timeline.items[].bookings`. `total_trips` = booking `terjadwal`, `berjalan`, `selesai` milik driver aktif yang beririsan dengan rentang (untuk hari ini = "Total trip hari ini").
 - Driver Cuti tetap punya `current` bila ada booking berjalan. Driver nonaktif tidak ada di kartu, timeline, dan ringkasan, tetapi bookingnya tetap ada di P2 dan P4.
 - Booking Menunggu konfirmasi tidak pernah muncul. Booking Dibatalkan hanya muncul di P4.

@@ -200,6 +200,31 @@
               }
             ],
             "title": "State"
+          },
+          "trip_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Total"
+          },
+          "trips": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PublicBooking"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trips"
           }
         },
         "required": [
@@ -208,7 +233,9 @@
           "open_bookings_count",
           "current",
           "running_count",
-          "next"
+          "next",
+          "trips",
+          "trip_total"
         ],
         "title": "DriverCard",
         "type": "object"

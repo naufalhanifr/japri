@@ -145,8 +145,20 @@ def dashboard(conn, now, day_from, day_to):
     recent_rows = conn.execute(
         _SELECT + " WHERE b.status = 'completed' ORDER BY b.start_at DESC, b.id DESC LIMIT ?", (RECENT_HISTORY_SIZE,)
     ).fetchall()
+    # Perjalanan hari ini (ARD 17, E2): Terjadwal, Sedang Jalan, dan Selesai yang mulai pada hari WIB ini, terbaru di
+    # atas. Booking lintas hari lama dihitung pada hari mulainya. Selesai tetap ada sampai hari berganti.
+    trip_rows = []
+    if live:
+        today_start, today_end = wib_day_range_utc(wib_date(now))
+        trip_rows = conn.execute(
+            _SELECT + f" WHERE {_SHOWN} AND d.is_active = 1 AND b.start_at >= ? AND b.start_at < ? "
+            "ORDER BY b.start_at DESC, b.id DESC",
+            (to_db(today_start), to_db(today_end)),
+        ).fetchall()
 
-    open_by_driver, shown_by_driver = {}, {}
+    open_by_driver, shown_by_driver, trips_by_driver = {}, {}, {}
+    for r in trip_rows:
+        trips_by_driver.setdefault(r["driver_id"], []).append(r)
     for r in open_rows:
         open_by_driver.setdefault(r["driver_id"], []).append(r)
     for r in shown_rows:
@@ -162,8 +174,13 @@ def dashboard(conn, now, day_from, day_to):
             "current": None,
             "running_count": None,
             "next": None,
+            "trips": None,
+            "trip_total": None,
         }
         if live:
+            trips = trips_by_driver.get(d["id"], [])
+            card["trips"] = [_booking(r, now) for r in trips]
+            card["trip_total"] = len(trips)
             started = [r for r in mine if r["start_at"] <= stamp]
             upcoming = [r for r in mine if r["start_at"] > stamp]
             card["state"] = "cuti" if d["is_on_leave"] else ("sedang_jalan" if started else "standby")
