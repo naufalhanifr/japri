@@ -680,10 +680,6 @@
 }
 
 .field__trigger .icon,
-.time-field .icon {
-  flex: none;
-  color: var(--jp-ink2);
-}
 
 .field__placeholder {
   color: var(--jp-ink2);
@@ -749,23 +745,8 @@
   border-top: 1px solid var(--jp-line);
 }
 
-.time-field {
-  position: relative;
-}
 
-.time-field .field__input {
-  width: 100%;
-  padding-right: calc(var(--jp-space-3) * 2 + 16px);
-  font-variant-numeric: tabular-nums;
-}
 
-.time-field .icon {
-  position: absolute;
-  top: 50%;
-  right: var(--jp-space-3);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
 
 .cal__day.is-blocked {
   color: var(--jp-disabled-fg);

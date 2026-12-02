@@ -117,14 +117,3 @@ export function formatFieldDate(date: string): string {
   const d = new Date(toUtcMs(date))
   return `${DAY_NAMES[d.getUTCDay()].slice(0, 3)}, ${formatShortDate(date)} ${d.getUTCFullYear()}`
 }
-
-// Jam 24 jam "HH:MM" dari ketikan bebas: "13:00", "13.30", "1300", "930", "9". Null bila tidak valid.
-export function parseClock(text: string): string | null {
-  const t = text.trim()
-  const m = t.match(/^(\d{1,2})(?:[:.](\d{1,2}))?$/) ?? t.match(/^(\d{1,2})(\d{2})$/)
-  if (!m) return null
-  const hour = Number(m[1])
-  const minute = Number(m[2] ?? 0)
-  if (hour > 23 || minute > 59) return null
-  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
-}

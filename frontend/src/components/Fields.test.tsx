@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { DateField, SelectField, TimeField } from './Fields'
+import { DateField, SelectField } from './Fields'
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -72,26 +72,6 @@ describe('SelectField with disabled options', () => {
     await userEvent.click(box)
     await userEvent.click(screen.getByRole('option', { name: 'Agus' }))
     expect(box).toHaveTextContent('Hari')
-  })
-})
-
-function Time() {
-  const [value, setValue] = useState('')
-  return (
-    <Labeled label="Jam mulai">
-      <TimeField id="f" labelId="f-label" value={value} onChange={setValue} />
-      <button>lain</button>
-    </Labeled>
-  )
-}
-
-describe('TimeField', () => {
-  it('tidies typed times to 24-hour HH:MM when leaving the field', async () => {
-    render(<Time />)
-    const input = screen.getByRole('textbox', { name: 'Jam mulai' })
-    await userEvent.type(input, '1330')
-    await userEvent.tab()
-    expect(input).toHaveValue('13:30')
   })
 })
 

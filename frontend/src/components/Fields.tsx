@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { MAX_RANGE_DAYS } from '../config'
-import { formatFieldDate, parseClock } from '../lib/date'
+import { formatFieldDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
 
@@ -54,6 +54,11 @@ export function SelectField({
     document.addEventListener('pointerdown', onPointer)
     return () => document.removeEventListener('pointerdown', onPointer)
   }, [open])
+
+  // Daftar panjang (jam 15 menit): opsi aktif selalu terlihat saat membuka dan saat memakai panah.
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, active, listId])
 
   const show = () => {
     setActive(Math.max(0, options.findIndex((o) => o.value === value)))
@@ -175,40 +180,6 @@ export function DateField({
         hint={minDate ? 'Tanggal sebelum hari ini tidak bisa dipilih.' : undefined}
         onApply={({ start }) => onChange(start)}
       />
-    </div>
-  )
-}
-
-// 05 "Jam": format 24 jam HH:MM. Ketikan bebas dirapikan saat isian ditinggalkan.
-export function TimeField({
-  id,
-  labelId,
-  invalid,
-  describedBy,
-  value,
-  onChange,
-}: FieldA11y & { value: string; onChange: (time: string) => void }) {
-  return (
-    <div className="time-field">
-      <input
-        id={id}
-        className="field__input"
-        type="text"
-        inputMode="numeric"
-        autoComplete="off"
-        placeholder="Jam"
-        maxLength={5}
-        value={value}
-        aria-labelledby={labelId}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={(e) => {
-          const clock = parseClock(e.target.value)
-          if (clock && clock !== e.target.value) onChange(clock)
-        }}
-      />
-      <Icon name="scheduled" size={16} />
     </div>
   )
 }

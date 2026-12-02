@@ -9,11 +9,14 @@ import {
   changedBookingFields,
   changeLabels,
   emptyBooking,
+  END_TIMES,
   NOTES_MAX,
   overlapParams,
   previewLines,
   scheduleComplete,
   shortDay,
+  START_TIMES,
+  timeChoices,
   validateBooking,
   valuesFromBooking,
   workHoursLabel,
@@ -21,7 +24,7 @@ import {
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
-import { DateField, SelectField, TimeField, type SelectOption } from './Fields'
+import { DateField, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
@@ -155,7 +158,7 @@ export function BookingForm({
     }
   }
 
-  // Untuk SelectField, DateField, dan TimeField: label dihubungkan lewat aria-labelledby.
+  // Untuk SelectField dan DateField: label dihubungkan lewat aria-labelledby.
   const customProps = (field: keyof BookingFormValues) => ({
     id: id(field),
     labelId: `${id(field)}-label`,
@@ -282,11 +285,23 @@ export function BookingForm({
           <>
             <div className="field-row">
               <Field label="Jam mulai" htmlFor={id('start_time')}>
-                <TimeField {...customProps('start_time')} value={values.start_time} onChange={(v) => set('start_time', v)} />
+                <SelectField
+                  {...customProps('start_time')}
+                  value={values.start_time}
+                  options={timeChoices(START_TIMES, values.start_time).map((t) => ({ value: t, label: t }))}
+                  placeholder="Pilih jam"
+                  onChange={(v) => set('start_time', v)}
+                />
                 {error('start_time')}
               </Field>
               <Field label="Jam selesai (opsional)" htmlFor={id('end_time')}>
-                <TimeField {...customProps('end_time')} value={values.end_time} onChange={(v) => set('end_time', v)} />
+                <SelectField
+                  {...customProps('end_time')}
+                  value={values.end_time}
+                  options={[{ value: '', label: 'Belum diketahui' }, ...timeChoices(END_TIMES, values.end_time).map((t) => ({ value: t, label: t }))]}
+                  placeholder="Belum diketahui"
+                  onChange={(v) => set('end_time', v)}
+                />
                 {error('end_time')}
               </Field>
             </div>
