@@ -1,11 +1,10 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 
 from . import audit, divisions
 from .db import transaction
 from .errors import AppError
 from .timeutil import WIB, from_db, to_db, to_wib_iso, wib_date, wib_day_range_utc
 
-MAX_RANGE = timedelta(days=366)
 WORK_HOURS = (time(7, 30), time(17, 0))
 # Batas atas "tanpa jam selesai". Format sama dengan to_db supaya bisa dibandingkan sebagai teks.
 MAX_END = "9999-12-31T23:59:59Z"
@@ -138,8 +137,10 @@ def span(start_date, start_time, end_date, end_time, schedule_type="per_jam", wo
     end = datetime.combine(end_date, end_time.replace(second=0, microsecond=0), tzinfo=WIB)
     if end <= start:
         raise _bad_request("invalid_range", "Waktu selesai harus setelah waktu mulai.", "end_time")
-    if end - start > MAX_RANGE:
-        raise _bad_request("range_too_long", "Rentang booking maksimal 366 hari.", "end_date")
+    # Satu hari (ARD 16, D1). Tanpa batas durasi atau jumlah selama tidak bentrok (D2). Booking lama yang lintas hari
+    # tetap terbaca, tetapi mengubah jadwalnya harus memenuhi aturan ini.
+    if end_date != start_date:
+        raise _bad_request("multi_day_not_allowed", "Booking hanya bisa untuk satu hari. Tanggal selesai harus sama dengan tanggal mulai.", "end_date")
     return to_db(start), to_db(end)
 
 
@@ -214,7 +215,7 @@ def get(conn, now, booking_id):
     return view(_get(conn, booking_id), now)
 
 
-def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size):
+def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size, newest_first=False):
     if day_to < day_from:
         raise _bad_request("invalid_range", "Tanggal akhir tidak boleh sebelum tanggal awal.", "to")
     if (day_to - day_from).days >= 366:
@@ -231,7 +232,8 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size)
     where_sql = " WHERE " + " AND ".join(where)
     total = conn.execute("SELECT COUNT(*) FROM booking b" + where_sql, params).fetchone()[0]
     rows = conn.execute(
-        _SELECT + where_sql + " ORDER BY b.start_at, b.id LIMIT :limit OFFSET :offset",
+        _SELECT + where_sql + (" ORDER BY b.start_at DESC, b.id DESC" if newest_first else " ORDER BY b.start_at, b.id")
+        + " LIMIT :limit OFFSET :offset",
         {**params, "limit": page_size, "offset": (page - 1) * page_size},
     ).fetchall()
     return {"items": [view(r, now) for r in rows], "page": page, "page_size": page_size, "total": total}

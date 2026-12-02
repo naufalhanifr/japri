@@ -26,7 +26,7 @@ _WHEN = re.compile(
 _BOOKING_ERRORS = {
     "booking_in_past": "Booking tidak bisa untuk tanggal yang sudah lewat.",
     "invalid_range": "Jam selesai harus setelah jam mulai.",
-    "range_too_long": "Rentang booking maksimal 366 hari.",
+    "multi_day_not_allowed": "Booking hanya bisa untuk satu hari.",
 }
 
 

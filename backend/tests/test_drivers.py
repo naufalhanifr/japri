@@ -159,15 +159,17 @@ def test_state_precedence_and_boundaries(conn, admin_id, clock, division_id):
 
 def test_division_cli_and_dropdown_order(session, settings, capsys):
     env = {"JAPRI_DB_PATH": settings.db_path}
-    for name in ("Keuangan", "Operasional", "SDM"):
-        assert cli.main(["add-division", "--name", name], env) == 0
+    assert [i["name"] for i in session[0].get("/api/admin/divisions").json()["items"]] == [
+        "PKP", "Yanfaskes", "SDM", "Kepesertaan", "Pelayanan"]  # daftar resmi dari migrasi 0008
+    assert cli.main(["add-division", "--name", "Keuangan"], env) == 0
     assert cli.main(["add-division", "--name", "keuangan"], env) == 1
     assert "sudah ada" in capsys.readouterr().err
+    assert cli.main(["add-division", "--name", "pkp"], env) == 1
     assert cli.main(["add-division", "--name", "Awal", "--sort-order", "0"], env) == 0
-    assert cli.main(["set-division-active", "--name", "Operasional", "--active", "false"], env) == 0
+    assert cli.main(["set-division-active", "--name", "PKP", "--active", "false"], env) == 0
     assert cli.main(["set-division-active", "--name", "Tidak Ada", "--active", "true"], env) == 1
     items = session[0].get("/api/admin/divisions").json()["items"]
-    assert [i["name"] for i in items] == ["Awal", "Keuangan", "SDM"]
+    assert [i["name"] for i in items] == ["Awal", "Yanfaskes", "SDM", "Kepesertaan", "Pelayanan", "Keuangan"]
 
 
 def test_service_audit_actor_is_recorded(conn, admin_id, clock):

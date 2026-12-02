@@ -75,6 +75,7 @@ def list_bookings(
     status: Optional[list[Literal[tuple(bookings.STATUS_LABELS)]]] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    order: Literal["asc", "desc"] = "asc",
     conn=Depends(get_conn),
     now=Depends(get_now),
 ):
@@ -89,7 +90,7 @@ def list_bookings(
         day_from = day_to = wib_date(now)
     else:
         raise AppError(422, "validation_error", "Isi from dan to sekaligus.")
-    return bookings.list_page(conn, now, day_from, day_to, driver_id, status, page, page_size)
+    return bookings.list_page(conn, now, day_from, day_to, driver_id, status, page, page_size, order == "desc")
 
 
 @router.get("/bookings/overlap-check")
