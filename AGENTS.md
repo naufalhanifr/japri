@@ -31,7 +31,7 @@ Skill berikut ada di `.Codex/skills/`. Sebelum mulai bekerja, muat skill yang se
 
 ### Selalu, pada setiap session
 
-- Gunakan `ponytail` level `full` dan `caveman` sejak awal session. Keduanya tetap aktif sampai pengguna mengatakan "stop ponytail", "stop caveman", atau "normal mode".
+- Gunakan `ponytail` level `full` dan `ultracave` sejak awal session. `ultracave` menggantikan `caveman` sebagai mode ringkas default. Keduanya tetap aktif sampai pengguna mengatakan "stop ponytail", "stop caveman", atau "normal mode".
 
 ### Selalu, untuk setiap tugas kode
 
@@ -111,7 +111,7 @@ Skill berikut ada di `.Codex/skills/`. Sebelum mulai bekerja, muat skill yang se
 
 Skill berikut tidak bisa dimuat Codex sendiri. Sarankan kepada pengguna jika relevan.
 
-- Mode hemat token lanjutan: `/megacave`, `/ultracave`, dan `/caveman-compress` untuk memadatkan file memori.
+- Mode hemat token lanjutan: `/megacave` dan `/caveman-compress` untuk memadatkan file memori.
 - Info: `/ponytail-help`, `/ponytail-gain`, `/caveman-help`, `/caveman-stats`.
 
 ### Hanya jika repo memakai Caveman Cloud
