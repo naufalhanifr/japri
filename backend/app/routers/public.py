@@ -28,7 +28,7 @@ class PublicBooking(BaseModel):
     notes: Optional[str]
     schedule_type: Literal["per_jam", "full_day"]
     start_at: str
-    end_at: str
+    end_at: Optional[str]
     status: Literal["terjadwal", "berjalan", "selesai", "dibatalkan"]
     overdue: bool
 

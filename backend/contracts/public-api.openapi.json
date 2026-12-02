@@ -296,8 +296,15 @@
             "$ref": "#/components/schemas/PublicDriver"
           },
           "end_at": {
-            "title": "End At",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End At"
           },
           "id": {
             "title": "Id",

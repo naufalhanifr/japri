@@ -150,11 +150,34 @@ def booking_body(driver_id, division_id, **kw):
     return body
 
 
-def make_booking(session, driver_id, division_id, **kw):
+def _ensure_linked(client, driver_id):
+    conn = connect(client.app.state.settings.db_path)
+    try:
+        if conn.execute("SELECT 1 FROM driver_telegram_link WHERE driver_id = ?", (driver_id,)).fetchone() is None:
+            link_driver(conn, driver_id, chat_id=800000 + driver_id)
+    finally:
+        conn.close()
+
+
+def make_booking(session, driver_id, division_id, *, link=True, confirm=True, **kw):
+    """Booking baru selalu pending (ADR-010) dan butuh driver tertaut. Secara bawaan driver ditautkan dan booking
+    langsung dikonfirmasi lewat DB, supaya tes yang bukan tentang alur konfirmasi tetap memakai booking `active`."""
     client, csrf = session
+    if link:
+        _ensure_linked(client, driver_id)
     r = client.post("/api/admin/bookings", json=booking_body(driver_id, division_id, **kw), headers=hdr(csrf))
     assert r.status_code == 201, r.text
-    return r.json()
+    out = r.json()
+    if confirm:
+        conn = connect(client.app.state.settings.db_path)
+        try:
+            conn.execute(
+                "UPDATE booking SET status = 'active', ack_at = created_at WHERE id = ?", (out["booking"]["id"],)
+            )
+        finally:
+            conn.close()
+        out["booking"] = client.get(f"/api/admin/bookings/{out['booking']['id']}").json()
+    return out
 
 
 BOT_TOKEN = "123456:TEST-bot-token-value"

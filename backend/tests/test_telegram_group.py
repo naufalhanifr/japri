@@ -24,18 +24,29 @@ def counts(conn):
     return tuple(conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("booking", "audit_log", "telegram_message"))
 
 
-def test_admin_command_creates_pending_booking_and_bot_replies_summary(grp, tclient, tapp, tg, conn):
+def test_admin_command_creates_pending_booking_and_replies_in_group_without_announcement(grp, tclient, tapp, tg, conn):
     assert post_update(tclient, group_update(CMD)).status_code == 200
     [b] = bookings(conn)
     assert (b["status"], b["source"], b["destination"], b["requester_name"], b["notes"]) == (
         "pending", "telegram_group", "Bandara Halim", "Maya", "Bawa dokumen")
     assert b["start_at"] == "2026-11-24T07:00:00Z" and b["end_at"] == "2026-11-24T09:00:00Z"
+    [reply] = tg.to(GROUP_ID)  # balasan langsung bot, tanpa menunggu worker
+    assert reply["text"] == ("Booking dicatat untuk Budi Santoso: Selasa, 24 Nov · 14:00–16:00 · Bandara Halim. "
+                             "Menunggu konfirmasi Budi Santoso di chat pribadi.")
     assert flush(tapp) == 1
-    [msg] = tg.to(GROUP_ID)
-    assert "Bandara Halim" in msg["text"] and "/oke" in msg["text"] and f"tg://user?id={DRIVER_CHAT}" in msg["text"]
-    assert tg.to(DRIVER_CHAT) == []
+    assert len(tg.to(GROUP_ID)) == 1  # tidak ada pengumuman pembuatan
+    [msg] = tg.to(DRIVER_CHAT)
+    assert "Jadwal baru, mohon konfirmasi" in msg["text"] and "Balas /oke untuk menerima jadwal ini." in msg["text"]
     audit = conn.execute("SELECT actor_type, action FROM audit_log WHERE entity_type = 'booking'").fetchone()
     assert tuple(audit) == ("admin", "create")
+    assert [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message")] == ["booking_confirm_request"]
+
+
+def test_group_command_without_end_time_creates_open_ended_booking(grp, tclient, tg, conn):
+    post_update(tclient, group_update("/budi Bandara Halim; besok 15:30; Maya; Operasional"))
+    [b] = bookings(conn)
+    assert (b["status"], b["start_at"], b["end_at"]) == ("pending", "2026-11-24T08:30:00Z", None)
+    assert "15:30 sampai selesai" in tg.to(GROUP_ID)[0]["text"]
 
 
 def test_pending_booking_shown_as_waiting_to_admin(grp, tclient, conn):
@@ -45,69 +56,21 @@ def test_pending_booking_shown_as_waiting_to_admin(grp, tclient, conn):
     assert [i["status"] for i in items] == ["menunggu_konfirmasi"]
 
 
-def test_oke_from_assigned_driver_activates_booking(grp, tclient, tapp, tg, conn):
-    post_update(tclient, group_update(CMD))
-    flush(tapp)
-    announce = tg.to(GROUP_ID)[0]
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT, reply_to=announce["message_id"]))
-    [b] = bookings(conn)
-    assert b["status"] == "active" and b["ack_at"] is not None
-    flush(tapp)
-    assert any("Dikonfirmasi oleh" in m["text"] for m in tg.to(GROUP_ID))
-    assert any("Jadwal baru" in m["text"] for m in tg.to(DRIVER_CHAT))
-    assert conn.execute("SELECT action FROM audit_log WHERE action = 'confirm'").fetchone() is not None
-
-
-def test_oke_without_reply_works_when_exactly_one_pending(grp, tclient, conn):
-    post_update(tclient, group_update(CMD))
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
-    assert bookings(conn)[0]["status"] == "active"
-
-
-def test_oke_twice_confirms_once(grp, tclient, tapp, conn):
-    post_update(tclient, group_update(CMD))
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
-    before = counts(conn)
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
-    assert counts(conn) == before
-
-
-def test_oke_from_someone_else_is_ignored(grp, tclient, tg, conn):
+def test_oke_in_group_only_points_to_private_chat(grp, tclient, tg, conn):
     post_update(tclient, group_update(CMD))
     before = counts(conn)
-    post_update(tclient, group_update("/oke", user=ADMIN_TG))
-    post_update(tclient, group_update("/oke", user=OTHER_DRIVER_TG))
+    tg.sent.clear()
+    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
+    [reply] = tg.to(GROUP_ID)
+    assert reply["text"] == "Konfirmasi dilakukan di chat pribadi dengan bot. Buka chat pribadi, lalu kirim /oke."
     assert bookings(conn)[0]["status"] == "pending" and counts(conn) == before
-    assert tg.to(GROUP_ID) == []
 
 
-def test_oke_of_other_linked_driver_does_not_confirm(grp, tclient, tsession, conn):
-    other = make_driver(tsession, name="Andi", phone="0811111111", vehicle_plate="B 9 ZZ", command_alias="andi")
-    link_driver(conn, other["id"], chat_id=OTHER_DRIVER_TG)
+def test_cancel_in_group_is_ignored(grp, tclient, tg, conn):
     post_update(tclient, group_update(CMD))
-    post_update(tclient, group_update("/oke", user=OTHER_DRIVER_TG))
-    assert bookings(conn)[0]["status"] == "pending"
-
-
-def test_oke_with_two_pending_requires_reply(grp, tclient, tapp, tg, conn):
-    post_update(tclient, group_update(CMD))
-    post_update(tclient, group_update("/budi Kantor Pusat; lusa 09:00-10:00; Rina; Operasional"))
-    flush(tapp)
-    first, second = tg.to(GROUP_ID)
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
-    assert [b["status"] for b in bookings(conn)] == ["pending", "pending"]
-    flush(tapp)
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT, reply_to=second["message_id"]))
-    assert [b["status"] for b in bookings(conn)] == ["pending", "active"]
-
-
-def test_oke_on_cancelled_booking_does_nothing(grp, tclient, conn):
-    client, csrf = grp[0]
-    post_update(tclient, group_update(CMD))
-    bid = bookings(conn)[0]["id"]
-    assert client.post(f"/api/admin/bookings/{bid}/cancel", headers=hdr(csrf)).status_code == 200
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
-    assert bookings(conn)[0]["status"] == "cancelled"
+    before, sent = counts(conn), len(tg.sent)
+    post_update(tclient, group_update("/cancel Mobil rusak", user=DRIVER_CHAT))
+    assert bookings(conn)[0]["status"] == "pending" and counts(conn) == before and len(tg.sent) == sent
 
 
 @pytest.mark.parametrize("update_kwargs", [
@@ -152,6 +115,7 @@ def test_plain_group_chat_is_not_stored_or_answered(grp, tclient, tg, conn):
     ("/budi Bandara; besok 14:00-16:00; Maya; Tidak Ada", "Divisi tidak dikenal"),
     ("/budi Bandara; besok 16:00-14:00; Maya; Operasional", "Jam selesai"),
     ("/budi Bandara; kemarin 14:00-16:00; Maya; Operasional", "tidak terbaca"),
+    ("/budi Bandara; besok 14:00 s/d lusa; Maya; Operasional", "tidak terbaca"),
     ("/budi Bandara; 2026-11-22 14:00-16:00; Maya; Operasional", "sudah lewat"),
 ])
 def test_malformed_command_gets_format_help_and_creates_nothing(grp, tclient, tg, conn, text, expect):
@@ -179,9 +143,10 @@ def test_unknown_alias_unlinked_and_inactive_drivers_get_clear_reply(grp, tclien
 
 def test_booking_text_is_escaped_in_group_reply(grp, tclient, tapp, tg, conn):
     post_update(tclient, group_update("/budi <b>Halim</b>; besok 14:00-16:00; M&M; Operasional"))
-    flush(tapp)
     text = tg.to(GROUP_ID)[0]["text"]
-    assert "<b>Halim</b>" not in text and "&lt;b&gt;Halim&lt;/b&gt;" in text and "M&amp;M" in text
+    assert "<b>Halim</b>" not in text and "&lt;b&gt;Halim&lt;/b&gt;" in text
+    flush(tapp)
+    assert "M&amp;M" in tg.to(DRIVER_CHAT)[0]["text"]
 
 
 def test_group_message_when_group_not_configured_is_ignored(grp, settings, tg, conn, clock):
@@ -198,19 +163,19 @@ def test_group_message_when_group_not_configured_is_ignored(grp, settings, tg, c
     assert counts(conn) == before
 
 
-def test_admin_cancel_of_pending_booking_announces_in_group(grp, tclient, tapp, tg, conn):
+def test_admin_cancel_of_pending_booking_tells_only_the_driver(grp, tclient, tapp, tg, conn):
     client, csrf = grp[0]
     post_update(tclient, group_update(CMD))
     flush(tapp)
     bid = bookings(conn)[0]["id"]
     client.post(f"/api/admin/bookings/{bid}/cancel", headers=hdr(csrf))
     flush(tapp)
-    assert "Dibatalkan oleh admin" in tg.to(GROUP_ID)[-1]["text"]
-    assert tg.to(DRIVER_CHAT) == []
+    assert "Jadwal dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert len(tg.to(GROUP_ID)) == 1  # hanya balasan langsung saat perintah dicatat
 
 
 def test_web_booking_goes_to_private_chat_not_group(grp, tapp, tg, division_id):
-    make_booking(grp[0], grp[1]["id"], division_id)
+    make_booking(grp[0], grp[1]["id"], division_id, confirm=False)
     flush(tapp)
     assert tg.to(GROUP_ID) == [] and len(tg.to(DRIVER_CHAT)) == 1
 
@@ -222,15 +187,3 @@ def test_overlapping_group_command_is_rejected_with_reply(grp, tclient, tg, conn
     post_update(tclient, group_update(CMD))
     assert counts(conn) == before
     assert tg.to(GROUP_ID)[-1]["text"] == "Budi Santoso sudah punya booking pada waktu itu. Pilih jam lain atau driver lain."
-
-
-def test_oke_on_legacy_overlap_is_rejected(grp, tclient, tg, conn):
-    post_update(tclient, group_update(CMD))
-    [b] = bookings(conn)
-    conn.execute(
-        "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
-        "created_by_admin_id, created_at, updated_at) SELECT driver_id, 'M', division_id, 'T', 'per_jam', start_at, end_at, "
-        "'active', created_by_admin_id, created_at, updated_at FROM booking WHERE id = ?", (b["id"],))
-    post_update(tclient, group_update("/oke", user=DRIVER_CHAT))
-    assert bookings(conn)[0]["status"] == "pending"
-    assert tg.to(GROUP_ID)[-1]["text"] == "Booking ini bentrok dengan booking lain milik Anda. Minta admin mengubah jadwalnya."

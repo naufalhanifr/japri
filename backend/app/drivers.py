@@ -7,7 +7,7 @@ from .timeutil import to_db, to_wib_iso
 
 _PHONE = re.compile(r"^\+?[0-9]{8,15}$")
 _ALIAS = re.compile(r"^[a-z0-9_]{1,32}$")
-RESERVED_ALIASES = ("oke", "selesai", "start", "help")
+RESERVED_ALIASES = ("oke", "selesai", "start", "help", "cancel")
 _AUDIT_FIELDS = ("name", "phone", "vehicle_type", "vehicle_plate", "is_active", "is_on_leave", "command_alias")
 
 _SELECT = (

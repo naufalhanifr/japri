@@ -6,6 +6,9 @@ from .timeutil import to_db, utcnow
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 _FILE = re.compile(r"^(\d{4})_([a-z0-9_]+)\.(up|down)\.sql$")
+# Berkas yang membangun ulang tabel induk FK memuat baris ini. Prosedur SQLite untuk itu: foreign_keys dimatikan
+# di luar transaksi, lalu foreign_key_check dijalankan sebelum COMMIT.
+_FK_OFF = re.compile(r"^--\s*migrate:\s*foreign_keys=off\s*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,24 @@ def _run(conn, script):
         raise
 
 
+def _apply(conn, body, record):
+    fk_off = _FK_OFF.search(body) is not None
+    if fk_off:
+        conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        _run(conn, f"BEGIN IMMEDIATE;\n{body}\n{record}")
+        if fk_off and conn.execute("PRAGMA foreign_key_check").fetchall():
+            raise RuntimeError("migrasi membuat pelanggaran foreign key; dibatalkan")
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        if fk_off:
+            conn.execute("PRAGMA foreign_keys=ON")
+
+
 def up(conn, target=None, directory=MIGRATIONS_DIR):
     applied = []
     for m in pending(conn, directory):
@@ -73,7 +94,7 @@ def up(conn, target=None, directory=MIGRATIONS_DIR):
             f"INSERT INTO schema_migration (version, name, applied_at) "
             f"VALUES ({m.version}, '{m.name}', '{to_db(utcnow())}');"
         )
-        _run(conn, f"BEGIN IMMEDIATE;\n{m.up_sql}\n{record}\nCOMMIT;")
+        _apply(conn, m.up_sql, record)
         applied.append(m.version)
     return applied
 
@@ -86,6 +107,6 @@ def down(conn, steps=1, directory=MIGRATIONS_DIR):
         if current == 0:
             break
         m = by_version[current]
-        _run(conn, f"BEGIN IMMEDIATE;\n{m.down_sql}\nDELETE FROM schema_migration WHERE version = {m.version};\nCOMMIT;")
+        _apply(conn, m.down_sql, f"DELETE FROM schema_migration WHERE version = {m.version};")
         reverted.append(m.version)
     return reverted

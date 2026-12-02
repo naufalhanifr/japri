@@ -16,7 +16,7 @@ _SELECT = (
     "SELECT b.id, b.driver_id, b.requester_name, b.destination, b.notes, b.schedule_type, b.start_at, b.end_at, "
     "b.status, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate" + _FROM
 )
-_OVERLAP = "b.start_at < :range_end AND b.end_at > :range_start"
+_OVERLAP = "b.start_at < :range_end AND " + bookings.EFFECTIVE_END + " > :range_start"
 _SHOWN = "b.status IN ('active', 'completed')"
 # Riwayat memuat semua status kecuali pending. terjadwal dan berjalan dibelah dari active, sama dengan bookings.derive.
 _HISTORY_ALL = "b.status IN ('active', 'completed', 'cancelled')"
@@ -88,7 +88,7 @@ def _booking(row, now):
         "notes": row["notes"],
         "schedule_type": row["schedule_type"],
         "start_at": to_wib_iso(row["start_at"]),
-        "end_at": to_wib_iso(row["end_at"]),
+        "end_at": to_wib_iso(row["end_at"]) if row["end_at"] else None,
         "status": status,
         "overdue": overdue,
     }
@@ -170,7 +170,7 @@ def dashboard(conn, now, day_from, day_to):
             counts[card["state"]] += 1
             card["running_count"] = len(started)
             if started:
-                card["current"] = _booking(min(started, key=lambda r: (r["end_at"], r["id"])), now)
+                card["current"] = _booking(min(started, key=lambda r: (r["end_at"] is None, r["end_at"] or "", r["id"])), now)
             if upcoming:
                 card["next"] = _booking(upcoming[0], now)
         cards.append(card)
@@ -235,7 +235,7 @@ def history(conn, now, day_from, day_to, driver_id, status, page, page_size):
         where.append("b.driver_id = :driver_id")
         params["driver_id"] = driver_id
     if day_from is not None:
-        where.append("b.end_at > :range_start")
+        where.append(bookings.EFFECTIVE_END + " > :range_start")
         params["range_start"] = to_db(wib_day_range_utc(day_from)[0])
     if day_to is not None:
         where.append("b.start_at < :range_end")

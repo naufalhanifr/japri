@@ -20,12 +20,13 @@ def rows(conn, **where):
 
 def test_create_sends_one_private_message_without_phone(setup, tapp, tg, conn):
     session, driver, division_id = setup
-    body = make_booking(session, driver["id"], division_id, notes="Bawa dokumen")
+    body = make_booking(session, driver["id"], division_id, confirm=False, notes="Bawa dokumen")
     assert body["telegram"] == {"status": "pending", "error_code": None}
-    assert rows(conn)[0]["status"] == "pending"
+    assert (rows(conn)[0]["status"], rows(conn)[0]["kind"], rows(conn)[0]["to_group"]) == ("pending", "booking_confirm_request", 0)
     assert flush(tapp) == 1
     [msg] = tg.to(DRIVER_CHAT)
-    for needle in ("Senin, 23 Nov", "14:00–16:00", "Bandara Halim", "Maya", "Operasional", "Bawa dokumen"):
+    for needle in ("Jadwal baru, mohon konfirmasi", "Senin, 23 Nov", "14:00–16:00", "Bandara Halim", "Maya", "Operasional",
+                   "Bawa dokumen", "Balas /oke untuk menerima jadwal ini."):
         assert needle in msg["text"]
     assert "0812" not in msg["text"]
     assert rows(conn)[0]["status"] == "sent" and rows(conn)[0]["attempts"] == 1
@@ -99,17 +100,32 @@ def test_cancel_before_sending_skips_stale_message_but_sends_cancel(setup, tapp,
     assert len(tg.sent) == 1 and "dibatalkan" in tg.sent[0]["text"]
 
 
-def test_unlinked_driver_booking_saved_message_failed_with_warning(tsession, tapp, tg, conn, division_id):
+def test_unlinked_driver_cannot_be_booked_and_nothing_is_queued(tsession, tapp, tg, conn, division_id):
     driver = make_driver(tsession)
     client, csrf = tsession
     r = client.post("/api/admin/bookings", json=booking_body(driver["id"], division_id), headers=hdr(csrf))
-    assert r.status_code == 201
-    out = r.json()
-    assert "driver_not_linked" in out["warnings"]
-    assert out["telegram"] == {"status": "failed", "error_code": "not_linked"}
-    assert out["booking"]["telegram"] == {"status": "failed", "error_code": "not_linked"}
+    assert r.status_code == 422 and r.json()["error"]["code"] == "driver_not_linked"
     assert flush(tapp) == 0 and tg.sent == []
-    assert conn.execute("SELECT COUNT(*) FROM booking").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM booking").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0] == 0
+
+
+def test_confirm_request_is_skipped_when_booking_is_no_longer_pending(setup, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup
+    make_booking((client, csrf), driver["id"], division_id)  # dikonfirmasi lewat DB sebelum worker mengirim
+    flush(tapp)
+    assert [(r["kind"], r["status"]) for r in rows(conn)] == [("booking_confirm_request", "skipped")]
+    assert tg.sent == []
+
+
+def test_failed_private_message_is_logged_with_not_linked_when_link_is_gone(setup, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup
+    conn.execute("DELETE FROM driver_telegram_link")
+    conn.execute("INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, "
+                 "status, created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'per_jam', '2026-11-23T07:00:00Z', "
+                 "'2026-11-23T08:00:00Z', 'active', 1, '2026-11-23T00:00:00Z', '2026-11-23T00:00:00Z')", (driver["id"], division_id))
+    r = client.post("/api/admin/bookings/1/cancel", headers=hdr(csrf))
+    assert r.status_code == 200
     log = client.get("/api/admin/telegram-messages", params={"status": "failed"}).json()
     assert log["failed_count"] == 1 and log["items"][0]["error_code"] == "not_linked"
 
@@ -135,16 +151,19 @@ def test_telegram_failure_never_blocks_saving_and_is_not_retried(setup, tapp, tg
 
 def test_messages_sent_in_order_per_driver(setup, tapp, tg):
     (client, csrf), driver, division_id = setup
-    booking = make_booking((client, csrf), driver["id"], division_id)["booking"]
+    booking = make_booking((client, csrf), driver["id"], division_id, confirm=False)["booking"]
     client.patch(f"/api/admin/bookings/{booking['id']}", json={"destination": "X"}, headers=hdr(csrf))
     flush(tapp)
-    assert "Jadwal baru" in tg.sent[0]["text"] and "Jadwal diubah" in tg.sent[1]["text"]
+    assert "Jadwal baru, mohon konfirmasi" in tg.sent[0]["text"]
+    changed = tg.sent[1]["text"]
+    assert changed.startswith("<b>Jadwal diubah, mohon konfirmasi</b>\nBerubah: Tujuan\n")
+    assert changed.endswith("Balas /oke untuk menerima jadwal ini.")
 
 
 def test_message_log_filters_and_paginates(setup, tapp, tg, conn):
     (client, csrf), driver, division_id = setup
-    b1 = make_booking((client, csrf), driver["id"], division_id)["booking"]
-    make_booking((client, csrf), driver["id"], division_id, start_time="17:00", end_time="18:00")
+    b1 = make_booking((client, csrf), driver["id"], division_id, confirm=False)["booking"]
+    make_booking((client, csrf), driver["id"], division_id, confirm=False, start_time="17:00", end_time="18:00")
     flush(tapp)
     all_items = client.get("/api/admin/telegram-messages").json()
     assert all_items["total"] == 2 and all_items["items"][0]["id"] > all_items["items"][1]["id"]
@@ -157,7 +176,7 @@ def test_message_log_filters_and_paginates(setup, tapp, tg, conn):
 
 def test_message_html_is_escaped(setup, tapp, tg):
     (client, csrf), driver, division_id = setup
-    make_booking((client, csrf), driver["id"], division_id, destination="<b>x</b> & y")
+    make_booking((client, csrf), driver["id"], division_id, confirm=False, destination="<b>x</b> & y")
     flush(tapp)
     assert "&lt;b&gt;x&lt;/b&gt; &amp; y" in tg.sent[0]["text"]
 
