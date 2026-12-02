@@ -203,13 +203,114 @@ def test_driver_on_leave_cannot_be_booked(session, driver, division_id):
 def test_multi_day_is_one_range_shown_each_day(session, driver, division_id):
     client, _ = session
     b = make_booking(session, driver["id"], division_id, schedule_type="full_day", end_date="2026-11-25",
-                     start_time="08:00", end_time="17:00")["booking"]
-    assert (b["start_at"], b["end_at"]) == ("2026-11-23T08:00:00+07:00", "2026-11-25T17:00:00+07:00")
+                     start_time=None, end_time=None)["booking"]
+    assert (b["start_at"], b["end_at"]) == ("2026-11-23T07:30:00+07:00", "2026-11-25T17:00:00+07:00")
     for day in ("2026-11-23", "2026-11-24", "2026-11-25"):
         ids = [i["id"] for i in client.get("/api/admin/bookings", params={"date": day}).json()["items"]]
         assert ids == [b["id"]], day
     assert client.get("/api/admin/bookings", params={"date": "2026-11-26"}).json()["total"] == 0
     assert client.get("/api/admin/bookings", params={"date": "2026-11-22"}).json()["total"] == 0
+
+
+def test_full_day_uses_work_hours_and_rejects_client_times(session, driver, division_id):
+    client, csrf = session
+    one = make_booking(session, driver["id"], division_id, schedule_type="full_day", start_date="2026-11-24",
+                       end_date=None, start_time=None, end_time=None)["booking"]
+    assert (one["start_at"], one["end_at"]) == ("2026-11-24T07:30:00+07:00", "2026-11-24T17:00:00+07:00")
+    for times in ({"start_time": "08:00", "end_time": None}, {"start_time": None, "end_time": "17:00"}):
+        r = post(session, booking_body(driver["id"], division_id, schedule_type="full_day", start_date="2026-11-26",
+                                       end_date=None, **times))
+        assert error(r) == (422, "validation_error")
+        assert r.json()["error"]["details"][0]["reason"] == "full_day_time_fixed"
+    # PATCH dari per_jam ke full_day menghitung ulang jam; ke per_jam kembali memakai jam yang tersimpan.
+    b = make_booking(session, driver["id"], division_id, start_date="2026-11-27", end_date="2026-11-27")["booking"]
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json={"schedule_type": "full_day"}, headers=hdr(csrf))
+    assert r.status_code == 200
+    assert (r.json()["booking"]["start_at"], r.json()["booking"]["end_at"]) == (
+        "2026-11-27T07:30:00+07:00", "2026-11-27T17:00:00+07:00")
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json={"start_time": "08:00"}, headers=hdr(csrf))
+    assert error(r) == (422, "validation_error")
+
+
+def test_full_day_hours_come_from_settings(session, settings, driver, division_id):
+    from dataclasses import replace
+    from datetime import time
+
+    from app import bookings
+
+    start, end = bookings.span(
+        bookings.date(2026, 11, 24), None, None, None, "full_day", bookings.work_hours(replace(settings, work_start=time(8), work_end=time(16, 30))))
+    assert (start, end) == ("2026-11-24T01:00:00Z", "2026-11-24T09:30:00Z")
+
+
+def test_end_is_optional_and_never_overdue(session, conn, clock, driver, division_id):
+    client, csrf = session
+    r = make_booking(session, driver["id"], division_id, end_date=None, **{**RUNNING, "end_time": None})["booking"]
+    assert r["end_at"] is None and r["status"] == "berjalan" and r["overdue"] is False
+    clock.advance(days=3)
+    got = bookings.get(conn, clock(), r["id"])  # sesi admin sudah kedaluwarsa, jadi baca lewat lapisan data
+    assert got["status"] == "berjalan" and got["overdue"] is False
+    clock.advance(days=-3)
+    done = client.post(f"/api/admin/bookings/{r['id']}/complete", headers=hdr(csrf))
+    assert done.status_code == 200 and done.json()["end_at"] is None
+
+
+@pytest.mark.parametrize("body", [{"end_time": None}, {"end_date": None}])
+def test_end_date_and_time_must_come_together(session, driver, division_id, body):
+    client, csrf = session
+    r = post(session, booking_body(driver["id"], division_id, **body))
+    assert error(r) == (422, "validation_error")
+    assert r.json()["error"]["details"] == [{"field": "end_time", "reason": "end_incomplete"}]
+    b = make_booking(session, driver["id"], division_id)["booking"]
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json=body, headers=hdr(csrf))
+    assert error(r) == (422, "validation_error")
+    assert r.json()["error"]["details"][0]["reason"] == "end_incomplete"
+
+
+def test_patch_can_clear_and_fill_end(session, driver, division_id):
+    client, csrf = session
+    b = make_booking(session, driver["id"], division_id)["booking"]
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json={"end_date": None, "end_time": None}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["booking"]["end_at"] is None
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json={"end_date": "2026-11-23", "end_time": "18:00"}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["booking"]["end_at"] == "2026-11-23T18:00:00+07:00"
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json={"end_time": "18:30"}, headers=hdr(csrf))
+    assert r.json()["booking"]["end_at"] == "2026-11-23T18:30:00+07:00"
+
+
+def test_open_ended_booking_blocks_everything_after_its_start(session, driver, division_id):
+    client, _ = session
+    open_ = make_booking(session, driver["id"], division_id, start_time="14:00", end_date=None, end_time=None)["booking"]
+    ok = make_booking(session, driver["id"], division_id, start_time="12:00", end_time="14:00")["booking"]
+    assert ok["id"] != open_["id"]
+    for window in (("14:30", "15:00"), ("13:00", "15:00"), ("20:00", "21:00")):
+        r = post(session, booking_body(driver["id"], division_id, start_time=window[0], end_time=window[1]))
+        assert error(r) == (409, "booking_overlap"), window
+    r = post(session, booking_body(driver["id"], division_id, start_date="2026-11-25", end_date="2026-11-25"))
+    assert error(r) == (409, "booking_overlap")
+    other = make_driver(session, name="Lain", vehicle_plate="B 8 Z")
+    make_booking(session, other["id"], division_id, start_time="14:00", end_time="15:00")
+    q = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "13:00"}
+    check = client.get("/api/admin/bookings/overlap-check", params=q).json()
+    assert check["count"] == 1 and check["bookings"][0]["id"] == open_["id"] or check["count"] == 2
+    q = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "15:00"}
+    assert client.get("/api/admin/bookings/overlap-check", params=q).json()["count"] == 1
+    half = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "15:00", "end_time": "16:00"}
+    assert client.get("/api/admin/bookings/overlap-check", params=half).status_code == 422
+    # Booking yang mulai sebelum booking tanpa akhir, tetapi berakhir tepat di jam mulainya, tidak bentrok.
+    assert make_booking(session, driver["id"], division_id, start_time="11:00", end_time="12:00")
+
+
+def test_open_ended_booking_appears_on_later_days_until_closed(session, driver, division_id):
+    client, csrf = session
+    b = make_booking(session, driver["id"], division_id, end_date=None, **{**RUNNING, "end_time": None})["booking"]
+    for day in ("2026-11-23", "2026-11-24", "2026-12-30"):
+        ids = [i["id"] for i in client.get("/api/admin/bookings", params={"date": day}).json()["items"]]
+        assert b["id"] in ids, day
+    assert client.get("/api/admin/bookings", params={"date": "2026-11-22"}).json()["total"] == 0
+    client.post(f"/api/admin/bookings/{b['id']}/complete", headers=hdr(csrf))
+    assert client.get("/api/admin/bookings", params={"date": "2026-11-23"}).json()["total"] == 1
+    assert client.get("/api/admin/bookings", params={"date": "2026-11-24"}).json()["total"] == 0
 
 
 def test_list_default_today_filters_labels_and_pagination(session, conn, driver, division_id):

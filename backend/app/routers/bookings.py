@@ -6,7 +6,7 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
 from .. import bookings, divisions
 from ..audit import Actor
-from ..deps import get_conn, get_notifier, get_now, require_admin
+from ..deps import get_conn, get_notifier, get_now, get_settings, require_admin
 from ..errors import AppError
 from ..timeutil import wib_date
 
@@ -36,13 +36,13 @@ class BookingIn(BaseModel):
     notes: Notes = None
     schedule_type: ScheduleType
     start_date: date
-    end_date: date
-    start_time: time
-    end_time: time
+    end_date: Optional[date] = None
+    start_time: Optional[time] = None
+    end_time: Optional[time] = None
 
 
 class BookingPatch(BaseModel):
-    """Field parsial: yang tidak dikirim tidak berubah. Hanya `notes` yang boleh null (mengosongkan Catatan)."""
+    """Field parsial: yang tidak dikirim tidak berubah. Hanya `notes`, `end_date`, dan `end_time` yang boleh null."""
 
     model_config = ConfigDict(extra="forbid")
     driver_id: int = None
@@ -52,9 +52,9 @@ class BookingPatch(BaseModel):
     notes: Notes = None
     schedule_type: ScheduleType = None
     start_date: date = None
-    end_date: date = None
+    end_date: Optional[date] = None
     start_time: time = None
-    end_time: time = None
+    end_time: Optional[time] = None
 
 
 def _actor(session):
@@ -96,14 +96,18 @@ def list_bookings(
 def overlap_check(
     driver_id: int,
     start_date: date,
-    end_date: date,
-    start_time: time,
-    end_time: time,
+    end_date: Optional[date] = None,
+    start_time: Optional[time] = None,
+    end_time: Optional[time] = None,
+    schedule_type: ScheduleType = "per_jam",
     exclude_booking_id: Optional[int] = None,
     conn=Depends(get_conn),
     now=Depends(get_now),
+    settings=Depends(get_settings),
 ):
-    start_at, end_at = bookings.span(start_date, start_time, end_date, end_time)
+    start_at, end_at = bookings.span(
+        start_date, start_time, end_date, end_time, schedule_type, bookings.work_hours(settings)
+    )
     return bookings.overlap_check(conn, now, driver_id, start_at, end_at, exclude_booking_id)
 
 
@@ -119,8 +123,11 @@ def create_booking(
     now=Depends(get_now),
     notifier=Depends(get_notifier),
     session=Depends(require_admin),
+    settings=Depends(get_settings),
 ):
-    return bookings.create(conn, _actor(session), now, notifier, body.model_dump())
+    return bookings.create(
+        conn, _actor(session), now, notifier, body.model_dump(), work=bookings.work_hours(settings)
+    )
 
 
 @router.patch("/bookings/{booking_id}")
@@ -131,8 +138,12 @@ def update_booking(
     now=Depends(get_now),
     notifier=Depends(get_notifier),
     session=Depends(require_admin),
+    settings=Depends(get_settings),
 ):
-    return bookings.update(conn, _actor(session), now, notifier, booking_id, body.model_dump(exclude_unset=True))
+    return bookings.update(
+        conn, _actor(session), now, notifier, booking_id, body.model_dump(exclude_unset=True),
+        work=bookings.work_hours(settings),
+    )
 
 
 @router.post("/bookings/{booking_id}/cancel")

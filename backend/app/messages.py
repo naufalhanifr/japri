@@ -40,8 +40,10 @@ FORMAT_HINT = (
 
 def when(booking):
     start = from_db(booking["start_at"]).astimezone(WIB)
-    end = from_db(booking["end_at"]).astimezone(WIB)
+    end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
     full = booking["schedule_type"] == "full_day"
+    if end is None:
+        return f"{_DAYS[start.weekday()]}, {start.day} {_MONTHS[start.month - 1]} · {start:%H:%M} sampai selesai"
     if start.date() == end.date():
         label = f"{_DAYS[start.weekday()]}, {start.day} {_MONTHS[start.month - 1]}"
         hours = f"{start:%H:%M}–{end:%H:%M}"
@@ -106,6 +108,8 @@ def done_text(booking):
 
 def button_label(booking):
     start = from_db(booking["start_at"]).astimezone(WIB)
-    end = from_db(booking["end_at"]).astimezone(WIB)
+    end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
+    if end is None:
+        return f"{start:%H:%M} sampai selesai · {booking['destination']} · {booking['requester_name']}"[:60]
     day = "" if start.date() == end.date() else f"{start.day} {_MONTHS[start.month - 1]} "
     return f"{day}{start:%H:%M}–{end:%H:%M} · {booking['destination']} · {booking['requester_name']}"[:60]

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from . import audit, divisions
 from .db import transaction
@@ -6,6 +6,15 @@ from .errors import AppError
 from .timeutil import WIB, from_db, to_db, to_wib_iso, wib_date, wib_day_range_utc
 
 MAX_RANGE = timedelta(days=366)
+WORK_HOURS = (time(7, 30), time(17, 0))
+# Batas atas "tanpa jam selesai". Format sama dengan to_db supaya bisa dibandingkan sebagai teks.
+MAX_END = "9999-12-31T23:59:59Z"
+# Akhir efektif untuk filter rentang (ARD 14.2 butir 5): booking aktif tanpa jam selesai tidak pernah berakhir,
+# yang sudah ditutup berakhir saat ditutup.
+EFFECTIVE_END = (
+    "(CASE WHEN b.end_at IS NOT NULL THEN b.end_at WHEN b.status IN ('active', 'pending') THEN '" + MAX_END + "' "
+    "ELSE MAX(b.start_at, COALESCE(b.completed_at, b.cancelled_at, b.start_at)) END)"
+)
 MIN_DATE = date(2000, 1, 1)
 MAX_DATE = date(2100, 12, 31)
 STATUS_LABELS = {
@@ -17,7 +26,7 @@ STATUS_LABELS = {
 }
 _AUDIT_FIELDS = (
     "driver_id", "requester_name", "division_id", "destination", "notes", "schedule_type", "start_at", "end_at",
-    "status", "source", "ack_at", "completed_at", "cancelled_at",
+    "status", "source", "ack_at", "completed_at", "cancelled_at", "cancelled_by", "cancel_reason",
 )
 _EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "notes", "schedule_type")
 
@@ -44,7 +53,7 @@ def derive(row, now):
     stamp = to_db(now)
     if row["status"] == "active":
         started = row["start_at"] <= stamp
-        return ("berjalan" if started else "terjadwal"), started and row["end_at"] <= stamp
+        return ("berjalan" if started else "terjadwal"), started and row["end_at"] is not None and row["end_at"] <= stamp
     return {"pending": "menunggu_konfirmasi", "completed": "selesai", "cancelled": "dibatalkan"}[row["status"]], False
 
 
@@ -70,7 +79,7 @@ def view(row, now):
         "notes": row["notes"],
         "schedule_type": row["schedule_type"],
         "start_at": to_wib_iso(row["start_at"]),
-        "end_at": to_wib_iso(row["end_at"]),
+        "end_at": _iso(row["end_at"]),
         "status": status,
         "status_label": STATUS_LABELS[status],
         "overdue": overdue,
@@ -98,17 +107,42 @@ def check_date(value, field):
         raise _bad_request("date_out_of_bounds", f"Tanggal harus antara {MIN_DATE} dan {MAX_DATE}.", field)
 
 
-def span(start_date, start_time, end_date, end_time):
-    """Tanggal dan jam WIB dari admin menjadi (start, end) UTC. Rentang menerus, kedua tipe jadwal sama."""
+def _invalid(reason, message, field):
+    return AppError(422, "validation_error", message, [{"field": field, "reason": reason}])
+
+
+def span(start_date, start_time, end_date, end_time, schedule_type="per_jam", work=WORK_HOURS):
+    """Tanggal dan jam WIB dari admin menjadi (start, end) UTC. `end` None berarti jam selesai belum diketahui.
+
+    full_day: jam selalu jam kerja dari konfigurasi, jadi jam dari klien ditolak. per_jam: jam selesai dan tanggal
+    selesai diisi bersama atau dikosongkan bersama.
+    """
     check_date(start_date, "start_date")
-    check_date(end_date, "end_date")
+    if schedule_type == "full_day":
+        for field, value in (("start_time", start_time), ("end_time", end_time)):
+            if value is not None:
+                raise _invalid("full_day_time_fixed", "Full day memakai jam kerja driver, jam tidak perlu dikirim.", field)
+        end_date = end_date or start_date
+        start_time, end_time = work
+    else:
+        if start_time is None:
+            raise _invalid("required", "Jam mulai wajib diisi.", "start_time")
+        if (end_date is None) != (end_time is None):
+            raise _invalid("end_incomplete", "Tanggal selesai dan jam selesai diisi bersama atau dikosongkan bersama.", "end_time")
     start = datetime.combine(start_date, start_time.replace(second=0, microsecond=0), tzinfo=WIB)
+    if end_date is None:
+        return to_db(start), None
+    check_date(end_date, "end_date")
     end = datetime.combine(end_date, end_time.replace(second=0, microsecond=0), tzinfo=WIB)
     if end <= start:
         raise _bad_request("invalid_range", "Waktu selesai harus setelah waktu mulai.", "end_time")
     if end - start > MAX_RANGE:
         raise _bad_request("range_too_long", "Rentang booking maksimal 366 hari.", "end_date")
     return to_db(start), to_db(end)
+
+
+def work_hours(settings):
+    return settings.work_start, settings.work_end
 
 
 def _check_not_past(start_at, now):
@@ -134,11 +168,13 @@ def _driver_warnings(conn, driver_id):
 
 
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None):
-    """Booking active atau pending milik driver yang beririsan (FR-4, ADR-001). Rentang [start_at, end_at)."""
+    """Booking active atau pending milik driver yang beririsan (FR-4, ADR-001). Rentang [start_at, end_at).
+
+    end_at kosong (di booking lama maupun yang baru) berarti tanpa batas akhir."""
     return conn.execute(
-        _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? AND b.end_at > ? "
-        "AND b.id IS NOT ? ORDER BY b.start_at, b.id",
-        (driver_id, end_at, start_at, exclude_id),
+        _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? "
+        "AND COALESCE(b.end_at, ?) > ? AND b.id IS NOT ? ORDER BY b.start_at, b.id",
+        (driver_id, end_at or MAX_END, MAX_END, start_at, exclude_id),
     ).fetchall()
 
 
@@ -183,7 +219,7 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size)
         raise _bad_request("range_too_long", "Rentang tanggal maksimal 366 hari.", "to")
     range_start, _ = wib_day_range_utc(day_from)
     _, range_end = wib_day_range_utc(day_to)
-    where = ["b.start_at < :range_end", "b.end_at > :range_start"]
+    where = ["b.start_at < :range_end", EFFECTIVE_END + " > :range_start"]
     params = {"now": to_db(now), "range_start": to_db(range_start), "range_end": to_db(range_end)}
     if driver_id is not None:
         where.append("b.driver_id = :driver_id")
@@ -199,8 +235,10 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size)
     return {"items": [view(r, now) for r in rows], "page": page, "page_size": page_size, "total": total}
 
 
-def create(conn, actor, now, notifier, data, *, status="active", source="web"):
-    start_at, end_at = span(data["start_date"], data["start_time"], data["end_date"], data["end_time"])
+def create(conn, actor, now, notifier, data, *, status="active", source="web", work=WORK_HOURS):
+    start_at, end_at = span(
+        data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"], work
+    )
     _check_not_past(start_at, now)
     with transaction(conn):
         _require_bookable_driver(conn, data["driver_id"])
@@ -231,7 +269,7 @@ def create(conn, actor, now, notifier, data, *, status="active", source="web"):
     return {"booking": view(row, now), "warnings": warnings, "telegram": telegram}
 
 
-def update(conn, actor, now, notifier, booking_id, changes):
+def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
     """Edit parsial. Tidak pernah mengubah status. Tanpa perubahan nilai: tanpa audit dan tanpa pesan."""
     with transaction(conn):
         row = _get(conn, booking_id)
@@ -240,14 +278,19 @@ def update(conn, actor, now, notifier, booking_id, changes):
         before = _snapshot(row)
         after = dict(before)
         after.update({k: changes[k] for k in _EDITABLE if k in changes})
-        if any(k in changes for k in ("start_date", "start_time", "end_date", "end_time")):
+        schedule_keys = ("start_date", "start_time", "end_date", "end_time")
+        if any(k in changes for k in schedule_keys) or after["schedule_type"] != before["schedule_type"]:
             cur_start = from_db(row["start_at"]).astimezone(WIB)
-            cur_end = from_db(row["end_at"]).astimezone(WIB)
+            cur_end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
+            full = after["schedule_type"] == "full_day"
+            # Full day: jam tidak pernah berasal dari booking lama, hanya dari jam kerja. Jam dari klien ditolak span().
             after["start_at"], after["end_at"] = span(
                 changes.get("start_date", cur_start.date()),
-                changes.get("start_time", cur_start.time()),
-                changes.get("end_date", cur_end.date()),
-                changes.get("end_time", cur_end.time()),
+                changes.get("start_time", None if full else cur_start.time()),
+                changes.get("end_date", cur_end.date() if cur_end else None),
+                changes.get("end_time", None if full else (cur_end.time() if cur_end else None)),
+                after["schedule_type"],
+                work,
             )
         warnings, telegram = [], None
         if after != before:

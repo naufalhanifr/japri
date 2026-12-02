@@ -46,7 +46,7 @@ def add_booking(conn, admin_id, division_id, driver_id, start, end, status="acti
         "INSERT INTO booking (driver_id, requester_name, division_id, destination, notes, schedule_type, start_at, "
         "end_at, status, created_by_admin_id, created_at, updated_at) "
         "VALUES (?, 'Maya', ?, ?, ?, 'per_jam', ?, ?, ?, ?, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
-        (driver_id, division_id, dest, notes, wib(start), wib(end), status, admin_id),
+        (driver_id, division_id, dest, notes, wib(start), wib(end) if end else None, status, admin_id),
     ).lastrowid
 
 
@@ -449,3 +449,28 @@ def test_batas_ukuran_halaman_mengikuti_konfigurasi(settings, conn, clock, notif
     c = TestClient(app, base_url="https://testserver")
     assert get(c, "/history", page_size=10).status_code == 200
     assert get(c, "/history", page_size=11).json()["error"]["code"] == "page_size_too_large"
+
+
+def test_booking_tanpa_jam_selesai_di_api_publik(client, conn, admin_id, division_id, world):
+    eka = add_driver(conn, "Eka", plate="B 5 XX")
+    bounded = add_booking(conn, admin_id, division_id, eka, "2026-11-23 09:00", "2026-11-23 11:00")
+    open_run = add_booking(conn, admin_id, division_id, eka, "2026-11-23 09:30", None)
+    body = get(client, "/dashboard").json()
+    assert card(body, eka)["current"]["id"] == bounded  # yang tanpa akhir diurutkan terakhir
+    item = next(b for b in next(i for i in body["timeline"]["items"] if i["driver_id"] == eka)["bookings"] if b["id"] == open_run)
+    assert item["end_at"] is None and item["status"] == "berjalan" and item["overdue"] is False
+    later = get(client, "/dashboard", **{"from": "2026-12-01", "to": "2026-12-02"}).json()
+    ids_later = [b["id"] for i in later["timeline"]["items"] if i["driver_id"] == eka for b in i["bookings"]]
+    assert ids_later == [open_run]
+    assert open_run in ids(get(client, "/schedule", **{"from": "2026-12-10", "to": "2026-12-11"}).json()["items"])
+    assert bounded not in ids(get(client, "/schedule", **{"from": "2026-12-10", "to": "2026-12-11"}).json()["items"])
+    assert get(client, f"/drivers/{eka}/open-bookings").json()["bookings"][1]["end_at"] is None
+
+
+def test_riwayat_booking_tanpa_jam_selesai_berakhir_saat_ditutup(client, conn, admin_id, division_id, world):
+    eka = add_driver(conn, "Eka", plate="B 5 XX")
+    closed = add_booking(conn, admin_id, division_id, eka, "2026-11-23 08:00", None, status="completed")
+    conn.execute("UPDATE booking SET completed_at = ? WHERE id = ?", (wib("2026-11-23 09:30"), closed))
+    assert closed in ids(get(client, "/history", **{"from": "2026-11-23", "to": "2026-11-23"}).json()["items"])
+    assert closed not in ids(get(client, "/history", **{"from": "2026-11-24", "to": "2026-11-30"}).json()["items"])
+    assert closed in ids(get(client, "/history", status="selesai").json()["items"])
