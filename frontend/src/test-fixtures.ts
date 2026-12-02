@@ -30,6 +30,8 @@ export const card = (id: number, overrides: Partial<DriverCardData> = {}): Drive
   current: null,
   running_count: 0,
   next: null,
+  trips: [],
+  trip_total: 0,
   ...overrides,
 })
 

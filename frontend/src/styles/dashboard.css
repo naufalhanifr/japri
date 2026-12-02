@@ -25,11 +25,15 @@
   gap: var(--jp-space-4);
 }
 
-.page__who {
-  padding-top: var(--jp-space-1);
-  font-weight: var(--jp-weight-medium);
-  overflow-wrap: anywhere;
+.page__when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   text-align: right;
+}
+
+.page__date {
+  font-weight: var(--jp-weight-medium);
 }
 
 .section {
@@ -38,10 +42,20 @@
   gap: var(--jp-space-3);
 }
 
+.section__titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-1);
+}
+
 .section__title {
   font-size: 18px;
   line-height: 24px;
   font-weight: var(--jp-weight-bold);
+}
+
+.section__desc {
+  color: var(--jp-ink2);
 }
 
 /* Judul dan keterangannya berjarak 4 px di semua panel (ARD bagian 16, butir 3). */
@@ -230,41 +244,26 @@ button.driver-card:hover {
 
 .driver-card__line {
   overflow-wrap: anywhere;
-  color: var(--jp-ink2);
+  color: var(--jp-ink);
   font-size: var(--jp-font-caption);
   line-height: var(--jp-font-line-caption);
 }
 
-.driver-card__line--strong {
-  color: var(--jp-ink);
-  font-weight: var(--jp-weight-medium);
+/* Label abu-abu (token teks sekunder), nilai hitam; tidak ada teks tebal di kartu dan Detail Driver. */
+.fact__label,
+.driver-card__line--muted {
+  color: var(--jp-ink2);
 }
 
-.driver-card__line--text {
-  color: var(--jp-ink);
-  font-size: inherit;
-  line-height: inherit;
-}
-
-.driver-card__line--heading {
-  color: var(--jp-ink);
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: var(--jp-weight-medium);
-}
-
-.driver-card__line--alert {
+.driver-card__line--alert,
+.driver-card__line--alert .fact__label {
   color: var(--jp-overdue-fg);
-  font-weight: var(--jp-weight-medium);
 }
 
 .driver-card__foot {
   display: flex;
   flex-direction: column;
   gap: var(--jp-space-1);
-  color: var(--jp-ink2);
-  font-size: var(--jp-font-caption);
-  line-height: var(--jp-font-line-caption);
 }
 
 .driver-card--skeleton {
@@ -291,21 +290,27 @@ button.driver-card:hover {
 .tl {
   --tl-inset: 4px;
   --tl-label-w: 132px;
-  --tl-hour-w: 60px;
-  min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w));
+  --tl-hour-w: 68px;
+  /* Ruang di kanan garis 24:00 agar labelnya yang berpusat di garis tidak terpotong. */
+  --tl-gutter: 24px;
+  min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w) + var(--tl-gutter));
 }
 
 @media (min-width: 1024px) {
   .tl {
     --tl-label-w: 180px;
-    --tl-hour-w: 56px;
+    --tl-hour-w: 64px;
   }
 }
 
 .tl-row {
   display: grid;
-  grid-template-columns: var(--tl-label-w) minmax(0, 1fr);
+  grid-template-columns: var(--tl-label-w) minmax(0, 1fr) var(--tl-gutter);
   border-top: 1px solid var(--jp-line);
+}
+
+.tl-row::after {
+  content: "";
 }
 
 .tl-row--axis {
@@ -328,6 +333,7 @@ button.driver-card:hover {
 
 .tl-row--axis .tl-label {
   background: var(--jp-hover-row);
+  z-index: 0;
 }
 
 .tl-label .avatar {
@@ -350,12 +356,14 @@ button.driver-card:hover {
 .tl-track--axis {
   height: 36px;
   background-image: none;
+  z-index: 1;
 }
 
 .tl-hour {
   position: absolute;
   top: 0;
-  padding: 8px 0 0 6px;
+  transform: translateX(-50%);
+  padding: 8px 0 0;
   color: var(--jp-ink2);
   font-size: var(--jp-font-caption);
   line-height: var(--jp-font-line-caption);
@@ -464,22 +472,10 @@ button.driver-card:hover {
 }
 
 .tl-bar--berjalan { background: var(--jp-running-bg); color: var(--jp-running-fg); }
-.tl-bar--terjadwal { background: var(--jp-card); color: var(--jp-brand); border-color: var(--jp-brand); box-shadow: inset 0 0 0 1px var(--jp-brand); }
-.tl-bar--terjadwal .tl-bar__meta { color: var(--jp-ink2); }
+/* Terjadwal: biru yang sama dengan Sedang Jalan, tetapi berpola titik (ARD bagian 17, butir 17 dan UI Designer d). */
+.tl-bar--terjadwal { background: var(--jp-running-bg) var(--jp-dots); color: var(--jp-running-fg); }
 .tl-bar--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
 .tl-bar--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); text-decoration: line-through; }
-
-.tl-bar.is-cut-start {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-  border-left: 3px solid var(--jp-ink);
-}
-
-.tl-bar.is-cut-end {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-  border-right: 3px solid var(--jp-ink);
-}
 
 .tl-overrun {
   position: absolute;
@@ -558,7 +554,9 @@ button.driver-card:hover {
 
 .detail__top {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jp-space-3);
 }
 
 .detail__who {
@@ -588,15 +586,6 @@ button.driver-card:hover {
   font-weight: var(--jp-weight-bold);
 }
 
-.detail__title:focus {
-  outline: none;
-}
-
-.detail__title:focus-visible {
-  outline: var(--jp-size-focus-ring) solid var(--jp-brand-ring);
-  outline-offset: var(--jp-size-focus-offset);
-}
-
 .detail__content {
   flex: 1;
   min-height: 0;
@@ -606,14 +595,18 @@ button.driver-card:hover {
   gap: var(--jp-space-4);
 }
 
-.detail__group-title {
+.detail__group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--jp-space-3);
   margin-bottom: var(--jp-space-2);
-  color: var(--jp-ink2);
-  font-size: var(--jp-font-caption);
-  line-height: var(--jp-font-line-caption);
+}
+
+.detail__group-title {
+  font-size: 16px;
+  line-height: 24px;
   font-weight: var(--jp-weight-medium);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .detail__list {
@@ -653,12 +646,21 @@ button.driver-card:hover {
 }
 
 .detail__line {
-  color: var(--jp-ink2);
+  color: var(--jp-ink);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
   overflow-wrap: anywhere;
 }
 
-.detail__key {
-  color: var(--jp-ink);
+.detail__item.is-overdue {
+  background: var(--jp-overdue-row);
+  border-color: var(--jp-overdue-fg);
+}
+
+.detail__warn {
+  color: var(--jp-overdue-fg);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
   font-weight: var(--jp-weight-medium);
 }
 

@@ -4,7 +4,7 @@ import { bookingTimeLabel } from '../lib/format'
 import { Icon } from './Icon'
 
 const STATUS_TEXT = {
-  berjalan: 'Berjalan',
+  berjalan: 'Sedang Jalan',
   terjadwal: 'Terjadwal',
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',
@@ -38,12 +38,7 @@ export function TimelineBar({
     left: `calc(${bar.leftPct}% + var(--tl-inset))`,
     width: `calc(${bar.widthPct}% - 2 * var(--tl-inset))`,
   }
-  const classes = [
-    'tl-bar',
-    `tl-bar--${status}`,
-    bar.clippedStart ? 'is-cut-start' : '',
-    bar.clippedEnd ? 'is-cut-end' : '',
-  ].filter(Boolean).join(' ')
+  const classes = `tl-bar tl-bar--${status}`
 
   return (
     <>

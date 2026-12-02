@@ -20,6 +20,7 @@ export function Dashboard() {
   const { state, retry } = useDashboard()
   const toast = useToast()
   const { state: auth } = useAuth()
+  const admin = auth.status === 'admin' ? auth.admin : null
   const [opened, setOpened] = useState<{ driverId: number; trigger: HTMLElement | null } | null>(null)
 
   const data = state.status === 'ready' ? state.data : null
@@ -42,8 +43,10 @@ export function Dashboard() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__head">
-        <div>
-          <h1 className="page__title">{today ? formatLongDate(today) : 'Dashboard'}</h1>
+        {admin && <h1 className="page__title">Hai, {admin.display_name}</h1>}
+        <div className={admin ? 'page__when' : undefined}>
+          {!admin && <h1 className="page__title">{today ? formatLongDate(today) : 'Dashboard'}</h1>}
+          {admin && today && <p className="page__date">{formatLongDate(today)}</p>}
           {data && (
             <p className={`page__lead${stale ? ' page__lead--stale' : ''}`}>
               {stale ? (
@@ -56,7 +59,6 @@ export function Dashboard() {
             </p>
           )}
         </div>
-        {auth.status === 'admin' && <p className="page__who">{auth.admin.display_name}</p>}
       </div>
 
       {stale && data && (
@@ -84,13 +86,7 @@ export function Dashboard() {
       {data && today && <DashboardBody data={data} today={today} onOpen={openDriver} />}
 
       {data && today && opened && openedCard && (
-        <DriverDetailDialog
-          key={opened.driverId}
-          driver={openedCard.driver}
-          state={openedCard.state}
-          today={today}
-          onClose={closeDriver}
-        />
+        <DriverDetailDialog key={opened.driverId} card={openedCard} onClose={closeDriver} />
       )}
     </main>
   )
@@ -115,14 +111,17 @@ function DashboardBody({
   return (
     <>
       <dl className="summary-grid">
-        <SummaryCard label="Total Trip Hari Ini" value={data.summary.total_trips} icon="trip" />
+        <SummaryCard label="Total Perjalanan Hari Ini" value={data.summary.total_trips} icon="trip" />
         <SummaryCard label="Sedang Jalan" value={data.summary.running ?? 0} icon="car" tone="running" />
         <SummaryCard label="Standby" value={data.summary.standby ?? 0} icon="user-check" tone="standby" />
         <SummaryCard label="Cuti" value={data.summary.on_leave ?? 0} icon="calendar-x" tone="cuti" />
       </dl>
 
       <section className="section" aria-labelledby="drivers-title">
-        <h2 id="drivers-title" className="section__title">Driver · {data.drivers.length} Driver Aktif</h2>
+        <div className="section__titles">
+          <h2 id="drivers-title" className="section__title">Driver</h2>
+          <p className="section__desc">{data.drivers.length} Driver Aktif</p>
+        </div>
         {data.drivers.length === 0 ? (
           <p className="panel__empty panel__empty--standalone">Driver yang aktif akan tampil di sini setelah admin menambahkannya.</p>
         ) : (

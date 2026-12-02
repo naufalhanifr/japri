@@ -9,7 +9,7 @@ const LABELS: Record<StatusKind, string> = {
   sedang_jalan: 'Sedang Jalan',
   standby: 'Standby',
   cuti: 'Cuti',
-  berjalan: 'Berjalan',
+  berjalan: 'Sedang Jalan',
   terjadwal: 'Terjadwal',
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',

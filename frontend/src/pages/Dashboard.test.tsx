@@ -38,7 +38,19 @@ describe('Dashboard (S1)', () => {
       json(
         dashboard({
           summary: { running: 1, standby: 1, on_leave: 0, total_trips: 2 },
-          drivers: [card(1, { state: 'sedang_jalan', current: overdue, running_count: 1, open_bookings_count: 1 }), card(2)],
+          drivers: [
+            card(1, {
+              state: 'sedang_jalan',
+              current: overdue,
+              running_count: 1,
+              open_bookings_count: 1,
+              next: booking({ id: 5, requester_name: 'Rudi', start_at: '2026-11-24T15:00:00+07:00', end_at: '2026-11-24T16:00:00+07:00' }),
+              trips: [overdue],
+              trip_total: 1,
+            }),
+            card(2),
+            card(3, { state: 'cuti' }),
+          ],
           timeline: { start_date: '2026-11-24', end_date: '2026-11-24', items: [{ driver_id: 1, bookings: [overdue] }, { driver_id: 2, bookings: [] }] },
         }),
       ),
@@ -48,13 +60,27 @@ describe('Dashboard (S1)', () => {
     // Judul halaman adalah tanggal hari ini; tanpa sesi admin tidak ada nama di barisnya.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('24 November 2026')
     expect(screen.queryByText('Alvin')).not.toBeInTheDocument()
-    // Kartu: Total Trip Hari Ini paling kiri, judul Title Case.
+    // Kartu: Total Perjalanan Hari Ini paling kiri, judul Title Case.
     const summary = screen.getByText('Sedang Jalan', { selector: 'dt' }).closest('dl')!
-    expect(within(summary).getAllByRole('term').map((t) => t.textContent)).toEqual(['Total Trip Hari Ini', 'Sedang Jalan', 'Standby', 'Cuti'])
+    expect(within(summary).getAllByRole('term').map((t) => t.textContent)).toEqual(['Total Perjalanan Hari Ini', 'Sedang Jalan', 'Standby', 'Cuti'])
     expect(summary.querySelectorAll('dt svg')).toHaveLength(4)
     expect(screen.getAllByText('Melewati Jam Selesai').length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Jadwal driver per jam' })).toBeInTheDocument()
+    // Bagian Driver: judul, lalu jumlah driver aktif sebagai deskripsi.
+    expect(screen.getByRole('heading', { name: 'Driver', level: 2 })).toBeInTheDocument()
+    expect(screen.getByText('3 Driver Aktif')).toBeInTheDocument()
+    // Kartu: Berikutnya memakai nama pemesan, jumlah memakai kata perjalanan, kartu Cuti tanpa hitungan.
+    expect(screen.getByText('15:00 · Rudi')).toBeInTheDocument()
+    expect(screen.getByText('1 perjalanan')).toBeInTheDocument()
+    expect(screen.getByText('0 perjalanan')).toBeInTheDocument()
+    expect(screen.getByText('Tidak bisa dipesan selama Cuti')).toBeInTheDocument()
+    expect(screen.queryByText(/booking belum selesai/)).not.toBeInTheDocument()
+    // Garis waktu memakai Sedang Jalan di legenda dan menampilkan label 24:00.
+    expect(within(screen.getByRole('list', { name: 'Keterangan warna' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Sedang Jalan', 'Terjadwal', 'Selesai', 'Melewati Jam Selesai',
+    ])
+    expect(screen.getByText('24:00')).toBeInTheDocument()
     // Riwayat terbaru dan pemilih tanggal sudah tidak ada.
     expect(screen.queryByRole('heading', { name: /Riwayat terbaru/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Lihat semua riwayat' })).not.toBeInTheDocument()
@@ -62,12 +88,6 @@ describe('Dashboard (S1)', () => {
     expect(String(api.mock.calls[0][0])).toBe('/api/public/dashboard')
   })
 
-  it('shows the admin name beside the date when signed in', async () => {
-    authState = { status: 'admin', admin: { display_name: 'Alvin' } }
-    stubApi(() => json(dashboard()))
-    renderAt()
-    expect(await screen.findByText('Alvin')).toBeInTheDocument()
-  })
 
   it('shows the error panel on first-load failure and recovers via Coba lagi', async () => {
     const user = userEvent.setup()
@@ -99,17 +119,15 @@ describe('Dashboard (S1)', () => {
     expect(await screen.findByText(/Driver yang aktif akan tampil di sini/)).toBeInTheDocument()
   })
 
-  it('opens S2 from a driver card', async () => {
+  it('opens Detail Driver from a driver card using the card trips, without another request', async () => {
     const user = userEvent.setup()
     const d = driver(1, 'Agus Prasetyo')
-    stubApi((url) =>
-      url.includes('open-bookings')
-        ? json({ driver: d, bookings: [booking({ id: 1, destination: 'Halim' })] })
-        : json(dashboard({ drivers: [{ ...card(1), driver: d }] })),
+    const api = stubApi(() =>
+      json(dashboard({ drivers: [{ ...card(1), driver: d, trips: [booking({ id: 1, destination: 'Halim' })], trip_total: 1 }] })),
     )
     renderAt()
     await user.click(await screen.findByRole('button', { name: /Agus Prasetyo/ }))
-    expect(await screen.findByRole('dialog', { name: 'Rincian Agus Prasetyo' })).toBeInTheDocument()
-    expect(await screen.findByText('Tujuan: Halim')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Detail Driver' })).toHaveTextContent('Tujuan: Halim')
+    expect(api.mock.calls.every(([url]) => String(url) === '/api/public/dashboard')).toBe(true)
   })
 })
