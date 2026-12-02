@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { TimelineBar as BarData } from '../lib/timeline'
 import { bookingTimeLabel } from '../lib/format'
-import { Icon, type IconName } from './Icon'
+import { Icon } from './Icon'
 
 const STATUS_TEXT = {
   berjalan: 'Berjalan',
@@ -9,13 +9,6 @@ const STATUS_TEXT = {
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',
 } as const
-
-const STATUS_ICON: Record<keyof typeof STATUS_TEXT, IconName> = {
-  berjalan: 'running',
-  terjadwal: 'scheduled',
-  selesai: 'done',
-  dibatalkan: 'cancelled',
-}
 
 export function TimelineBar({
   bar,
@@ -40,7 +33,11 @@ export function TimelineBar({
   const overrunPct =
     booking.overdue && nowPct !== null ? Math.max(0, nowPct - (bar.leftPct + bar.widthPct)) : 0
 
-  const style: CSSProperties = { left: `${bar.leftPct}%`, width: `${bar.widthPct}%` }
+  // Jarak sama di semua sisi (ARD 16, butir 30): batang tidak menempel ke ujung kiri atau kanan garis waktu.
+  const style: CSSProperties = {
+    left: `calc(${bar.leftPct}% + var(--tl-inset))`,
+    width: `calc(${bar.widthPct}% - 2 * var(--tl-inset))`,
+  }
   const classes = [
     'tl-bar',
     `tl-bar--${status}`,
@@ -60,7 +57,6 @@ export function TimelineBar({
         onClick={(event) => onOpen(booking.driver.id, event.currentTarget)}
       >
         <span className="tl-bar__title">
-          <Icon name={STATUS_ICON[status]} size={12} />
           <span>{booking.destination}</span>
         </span>
         <span className="tl-bar__meta">
@@ -71,11 +67,11 @@ export function TimelineBar({
         <span
           className="tl-overrun"
           aria-hidden="true"
-          style={{ left: `${bar.leftPct + bar.widthPct}%`, width: `${overrunPct}%` }}
+          style={{ left: `calc(${bar.leftPct + bar.widthPct}% - var(--tl-inset))`, width: `${overrunPct}%` }}
         />
       )}
       {booking.overdue && (
-        <span className="tl-flag" aria-hidden="true" style={{ left: `calc(${bar.leftPct + bar.widthPct + overrunPct}% - 10px)` }}>
+        <span className="tl-flag" aria-hidden="true" style={{ left: `calc(${bar.leftPct + bar.widthPct + overrunPct}% - 10px - var(--tl-inset))` }}>
           <Icon name="overdue" size={14} />
         </span>
       )}

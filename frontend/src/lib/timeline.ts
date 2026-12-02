@@ -1,12 +1,14 @@
 import type { PublicBooking } from '../api/types'
-import { DEFAULT_HOUR_END, DEFAULT_HOUR_START } from '../config'
+import { TIMELINE_END_HOUR, TIMELINE_START_HOUR } from '../config'
 import { inclusiveDays, wibParts } from './date'
 
 export interface TimelineBar {
   booking: PublicBooking
   leftPct: number
   widthPct: number
+  /** Dimulai sebelum jendela jam atau sebelum hari ini. */
   clippedStart: boolean
+  /** Berlanjut melewati jendela jam, hari ini, atau tanpa jam selesai. */
   clippedEnd: boolean
   /** "Hari ke-N dari M" for bookings spanning more than one day, else null. */
   dayInfo: { day: number; of: number } | null
@@ -38,26 +40,18 @@ const DAY_MINUTES = 24 * 60
 
 function clipToDay(booking: PublicBooking, date: string): Clipped | null {
   const start = wibParts(booking.start_at)
-  const end = wibParts(booking.end_at)
-  if (end.date < date || start.date > date) return null
+  // Tanpa jam selesai booking terus berjalan: batangnya sampai ujung kanan dengan penanda terbuka.
+  const end = booking.end_at === null ? null : wibParts(booking.end_at)
+  const endDate = end?.date ?? null
+  if ((endDate !== null && endDate < date) || start.date > date) return null
   const clippedStart = start.date < date
-  const clippedEnd = end.date > date
+  const clippedEnd = end === null || end.date > date
   const from = clippedStart ? 0 : start.minutes
-  const to = clippedEnd ? DAY_MINUTES : end.minutes
+  const to = clippedEnd ? DAY_MINUTES : end!.minutes
   if (to <= from && !clippedStart && !clippedEnd) return null
-  const total = inclusiveDays(start.date, end.date)
+  const total = endDate === null ? 1 : inclusiveDays(start.date, endDate)
   const dayInfo = total > 1 ? { day: inclusiveDays(start.date, date), of: total } : null
   return { booking, from, to, clippedStart, clippedEnd, dayInfo }
-}
-
-export function hourWindow(clipped: Clipped[]): { startHour: number; endHour: number } {
-  let startHour = DEFAULT_HOUR_START
-  let endHour = DEFAULT_HOUR_END
-  for (const c of clipped) {
-    if (!c.clippedStart) startHour = Math.min(startHour, Math.floor(c.from / 60))
-    if (!c.clippedEnd) endHour = Math.max(endHour, Math.ceil(c.to / 60))
-  }
-  return { startHour, endHour }
 }
 
 function packLanes(bars: Clipped[]): Clipped[][] {
@@ -82,27 +76,30 @@ export function layoutTimeline(
   date: string,
   nowIso: string | null,
 ): TimelineLayout {
+  const startHour = TIMELINE_START_HOUR
+  const endHour = TIMELINE_END_HOUR
+  const windowStart = startHour * 60
+  const windowEnd = endHour * 60
+  const windowSpan = windowEnd - windowStart
+
   const perDriver = items.map((item) => ({
     driverId: item.driver_id,
     clipped: item.bookings.flatMap((b) => {
       const c = clipToDay(b, date)
-      return c ? [c] : []
+      // Booking sepenuhnya di luar jendela jam tidak punya batang.
+      return c && c.to > windowStart && c.from < windowEnd ? [c] : []
     }),
   }))
 
-  const { startHour, endHour } = hourWindow(perDriver.flatMap((d) => d.clipped))
-  const windowStart = startHour * 60
-  const windowSpan = (endHour - startHour) * 60
-
   const toBar = (c: Clipped): TimelineBar => {
     const from = Math.max(c.from, windowStart)
-    const to = Math.min(c.to, endHour * 60)
+    const to = Math.min(c.to, windowEnd)
     return {
       booking: c.booking,
       leftPct: ((from - windowStart) / windowSpan) * 100,
       widthPct: (Math.max(to - from, 0) / windowSpan) * 100,
-      clippedStart: c.clippedStart,
-      clippedEnd: c.clippedEnd,
+      clippedStart: c.clippedStart || c.from < windowStart,
+      clippedEnd: c.clippedEnd || c.to > windowEnd,
       dayInfo: c.dayInfo,
     }
   }
@@ -110,7 +107,7 @@ export function layoutTimeline(
   let nowPct: number | null = null
   if (nowIso) {
     const now = wibParts(nowIso)
-    if (now.date === date && now.minutes >= windowStart && now.minutes <= endHour * 60) {
+    if (now.date === date && now.minutes >= windowStart && now.minutes <= windowEnd) {
       nowPct = ((now.minutes - windowStart) / windowSpan) * 100
     }
   }

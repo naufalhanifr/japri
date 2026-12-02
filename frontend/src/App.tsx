@@ -22,7 +22,7 @@ export function App() {
         <ErrorBoundary key={pathname}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/riwayat" element={<Riwayat />} />
+            <Route path="/riwayat" element={<RequireAdmin anonymousTo="/"><Riwayat /></RequireAdmin>} />
             <Route path="/login" element={<Masuk />} />
             <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminBookings /></RequireAdmin>} />

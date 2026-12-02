@@ -5,15 +5,13 @@ import { Button, ButtonLink } from './Button'
 import { Icon } from './Icon'
 import { useToast } from './Toast'
 
-const PUBLIC_LINKS = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/riwayat', label: 'Riwayat', end: false },
-]
+// Riwayat hanya untuk admin (ARD bagian 16, D5).
+const PUBLIC_LINKS = [{ to: '/', label: 'Dashboard', end: true }]
 
 const ADMIN_LINKS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/admin/booking', label: 'Booking', end: false },
-  { to: '/admin/driver', label: 'Kelola driver', end: false },
+  { to: '/admin/driver', label: 'Kelola Driver', end: false },
   { to: '/riwayat', label: 'Riwayat', end: false },
 ]
 
@@ -63,38 +61,40 @@ export function Header() {
   return (
     <header className={admin ? 'site-header site-header--admin' : 'site-header'}>
       <div className="site-header__bar">
-        <div className="site-header__lead">
-          <NavLink to="/" className="site-header__brand">Jadwal Driver</NavLink>
-        </div>
+        <NavLink to="/" className="site-header__brand">
+          <img className="site-header__logo" src="/favicon.svg" alt="" width="36" height="36" />
+          <span className="site-header__brand-text">
+            <span className="site-header__name">JAPRI</span>
+            <span className="site-header__tagline">Jadwal Pemakaian dan Riwayat Pengemudi</span>
+          </span>
+        </NavLink>
         <button
           ref={buttonRef}
           type="button"
           className="site-header__menu-button"
           aria-expanded={open}
           aria-controls={menuId}
+          aria-label="Menu"
           onClick={() => setOpen((v) => !v)}
         >
           <Icon name={open ? 'close' : 'menu'} size={20} />
-          <span>Menu</span>
         </button>
         <nav id={menuId} className={`site-header__nav${open ? ' is-open' : ''}`} aria-label="Menu utama">
-          {links.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end} className="site-header__link">
-              {link.label}
-            </NavLink>
-          ))}
+          <div className="site-header__links">
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end} className="site-header__link">
+                {link.label}
+              </NavLink>
+            ))}
+          </div>
           {admin && (
-            <>
-              <span className="site-header__who">{admin.display_name}</span>
-              <Button className="site-header__logout" onClick={onLogout} disabled={leaving}>
-                <Icon name="logout" size={16} />
-                Keluar
-              </Button>
-            </>
+            <Button className="site-header__logout" onClick={onLogout} disabled={leaving}>
+              Keluar
+            </Button>
           )}
           {showLogin && (
             <ButtonLink to="/login" className="site-header__login">
-              Login Admin
+              Login
             </ButtonLink>
           )}
         </nav>

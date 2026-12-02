@@ -2,6 +2,6 @@ import { useEffect } from 'react'
 
 export function usePageTitle(title: string | null) {
   useEffect(() => {
-    document.title = title ? `${title} · Jadwal Driver` : 'Jadwal Driver'
+    document.title = title ? `${title} · JAPRI` : 'JAPRI'
   }, [title])
 }

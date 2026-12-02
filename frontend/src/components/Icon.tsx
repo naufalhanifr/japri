@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
-  | 'link' | 'blocked' | 'car' | 'chevron' | 'trip'
+  | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -67,6 +67,20 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <circle cx="4" cy="12" r="1.6" {...LINE} strokeWidth={1.4} />
       <circle cx="12" cy="4" r="1.6" {...LINE} strokeWidth={1.4} />
       <path d="M5.6 12H10a2 2 0 0 0 0-4H6a2 2 0 0 1 0-4h4.4" {...LINE} strokeWidth={1.4} />
+    </>
+  ),
+  'user-check': (
+    <>
+      <circle cx="6" cy="5" r="2.4" {...LINE} strokeWidth={1.4} />
+      <path d="M1.8 13.5v-.8A3.2 3.2 0 0 1 5 9.5h2a3.2 3.2 0 0 1 3.2 3.2v.8" {...LINE} strokeWidth={1.4} />
+      <path d="M10.8 6.8l1.3 1.3 2.4-2.6" {...LINE} strokeWidth={1.4} />
+    </>
+  ),
+  'calendar-x': (
+    <>
+      <path d="M2.5 3.8h11v9.7h-11z" {...LINE} strokeWidth={1.4} />
+      <path d="M2.5 6.8h11M5.2 2v2.8M10.8 2v2.8" {...LINE} strokeWidth={1.4} />
+      <path d="M6.4 8.8l3.2 3.2M9.6 8.8l-3.2 3.2" {...LINE} strokeWidth={1.4} />
     </>
   ),
   link: (
