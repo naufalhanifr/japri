@@ -720,6 +720,10 @@ button.driver-card:hover {
   max-width: 72ch;
 }
 
+.page__lead--wide {
+  max-width: none;
+}
+
 .filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

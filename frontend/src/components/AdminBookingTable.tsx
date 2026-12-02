@@ -13,7 +13,7 @@ function statusKinds(booking: AdminBooking): StatusKind[] {
 }
 
 // Tabel booking admin untuk Jadwal Hari Ini dan Riwayat Booking. Warna teks baris sama untuk semua status (butir 7).
-// `history`: kolom Tanggal dan istilah status Riwayat (Booking, Sedang Jalan).
+// `history`: kolom Tanggal, driver sebagai baris kedua Pemesan (E6), dan istilah status Riwayat (Booking, Sedang Jalan).
 export function AdminBookingTable({
   bookings,
   now,
@@ -33,11 +33,10 @@ export function AdminBookingTable({
         <thead>
           <tr>
             {history && <th scope="col">Tanggal</th>}
-            {!history && <th scope="col">Jam</th>}
-            <th scope="col">Driver</th>
+            <th scope="col">Jam</th>
+            {!history && <th scope="col">Driver</th>}
             <th scope="col">Pemesan</th>
             <th scope="col">Tujuan</th>
-            {history && <th scope="col">Jam</th>}
             <th scope="col">Status</th>
             <th scope="col">Aksi</th>
           </tr>
@@ -52,12 +51,16 @@ export function AdminBookingTable({
             const time = <td data-label="Jam" className="booking-table__time">{bookingTimeRange(booking)}</td>
             return (
               <tr key={booking.id} className={overdue ? 'is-overdue' : undefined}>
-                {!history && time}
                 {history && <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>}
-                <td data-label="Driver">{booking.driver.name}</td>
+                {time}
+                {!history && <td data-label="Driver">{booking.driver.name}</td>}
                 <td data-label="Pemesan">
                   {booking.requester_name}
-                  <span className="booking-table__sub"><span className="booking-table__division-word">Divisi </span>{booking.division}</span>
+                  {history ? (
+                    <span className="booking-table__sub">{booking.driver.name}</span>
+                  ) : (
+                    <span className="booking-table__sub"><span className="booking-table__division-word">Divisi </span>{booking.division}</span>
+                  )}
                 </td>
                 <td data-label="Tujuan">
                   {booking.destination}
@@ -69,7 +72,6 @@ export function AdminBookingTable({
                   )}
                   {cancelled?.reason && <span className="booking-table__sub">Alasan: {cancelled.reason}</span>}
                 </td>
-                {history && time}
                 <td data-label="Status">
                   <span className="booking-table__badges">
                     {statusKinds(booking).map((kind) => (

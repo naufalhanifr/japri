@@ -85,20 +85,20 @@ describe('Jadwal booking (S5)', () => {
     renderAt()
     expect(await screen.findByText('3 booking · urut jam mulai')).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah'])
+    expect(within(rows[0]).getByText('Tidak ada aksi')).toBeInTheDocument()
     expect(within(rows[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Batalkan', 'Tandai selesai'])
     expect(within(rows[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
   })
 
-  it('asks for the first page of ten, soonest first, and shows the empty state', async () => {
+  it('asks for the first page of ten, newest first, and shows the empty state', async () => {
     const calls = stubApi({})
     renderAt()
     expect(await screen.findByText('Belum Ada Jadwal Hari Ini')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     const query = calls.find((c) => c.pathname === '/api/admin/bookings')!.searchParams
-    expect([query.get('page'), query.get('page_size'), query.get('order'), query.get('date')]).toEqual(['1', '10', 'asc', null])
+    expect([query.get('page'), query.get('page_size'), query.get('order'), query.get('date')]).toEqual(['1', '10', 'desc', null])
     expect(screen.queryByRole('button', { name: /tanggal/i })).not.toBeInTheDocument()
   })
 
@@ -282,14 +282,12 @@ describe('Ubah booking (S6)', () => {
     expect(calls.patches).toEqual([{ path: '/api/admin/bookings/5', body: { destination: 'Bandara Halim' } }])
   })
 
-  it('warns that a finished booking stays finished and keeps a driver who went on leave', async () => {
-    stubApi({ drivers: [budi], bookings: () => page([{ ...sari, status: 'selesai', driver: { id: 9, name: 'Rahmat Hidayat', vehicle_type: 'Avanza', vehicle_plate: 'B 2 X', is_active: true } }]) })
+  it('keeps a driver who went on leave in the form of an existing booking', async () => {
+    stubApi({ drivers: [budi], bookings: () => page([{ ...sari, status: 'terjadwal', driver: { id: 9, name: 'Rahmat Hidayat', vehicle_type: 'Avanza', vehicle_plate: 'B 2 X', is_active: true } }]) })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Rahmat Hidayat/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
-    expect(within(dialog).getByText('Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.')).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Rahmat Hidayat')
-    expect(within(dialog).getByText('Booking selesai diperbarui')).toBeInTheDocument()
   })
 })
 

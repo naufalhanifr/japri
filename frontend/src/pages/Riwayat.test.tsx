@@ -83,7 +83,7 @@ describe('Riwayat Booking', () => {
     })
     renderAt()
     expect(await screen.findByText('4 booking · terbaru di atas')).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Aksi' })).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Tanggal', 'Jam', 'Pemesan', 'Tujuan', 'Status', 'Aksi'])
     const rows = screen.getAllByRole('row').slice(1)
     expect(within(rows[0]).getByText('Booking')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
@@ -92,6 +92,7 @@ describe('Riwayat Booking', () => {
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
     expect(within(rows[3]).getByText('Menunggu Konfirmasi')).toBeInTheDocument()
     expect(within(rows[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Batalkan'])
+    expect(within(rows[0]).getByText('Budi Santoso')).toBeInTheDocument()
     expect(screen.queryByText(/\+62|08\d{8}/)).not.toBeInTheDocument()
   })
 

@@ -415,7 +415,6 @@
 }
 
 .booking-table__time {
-  font-weight: var(--jp-weight-medium);
   font-variant-numeric: tabular-nums;
   min-width: 104px;
 }

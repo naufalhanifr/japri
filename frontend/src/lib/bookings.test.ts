@@ -9,7 +9,7 @@ const m = (overrides: Partial<TelegramMessage>) =>
 describe('bookingActions', () => {
   it('follows S5', () => {
     expect(bookingActions(b({ status: 'dibatalkan' }))).toEqual([])
-    expect(bookingActions(b({ status: 'selesai' }))).toEqual(['edit'])
+    expect(bookingActions(b({ status: 'selesai' }))).toEqual([])
     expect(bookingActions(b({ status: 'berjalan' }))).toEqual(['edit', 'cancel', 'complete'])
     expect(bookingActions(b({ status: 'terjadwal' }))).toEqual(['edit', 'cancel'])
     expect(bookingActions(b({ status: 'menunggu_konfirmasi' }))).toEqual(['edit', 'cancel'])

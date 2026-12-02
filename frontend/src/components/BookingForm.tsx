@@ -175,20 +175,16 @@ export function BookingForm({
 
   // Pratinjau mengikuti pesan server: ganti driver berarti "Jadwal baru" untuk driver baru (03 API, PATCH booking).
   const driverChanged = original !== null && values.driver_id !== original.driver_id
-  const doneUpdated = booking?.status === 'selesai' && !driverChanged
   const changed = original && !driverChanged ? changeLabels(changedBookingFields(values, original)) : []
   // Booking baru dan booking yang pindah driver meminta /oke driver; booking menunggu konfirmasi yang diubah juga (messages.py).
   const asksConfirm = !booking || driverChanged || booking.status === 'menunggu_konfirmasi'
   const previewTitle = !booking || driverChanged
     ? 'Jadwal baru, mohon konfirmasi'
-    : doneUpdated
-      ? 'Booking selesai diperbarui'
-      : asksConfirm
-        ? 'Jadwal diubah, mohon konfirmasi'
-        : 'Jadwal diubah'
+    : asksConfirm
+      ? 'Jadwal diubah, mohon konfirmasi'
+      : 'Jadwal diubah'
   const previewExtra = [
     ...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []),
-    ...(doneUpdated ? ['Booking ini sudah berstatus Selesai.'] : []),
     ...(asksConfirm ? ['Balas /oke untuk menerima jadwal ini.'] : []),
   ]
   // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
@@ -225,9 +221,6 @@ export function BookingForm({
             <Banner tone="danger" title="Booking belum tersimpan">Booking belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
           ))}
         {booking && conflictBanner}
-        {booking?.status === 'selesai' && (
-          <Banner tone="info" title="Booking ini sudah Selesai">Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.</Banner>
-        )}
 
         <Field label="Driver" htmlFor={id('driver_id')}>
           <SelectField
