@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="48" viewBox="0 0 190 48" role="img" aria-label="JAPRI">
+  <rect width="48" height="48" rx="12" fill="#171717"/>
+  <path d="M31 11v17a8 8 0 0 1-16 0" fill="none" stroke="#FAFAFA" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="15" cy="13" r="3.25" fill="#FAFAFA"/>
+  <g fill="none" stroke="#0A0A0A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M74 12v14a7 7 0 0 1-7 7h-1"/>
+    <path d="M82 36l8-24 8 24M85 28h10"/>
+    <path d="M108 36V12h8a6.5 6.5 0 0 1 0 13h-8"/>
+    <path d="M130 36V12h8a6.5 6.5 0 0 1 0 13h-8M138 25l8 11"/>
+    <path d="M158 12v24"/>
+  </g>
+</svg>
