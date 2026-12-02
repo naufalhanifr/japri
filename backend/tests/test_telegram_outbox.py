@@ -50,15 +50,16 @@ def test_edit_sends_update_and_no_change_edit_sends_nothing(setup, tapp, tg, con
     assert "Tujuan" in text.split("Berubah:")[1] and "Jadwal" in text.split("Berubah:")[1]
 
 
-def test_editing_completed_booking_sends_update_message(setup, tapp, tg, conn, clock):
+def test_editing_completed_booking_is_refused_and_sends_nothing(setup, tapp, tg, conn, clock):
     (client, csrf), driver, division_id = setup
     booking = make_booking((client, csrf), driver["id"], division_id, start_time="09:00", end_time="11:00")["booking"]
     assert client.post(f"/api/admin/bookings/{booking['id']}/complete", headers=hdr(csrf)).status_code == 200
-    r = client.patch(f"/api/admin/bookings/{booking['id']}", json={"destination": "Kantor Cabang"}, headers=hdr(csrf))
-    assert r.status_code == 200
     flush(tapp)
-    texts = [m["text"] for m in tg.sent]
-    assert any("Booking selesai diperbarui" in t and "Kantor Cabang" in t for t in texts)
+    sent = len(tg.sent)
+    r = client.patch(f"/api/admin/bookings/{booking['id']}", json={"destination": "Kantor Cabang"}, headers=hdr(csrf))
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "booking_completed")
+    flush(tapp)
+    assert len(tg.sent) == sent
 
 
 def test_admin_complete_sends_message_to_driver(setup, tapp, tg):

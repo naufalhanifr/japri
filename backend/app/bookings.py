@@ -274,11 +274,15 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web", 
 
 
 def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
-    """Edit parsial. Tidak pernah mengubah status. Tanpa perubahan nilai: tanpa audit dan tanpa pesan."""
+    """Edit parsial. Tidak pernah mengubah status. Tanpa perubahan nilai: tanpa audit dan tanpa pesan.
+    Booking Selesai dan Dibatalkan ditolak untuk semua field."""
     with transaction(conn):
         row = _get(conn, booking_id)
         if row["status"] == "cancelled":
             raise AppError(409, "booking_cancelled", "Booking yang dibatalkan tidak bisa diubah.")
+        if row["status"] == "completed":
+            # Selesai tidak bisa diubah sama sekali (ARD 17, E1), bahkan tanpa perubahan nilai atau dengan body kosong.
+            raise AppError(409, "booking_completed", "Booking yang sudah selesai tidak bisa diubah.")
         before = _snapshot(row)
         after = dict(before)
         after.update({k: changes[k] for k in _EDITABLE if k in changes})
@@ -302,8 +306,6 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
                 divisions.require_active(conn, after["division_id"])
             driver_changed = after["driver_id"] != before["driver_id"]
             if driver_changed:
-                if row["status"] == "completed":
-                    raise AppError(409, "booking_completed", "Booking yang sudah selesai tidak bisa berganti driver.")
                 _require_bookable_driver(conn, after["driver_id"])
                 # Driver baru harus menerima sendiri (default Q3): booking kembali menunggu konfirmasi.
                 after["status"], after["ack_at"] = "pending", None

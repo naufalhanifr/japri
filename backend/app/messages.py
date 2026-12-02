@@ -92,8 +92,6 @@ def private_text(kind, booking, changed=()):
         return _lines("Booking ditandai selesai oleh admin", booking)
     labels = list(dict.fromkeys(FIELD_LABELS[f] for f in changed if f in FIELD_LABELS))
     extra = [f"Berubah: {', '.join(labels)}"] if labels else []
-    if booking["status"] == "completed":
-        return _lines("Booking selesai diperbarui", booking, extra + ["Booking ini sudah berstatus Selesai."])
     if booking["status"] == "pending":
         return _lines("Jadwal diubah, mohon konfirmasi", booking, [ASK_OKE], lead=extra)
     return _lines("Jadwal diubah", booking, extra)

@@ -419,12 +419,43 @@ def test_edit_without_change_writes_nothing(session, conn, driver, division_id, 
     assert len(audit_rows(conn)) == 1 and notifier.calls == []
 
 
-def test_edit_completed_keeps_status_cancelled_is_rejected(session, driver, division_id):
+COMPLETED_PATCHES = [
+    {"requester_name": "Rina"},
+    {"division_id": "OTHER"},
+    {"destination": "Revisi"},
+    {"notes": "Catatan baru"},
+    {"notes": None},
+    {"schedule_type": "full_day"},
+    {"start_date": "2026-11-24", "end_date": "2026-11-24"},
+    {"start_date": "2026-11-23"},
+    {"start_time": "08:00"},
+    {"end_time": "11:30"},
+    {"end_date": None, "end_time": None},
+    {"driver_id": "OTHER"},
+    {"destination": "Bandara Halim"},  # nilai sama dengan yang tersimpan
+    {},
+]
+
+
+@pytest.mark.parametrize("patch", COMPLETED_PATCHES, ids=lambda p: ",".join(p) or "kosong")
+def test_completed_booking_rejects_every_field(session, conn, notifier, driver, division_id, patch):
     client, csrf = session
-    done = make_booking(session, driver["id"], division_id, **RUNNING)["booking"]
+    other_div = conn.execute("INSERT INTO division (name) VALUES ('Divisi Uji')").lastrowid
+    other_driver = make_driver(session, name="Lain", vehicle_plate="B 8 Z")
+    link_driver(conn, other_driver["id"], chat_id=7003)
+    done = make_booking(session, driver["id"], division_id, start_time="08:00", end_time="09:00")["booking"]
     client.post(f"/api/admin/bookings/{done['id']}/complete", headers=hdr(csrf))
-    r = client.patch(f"/api/admin/bookings/{done['id']}", json={"destination": "Revisi"}, headers=hdr(csrf))
-    assert r.status_code == 200 and (r.json()["booking"]["status"], r.json()["booking"]["destination"]) == ("selesai", "Revisi")
+    body = {k: {"OTHER": other_div if k == "division_id" else other_driver["id"]}.get(v, v) for k, v in patch.items()}
+    before = conn.execute("SELECT * FROM booking WHERE id = ?", (done["id"],)).fetchone()
+    audits, calls = len(audit_rows(conn)), len(notifier.calls)
+    r = client.patch(f"/api/admin/bookings/{done['id']}", json=body, headers=hdr(csrf))
+    assert error(r) == (409, "booking_completed")
+    assert tuple(conn.execute("SELECT * FROM booking WHERE id = ?", (done["id"],)).fetchone()) == tuple(before)
+    assert len(audit_rows(conn)) == audits and len(notifier.calls) == calls
+
+
+def test_cancelled_booking_and_unknown_booking_are_still_rejected(session, driver, division_id):
+    client, csrf = session
     gone = make_booking(session, driver["id"], division_id)["booking"]
     client.post(f"/api/admin/bookings/{gone['id']}/cancel", headers=hdr(csrf))
     r = client.patch(f"/api/admin/bookings/{gone['id']}", json={"destination": "Revisi"}, headers=hdr(csrf))
