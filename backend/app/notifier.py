@@ -1,7 +1,8 @@
 from . import bookings, messages
 from .timeutil import to_db
 
-_GROUP_KINDS = ("booking_created", "booking_updated", "booking_cancelled")
+# Hanya tiga pesan yang masuk grup (ADR-010, default Q7): jawaban driver. Selebihnya ke chat privat driver.
+_GROUP_KINDS = ("booking_confirmed", "booking_cancelled_by_driver", "booking_completed_by_driver")
 
 
 class NullNotifier:
@@ -29,14 +30,9 @@ class OutboxNotifier:
         link = conn.execute(
             "SELECT telegram_chat_id, telegram_user_id FROM driver_telegram_link WHERE driver_id = ?", (driver_id,)
         ).fetchone()
-        to_group = kind == "booking_confirmed" or (
-            kind in _GROUP_KINDS and row["source"] == "telegram_group" and row["ack_at"] is None
-        )
+        to_group = kind in _GROUP_KINDS
         if to_group:
-            # Ganti driver pada booking yang belum dikonfirmasi: pengumuman baru untuk driver baru sudah cukup.
-            if kind == "booking_cancelled" and driver_id != row["driver_id"]:
-                return None
-            text = messages.group_text(kind, row, link["telegram_user_id"] if link else None)
+            text = messages.group_text(kind, row)
             chat_id, error = self.group_chat_id, "group_not_set"
         else:
             text = messages.private_text(kind, row, changed or ())

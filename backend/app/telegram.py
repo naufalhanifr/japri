@@ -10,7 +10,10 @@ _CODE_BY_STATUS = {400: "bad_request", 403: "forbidden", 429: "rate_limited"}
 ALLOWED_UPDATES = ["message", "callback_query"]
 COMMANDS = [
     {"command": "selesai", "description": "Tutup booking yang sedang berjalan"},
-    {"command": "oke", "description": "Konfirmasi booking dari grup"},
+    {"command": "oke", "description": "Terima booking baru"},
+    {"command": "cancel", "description": "Batalkan booking, tulis alasannya"},
+    {"command": "start", "description": "Hubungkan akun dengan kode"},
+    {"command": "help", "description": "Lihat perintah"},
 ]
 
 

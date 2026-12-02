@@ -9,7 +9,7 @@ from .timeutil import to_db
 log = logging.getLogger("japri.outbox")
 POLL_SECONDS = 2
 UPDATE_KEEP_DAYS = 7
-_STALE_KINDS = ("booking_created", "booking_updated")
+_STALE_KINDS = ("booking_created", "booking_updated", "booking_confirm_request")
 
 
 def send_pending(conn, client, now):
@@ -24,7 +24,11 @@ def send_pending(conn, client, now):
         ).fetchone()
         if msg is None:
             continue
-        if msg["kind"] in _STALE_KINDS and msg["booking_status"] == "cancelled":
+        # Permintaan konfirmasi yang booking-nya sudah bukan pending tidak perlu dikirim (dibatalkan atau sudah /oke).
+        stale = msg["booking_status"] == "cancelled" or (
+            msg["kind"] == "booking_confirm_request" and msg["booking_status"] != "pending"
+        )
+        if msg["kind"] in _STALE_KINDS and stale:
             conn.execute("UPDATE telegram_message SET status = 'skipped' WHERE id = ?", (message_id,))
             continue
         stamp = to_db(now())

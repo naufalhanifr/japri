@@ -7,17 +7,20 @@ from datetime import date, datetime, time, timedelta
 from . import bookings, messages, telegram_link
 from .audit import Actor
 from .errors import AppError
-from .timeutil import WIB
+from .timeutil import WIB, to_db
 
 _COMMAND = re.compile(r"^/([A-Za-z0-9_]+)(?:@([A-Za-z0-9_]+))?(?:\s+(.*))?$", re.DOTALL)
 _CODE = re.compile(r"^[A-Za-z0-9_-]{%d}$" % telegram_link.CODE_LENGTH)
 _DONE_DATA = re.compile(r"^done:(\d{1,18})$")
-_RESERVED = ("start", "selesai", "help", "oke")
+_RESERVED = ("start", "selesai", "help", "oke", "cancel")
 _MAX_BUTTONS = 10
+_STATE_LABELS = {"completed": "Selesai", "cancelled": "Dibatalkan"}
 _MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "mei": 5, "jun": 6, "jul": 7, "agu": 8, "ags": 8, "agt": 8,
            "sep": 9, "okt": 10, "nov": 11, "des": 12}
+# Jam selesai boleh dihilangkan (`30 Okt 15:30`). Tanggal kedua tanpa jam selesai tidak cocok dan ditolak.
 _WHEN = re.compile(
-    r"^(?P<d1>.+?)\s+(?P<t1>\d{1,2}[:.]\d{2})\s*(?:-|–|—|s/d|sampai)\s*(?:(?P<d2>.+?)\s+)?(?P<t2>\d{1,2}[:.]\d{2})$",
+    r"^(?P<d1>.+?)\s+(?P<t1>\d{1,2}[:.]\d{2})"
+    r"(?:\s*(?:-|–|—|s/d|sampai)\s*(?:(?P<d2>.+?)\s+)?(?P<t2>\d{1,2}[:.]\d{2}))?$",
     re.IGNORECASE,
 )
 _BOOKING_ERRORS = {
@@ -102,6 +105,10 @@ def _private(ctx, msg, chat_id, sender):
             _link(ctx, chat_id, sender, text)
     elif cmd == "selesai" or text.lower() == "selesai":
         _selesai(ctx, driver, chat_id)
+    elif cmd == "oke":
+        _oke(ctx, msg, chat_id, driver)
+    elif cmd == "cancel":
+        _cancel(ctx, msg, chat_id, driver, arg)
     else:
         ctx.send(chat_id, messages.HELP)
 
@@ -144,9 +151,10 @@ def _close(ctx, driver, chat_id, booking_id):
             ctx.send(chat_id, messages.DONE_UNKNOWN)
         elif exc.code == "booking_not_started":
             ctx.send(chat_id, messages.DONE_NOT_STARTED)
+        elif row["status"] == "pending":
+            ctx.send(chat_id, messages.DONE_PENDING)
         else:
-            state = {"completed": "Selesai", "cancelled": "Dibatalkan"}.get(row["status"], "belum dikonfirmasi")
-            ctx.send(chat_id, messages.DONE_ALREADY.format(state=state))
+            ctx.send(chat_id, messages.DONE_ALREADY.format(state=_STATE_LABELS.get(row["status"], "Selesai")))
         return
     ctx.send(chat_id, messages.done_text(bookings._get(ctx.conn, booking_id)))
 
@@ -171,7 +179,7 @@ def _group(ctx, msg, chat_id, user_id):
     if cmd is None:
         return
     if cmd == "oke":
-        return _oke(ctx, msg, chat_id, user_id)
+        return ctx.send(chat_id, messages.OKE_GROUP)
     if cmd in _RESERVED:
         return
     admin = ctx.conn.execute(
@@ -196,14 +204,16 @@ def _group(ctx, msg, chat_id, user_id):
     except _Unreadable as exc:
         return ctx.send(chat_id, f"{_esc(str(exc))}\n{_esc(hint)}")
     try:
-        bookings.create(
+        created = bookings.create(
             ctx.conn, Actor.admin(admin["id"], admin["email"]), ctx.now, ctx.notifier, data,
             status="pending", source="telegram_group",
         )
     except AppError as exc:
         if exc.code == "booking_overlap":
             return ctx.send(chat_id, messages.GROUP_OVERLAP.format(name=_esc(driver["name"])))
-        ctx.send(chat_id, f"{_esc(_BOOKING_ERRORS.get(exc.code, exc.message))}\n{_esc(hint)}")
+        return ctx.send(chat_id, f"{_esc(_BOOKING_ERRORS.get(exc.code, exc.message))}\n{_esc(hint)}")
+    what = messages.summary(bookings._get(ctx.conn, created["booking"]["id"]))
+    ctx.send(chat_id, messages.GROUP_RECORDED.format(name=_esc(driver["name"]), what=what))
 
 
 def _esc(text):
@@ -237,6 +247,8 @@ def _parse_when(text, today):
     if not m:
         raise _Unreadable("Tanggal dan jam tidak terbaca.")
     start_date = _parse_date(m["d1"], today)
+    if m["t2"] is None:
+        return start_date, _parse_time(m["t1"]), None, None
     end_date = _parse_date(m["d2"], today) if m["d2"] else start_date
     return start_date, _parse_time(m["t1"]), end_date, _parse_time(m["t2"])
 
@@ -266,34 +278,76 @@ def _parse_date(text, today):
     raise _Unreadable("Tanggal tidak terbaca.")
 
 
-def _oke(ctx, msg, chat_id, user_id):
-    driver = _linked_driver(ctx.conn, user_id)
-    if driver is None:
-        return
-    booking = None
+def _replied_booking(ctx, msg, chat_id, driver):
+    """Booking dari pesan bot yang dibalas driver, atau None. Hanya pesan privat milik driver itu yang dihitung."""
     replied = _obj(msg.get("reply_to_message")).get("message_id")
-    if replied is not None:
-        hit = ctx.conn.execute(
-            "SELECT booking_id FROM telegram_message WHERE to_group = 1 AND chat_id = ? AND telegram_message_id = ? "
-            "AND kind IN ('booking_created', 'booking_updated')",
-            (chat_id, replied),
-        ).fetchone()
-        if hit:
-            booking = bookings._get(ctx.conn, hit["booking_id"])
+    if replied is None:
+        return None
+    hit = ctx.conn.execute(
+        "SELECT booking_id FROM telegram_message WHERE to_group = 0 AND chat_id = ? AND telegram_message_id = ? "
+        "AND driver_id = ? ORDER BY id DESC LIMIT 1",
+        (chat_id, replied, driver["id"]),
+    ).fetchone()
+    return bookings._get(ctx.conn, hit["booking_id"]) if hit else None
+
+
+def _oke(ctx, msg, chat_id, driver):
+    """/oke di chat privat (ADR-010). Hanya dari akun tertaut di chat tertautnya, dan hanya booking milik driver itu."""
+    if chat_id != driver["telegram_chat_id"]:
+        return
+    booking = _replied_booking(ctx, msg, chat_id, driver)
     if booking is None:
         pending = ctx.conn.execute(
             "SELECT id FROM booking WHERE driver_id = ? AND status = 'pending' ORDER BY id", (driver["id"],)
         ).fetchall()
         if not pending:
-            return ctx.send(chat_id, "Tidak ada booking yang menunggu konfirmasi.")
+            return ctx.send(chat_id, messages.OKE_NONE)
         if len(pending) > 1:
-            return ctx.send(chat_id, "Balas pesan booking yang dimaksud dengan /oke.")
+            return ctx.send(chat_id, messages.OKE_PICK)
         booking = bookings._get(ctx.conn, pending[0]["id"])
-    if booking["driver_id"] != driver["id"]:
-        return
     if booking["status"] == "cancelled":
-        return ctx.send(chat_id, "Booking ini sudah dibatalkan.")
+        return ctx.send(chat_id, messages.OKE_CANCELLED)
+    if booking["status"] != "pending":
+        return ctx.send(chat_id, messages.OKE_ALREADY)
     try:
-        bookings.confirm(ctx.conn, Actor.driver(driver["id"], driver["name"]), ctx.now, ctx.notifier, booking["id"])
+        bookings.confirm(
+            ctx.conn, Actor.driver(driver["id"], driver["name"]), ctx.now, ctx.notifier, booking["id"],
+            owner_driver_id=driver["id"],
+        )
     except AppError as exc:
-        ctx.send(chat_id, messages.OKE_OVERLAP if exc.code == "booking_overlap" else "Booking ini sudah dikonfirmasi.")
+        return ctx.send(chat_id, messages.OKE_OVERLAP if exc.code == "booking_overlap" else messages.OKE_ALREADY)
+    ctx.send(chat_id, messages.OKE_DONE.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))
+
+
+def _cancel(ctx, msg, chat_id, driver, arg):
+    """/cancel <alasan> di chat privat (ADR-012): hanya booking pending atau Terjadwal milik driver itu."""
+    if chat_id != driver["telegram_chat_id"]:
+        return
+    reason = (arg or "").strip()
+    if not reason:
+        return ctx.send(chat_id, messages.CANCEL_NEED_REASON)
+    if len(reason) > messages.CANCEL_REASON_MAX:
+        return ctx.send(chat_id, messages.CANCEL_TOO_LONG)
+    booking = _replied_booking(ctx, msg, chat_id, driver)
+    if booking is None:
+        rows = ctx.conn.execute(
+            "SELECT id FROM booking WHERE driver_id = ? AND (status = 'pending' OR (status = 'active' AND start_at > ?)) "
+            "ORDER BY start_at, id",
+            (driver["id"], to_db(ctx.now)),
+        ).fetchall()
+        if not rows:
+            return ctx.send(chat_id, messages.CANCEL_NONE)
+        if len(rows) > 1:
+            return ctx.send(chat_id, messages.CANCEL_PICK)
+        booking = bookings._get(ctx.conn, rows[0]["id"])
+    try:
+        bookings.cancel(
+            ctx.conn, Actor.driver(driver["id"], driver["name"]), ctx.now, ctx.notifier, booking["id"], reason,
+            owner_driver_id=driver["id"],
+        )
+    except AppError as exc:
+        row = bookings._get(ctx.conn, booking["id"])
+        if exc.code == "booking_running":
+            return ctx.send(chat_id, messages.CANCEL_RUNNING)
+        return ctx.send(chat_id, messages.CANCEL_ALREADY.format(state=_STATE_LABELS.get(row["status"], "Dibatalkan")))
+    ctx.send(chat_id, messages.CANCEL_OK.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))

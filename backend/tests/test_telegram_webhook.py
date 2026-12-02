@@ -245,15 +245,16 @@ def test_selesai_lists_only_berjalan_and_closes_chosen_one(linked, tclient, tg, 
     assert row["actor_type"] == "driver"
 
 
-def test_selesai_single_running_closes_directly_and_sends_no_driver_message(linked, tclient, tapp, tg, conn, division_id):
+def test_selesai_single_running_closes_directly_and_tells_only_the_group(linked, tclient, tapp, tg, conn, division_id):
     session, driver = linked
     only = running(session, driver, division_id)
     flush(tapp)
     before = conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0]
     post_update(tclient, message_update("/selesai"))
     assert status_of(conn, only["id"]) == "completed"
-    assert conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0] == before
     assert "Booking selesai" in tg.sent[-1]["text"]
+    new = conn.execute("SELECT kind, to_group, status FROM telegram_message ORDER BY id").fetchall()[before:]
+    assert [tuple(r) for r in new] == [("booking_completed_by_driver", 1, "pending")]
 
 
 def test_double_press_closes_once(linked, tclient, tg, conn, division_id):

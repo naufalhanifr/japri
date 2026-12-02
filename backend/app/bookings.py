@@ -90,6 +90,8 @@ def view(row, now):
         "updated_at": to_wib_iso(row["updated_at"]),
         "completed_at": _iso(row["completed_at"]),
         "cancelled_at": _iso(row["cancelled_at"]),
+        "cancelled_by": row["cancelled_by"],
+        "cancel_reason": row["cancel_reason"],
         "telegram": {"status": row["tg_status"], "error_code": row["tg_error_code"]} if row["tg_status"] else None,
     }
 
@@ -151,20 +153,20 @@ def _check_not_past(start_at, now):
 
 
 def _require_bookable_driver(conn, driver_id):
-    row = conn.execute("SELECT is_active, is_on_leave FROM driver WHERE id = ?", (driver_id,)).fetchone()
+    """Urutan cek (ARD 14.2): ada, aktif, tidak Cuti, tertaut Telegram. Konfirmasi /oke butuh chat privat driver."""
+    row = conn.execute(
+        "SELECT d.is_active, d.is_on_leave, l.driver_id AS linked FROM driver d "
+        "LEFT JOIN driver_telegram_link l ON l.driver_id = d.id WHERE d.id = ?",
+        (driver_id,),
+    ).fetchone()
     if row is None:
         raise AppError(404, "driver_not_found", "Driver tidak ditemukan.")
     if not row["is_active"]:
         raise _bad_request("driver_inactive", "Driver sudah dinonaktifkan dan tidak bisa dibooking.", "driver_id")
     if row["is_on_leave"]:
         raise _bad_request("driver_on_leave", "Driver sedang Cuti dan tidak bisa dibooking.", "driver_id")
-
-
-def _driver_warnings(conn, driver_id):
-    warnings = []
-    if conn.execute("SELECT 1 FROM driver_telegram_link WHERE driver_id = ?", (driver_id,)).fetchone() is None:
-        warnings.append("driver_not_linked")
-    return warnings
+    if row["linked"] is None:
+        raise _bad_request("driver_not_linked", "Driver belum terhubung ke Telegram, jadi belum bisa dibooking.", "driver_id")
 
 
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None):
@@ -235,7 +237,8 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size)
     return {"items": [view(r, now) for r in rows], "page": page, "page_size": page_size, "total": total}
 
 
-def create(conn, actor, now, notifier, data, *, status="active", source="web", work=WORK_HOURS):
+def create(conn, actor, now, notifier, data, *, status="pending", source="web", work=WORK_HOURS):
+    """Booking baru selalu menunggu /oke driver di chat privat (ADR-010). Respons: booking, warnings (kosong), telegram."""
     start_at, end_at = span(
         data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"], work
     )
@@ -262,11 +265,10 @@ def create(conn, actor, now, notifier, data, *, status="active", source="web", w
             after=_snapshot(row),
         )
         telegram = notifier.enqueue(
-            conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"], now=now
+            conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=data["driver_id"], now=now
         )
-        warnings = _driver_warnings(conn, data["driver_id"])
         row = _get(conn, booking_id)
-    return {"booking": view(row, now), "warnings": warnings, "telegram": telegram}
+    return {"booking": view(row, now), "warnings": [], "telegram": telegram}
 
 
 def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
@@ -292,13 +294,17 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
                 after["schedule_type"],
                 work,
             )
-        warnings, telegram = [], None
+        telegram = None
         if after != before:
             if after["division_id"] != before["division_id"]:
                 divisions.require_active(conn, after["division_id"])
-            if after["driver_id"] != before["driver_id"]:
+            driver_changed = after["driver_id"] != before["driver_id"]
+            if driver_changed:
+                if row["status"] == "completed":
+                    raise AppError(409, "booking_completed", "Booking yang sudah selesai tidak bisa berganti driver.")
                 _require_bookable_driver(conn, after["driver_id"])
-                warnings = _driver_warnings(conn, after["driver_id"])
+                # Driver baru harus menerima sendiri (default Q3): booking kembali menunggu konfirmasi.
+                after["status"], after["ack_at"] = "pending", None
             if wib_date(from_db(after["start_at"])) != wib_date(from_db(before["start_at"])):
                 _check_not_past(after["start_at"], now)
             moved = any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
@@ -307,23 +313,24 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
                 _reject_overlap(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id)
             conn.execute(
                 "UPDATE booking SET driver_id = ?, requester_name = ?, division_id = ?, destination = ?, notes = ?, "
-                "schedule_type = ?, start_at = ?, end_at = ?, updated_at = ? WHERE id = ?",
+                "schedule_type = ?, start_at = ?, end_at = ?, status = ?, ack_at = ?, updated_at = ? WHERE id = ?",
                 (
                     after["driver_id"], after["requester_name"], after["division_id"], after["destination"],
-                    after["notes"], after["schedule_type"], after["start_at"], after["end_at"], to_db(now), booking_id,
+                    after["notes"], after["schedule_type"], after["start_at"], after["end_at"], after["status"],
+                    after["ack_at"], to_db(now), booking_id,
                 ),
             )
             audit.write(
                 conn, actor=actor, entity_type="booking", entity_id=booking_id, action="update", now=now,
                 before=before, after=after,
             )
-            if after["driver_id"] != before["driver_id"]:
+            if driver_changed:
                 notifier.enqueue(
                     conn, kind="booking_cancelled", booking_id=booking_id, driver_id=before["driver_id"], now=now,
                     before=before,
                 )
                 telegram = notifier.enqueue(
-                    conn, kind="booking_created", booking_id=booking_id, driver_id=after["driver_id"], now=now
+                    conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=after["driver_id"], now=now
                 )
             else:
                 telegram = notifier.enqueue(
@@ -331,19 +338,28 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
                     changed=audit.changed_fields(before, after),
                 )
         result = view(_get(conn, booking_id), now)
-    return {"booking": result, "warnings": warnings, "telegram": telegram}
+    return {"booking": result, "warnings": [], "telegram": telegram}
 
 
-def cancel(conn, actor, now, notifier, booking_id):
+def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=None):
+    """Admin membatalkan booking pending atau active. Driver (ADR-012) hanya yang pending atau Terjadwal miliknya,
+    dengan alasan. Update bersyarat: pembatalan driver dan admin yang berbalapan, satu yang berhasil."""
+    by_driver = actor.type == "driver"
     with transaction(conn):
         row = _get(conn, booking_id)
+        if by_driver and row["driver_id"] != owner_driver_id:
+            raise AppError(404, "not_found", "Booking tidak ditemukan.")
         if row["status"] == "completed":
             raise AppError(409, "booking_completed", "Booking yang sudah selesai tidak bisa dibatalkan.")
         stamp = to_db(now)
+        if by_driver and row["status"] == "active" and row["start_at"] <= stamp:
+            raise AppError(409, "booking_running", "Booking yang sedang berjalan tidak bisa dibatalkan driver.")
+        guard = "(status = 'pending' OR (status = 'active' AND start_at > ?))" if by_driver else "status IN ('pending', 'active')"
         cur = conn.execute(
-            "UPDATE booking SET status = 'cancelled', cancelled_at = ?, updated_at = ? "
-            "WHERE id = ? AND status IN ('pending', 'active')",
-            (stamp, stamp, booking_id),
+            "UPDATE booking SET status = 'cancelled', cancelled_at = ?, cancelled_by = ?, cancel_reason = ?, updated_at = ? "
+            f"WHERE id = ? AND {guard}",
+            (stamp, "driver" if by_driver else "admin", reason if by_driver else None, stamp, booking_id)
+            + ((stamp,) if by_driver else ()),
         )
         if cur.rowcount == 0:
             raise AppError(409, "booking_not_active", "Booking ini sudah dibatalkan.")
@@ -352,14 +368,17 @@ def cancel(conn, actor, now, notifier, booking_id):
             conn, actor=actor, entity_type="booking", entity_id=booking_id, action="cancel", now=now,
             before=_snapshot(row), after=_snapshot(after),
         )
-        notifier.enqueue(conn, kind="booking_cancelled", booking_id=booking_id, driver_id=row["driver_id"], now=now)
+        notifier.enqueue(
+            conn, kind="booking_cancelled_by_driver" if by_driver else "booking_cancelled", booking_id=booking_id,
+            driver_id=row["driver_id"], now=now,
+        )
     return view(after, now)
 
 
 def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None):
     """Hanya booking Berjalan yang bisa ditutup. Update bersyarat: dua penutup bersamaan, satu yang berhasil.
 
-    Penutupan oleh admin mengirim pesan ke driver (M3); penutupan oleh driver lewat bot tidak.
+    Penutupan oleh admin mengirim pesan ke driver (M3). Penutupan oleh driver mengirim pesan ke grup.
     """
     with transaction(conn):
         row = _get(conn, booking_id)
@@ -380,17 +399,19 @@ def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None):
             conn, actor=actor, entity_type="booking", entity_id=booking_id, action="complete", now=now,
             before=_snapshot(row), after=_snapshot(after),
         )
-        if actor.type == "admin":
-            notifier.enqueue(
-                conn, kind="booking_completed_by_admin", booking_id=booking_id, driver_id=row["driver_id"], now=now
-            )
+        notifier.enqueue(
+            conn, kind="booking_completed_by_admin" if actor.type == "admin" else "booking_completed_by_driver",
+            booking_id=booking_id, driver_id=row["driver_id"], now=now,
+        )
     return view(after, now)
 
 
-def confirm(conn, actor, now, notifier, booking_id):
-    """Driver menjawab /oke di grup: pending menjadi active. Update bersyarat, jadi `/oke` ganda hanya sekali berhasil."""
+def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
+    """Driver menjawab /oke di chat privat: pending menjadi active. Update bersyarat, jadi `/oke` ganda hanya sekali berhasil."""
     with transaction(conn):
         row = _get(conn, booking_id)
+        if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
+            raise AppError(404, "not_found", "Booking tidak ditemukan.")
         if row["status"] == "pending":
             _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id)
         stamp = to_db(now)
@@ -406,5 +427,4 @@ def confirm(conn, actor, now, notifier, booking_id):
             before=_snapshot(row), after=_snapshot(after),
         )
         notifier.enqueue(conn, kind="booking_confirmed", booking_id=booking_id, driver_id=row["driver_id"], now=now)
-        notifier.enqueue(conn, kind="booking_created", booking_id=booking_id, driver_id=row["driver_id"], now=now)
     return view(after, now)
