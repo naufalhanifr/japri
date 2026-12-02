@@ -122,7 +122,7 @@ export function DriverFormDialog({
     >
       <form className="detail__inner driver-form" onSubmit={submit} noValidate>
         <div className="session-dialog__head">
-          <h2 id={titleId} className="detail__title">{editing ? 'Ubah driver' : 'Tambah driver'}</h2>
+          <h2 id={titleId} className="detail__title">{editing ? 'Ubah Driver' : 'Tambah Driver'}</h2>
           <button type="button" className="icon-button" aria-label="Tutup" onClick={cancel} disabled={saving}>
             <Icon name="close" size={16} />
           </button>

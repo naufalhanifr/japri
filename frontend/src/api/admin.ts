@@ -1,5 +1,6 @@
 import { ApiError, requestJson } from './client'
-import type { AdminBooking, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
+import { bookingPayload } from '../lib/bookingForm'
+import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -93,15 +94,34 @@ export function createTelegramLink(driverId: number): Promise<TelegramLink> {
   return adminRequest(`/api/admin/drivers/${driverId}/telegram-link`, { method: 'POST' })
 }
 
-export function fetchAdminBookings(range: { start: string; end: string }, signal?: AbortSignal): Promise<AdminBookingsPage> {
-  const params: Record<string, string> =
-    range.start === range.end ? { date: range.start, page_size: '100' } : { from: range.start, to: range.end, page_size: '100' }
+export interface AdminBookingsQuery {
+  // Tanpa from dan to, server memakai hari ini. Dua-duanya wajib berpasangan, selisih maksimal 365 hari.
+  from?: string
+  to?: string
+  driverId?: number | null
+  status?: AdminBookingStatus | null
+  page: number
+  pageSize: number
+  order: 'asc' | 'desc'
+}
+
+export function fetchAdminBookings(query: AdminBookingsQuery, signal?: AbortSignal): Promise<AdminBookingsPage> {
+  const params: Record<string, string> = { page: String(query.page), page_size: String(query.pageSize), order: query.order }
+  if (query.from && query.to) {
+    params.from = query.from
+    params.to = query.to
+  }
+  if (query.driverId) params.driver_id = String(query.driverId)
+  if (query.status) params.status = query.status
   return adminRequest('/api/admin/bookings', { params, signal })
 }
 
-export function fetchTelegramMessages(onlyFailed: boolean, pageSize: number, signal?: AbortSignal): Promise<TelegramMessagesPage> {
-  const params: Record<string, string> = { page_size: String(pageSize) }
-  if (onlyFailed) params.status = 'failed'
+export function fetchTelegramMessages(
+  query: { onlyFailed: boolean; page: number; pageSize: number },
+  signal?: AbortSignal,
+): Promise<TelegramMessagesPage> {
+  const params: Record<string, string> = { page: String(query.page), page_size: String(query.pageSize) }
+  if (query.onlyFailed) params.status = 'failed'
   return adminRequest('/api/admin/telegram-messages', { params, signal })
 }
 
@@ -111,10 +131,12 @@ export function fetchDivisions(signal?: AbortSignal): Promise<{ items: { id: num
 
 export interface ScheduleQuery {
   driver_id: number
+  schedule_type: 'per_jam' | 'full_day'
   start_date: string
-  end_date: string
-  start_time: string
-  end_time: string
+  // Full day tidak mengirim jam. Jam selesai kosong: end_date dan end_time dihilangkan bersama.
+  start_time?: string
+  end_date?: string
+  end_time?: string
   exclude_booking_id?: number
 }
 
@@ -123,13 +145,7 @@ export function checkOverlap(query: ScheduleQuery, signal?: AbortSignal): Promis
   return adminRequest('/api/admin/bookings/overlap-check', { params, signal })
 }
 
-export type BookingBody = Omit<ScheduleQuery, 'exclude_booking_id'> & {
-  requester_name: string
-  division_id: number
-  destination: string
-  notes: string
-  schedule_type: 'per_jam' | 'full_day'
-}
+export type BookingBody = ReturnType<typeof bookingPayload>
 
 export interface BookingSaved {
   booking: AdminBooking

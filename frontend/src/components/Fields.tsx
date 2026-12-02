@@ -16,6 +16,8 @@ export interface SelectOption {
   label: string
   detail?: string
   badge?: ReactNode
+  // Tampil tetapi tidak bisa dipilih (misalnya driver belum terhubung Telegram).
+  disabled?: boolean
 }
 
 // 05 Design System 2.3 "Pilihan": combobox select-only (pola WAI-ARIA), agar opsi bisa memuat lencana.
@@ -59,21 +61,27 @@ export function SelectField({
   }
   const choose = (index: number) => {
     const option = options[index]
+    if (option?.disabled) return
     if (option) onChange(option.value)
     setOpen(false)
+  }
+  // Panah atas dan bawah melewati opsi yang tidak bisa dipilih.
+  const step = (from: number, direction: 1 | -1) => {
+    for (let i = from + direction; i >= 0 && i < options.length; i += direction) if (!options[i].disabled) return i
+    return from
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
     const last = options.length - 1
     const keys: Record<string, () => void> = {
-      ArrowDown: () => (open ? setActive((i) => Math.min(last, i + 1)) : show()),
-      ArrowUp: () => (open ? setActive((i) => Math.max(0, i - 1)) : show()),
-      Home: () => open && setActive(0),
-      End: () => open && setActive(last),
+      ArrowDown: () => (open ? setActive((i) => step(i, 1)) : show()),
+      ArrowUp: () => (open ? setActive((i) => step(i, -1)) : show()),
+      Home: () => open && setActive(step(-1, 1)),
+      End: () => open && setActive(step(last + 1, -1)),
       Enter: () => (open ? choose(active) : show()),
       ' ': () => (open ? choose(active) : show()),
       Escape: () => setOpen(false),
-      Tab: () => open && choose(active),
+      Tab: () => open && !options[active]?.disabled && choose(active),
     }
     const run = keys[event.key]
     if (!run) return
@@ -110,9 +118,10 @@ export function SelectField({
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={option.value === value}
-                className={`select-field__option${index === active ? ' is-active' : ''}`}
+                aria-disabled={option.disabled || undefined}
+                className={`select-field__option${index === active ? ' is-active' : ''}${option.disabled ? ' is-disabled' : ''}`}
                 onPointerDown={(e) => e.preventDefault()}
-                onPointerMove={() => setActive(index)}
+                onPointerMove={() => !option.disabled && setActive(index)}
                 onClick={() => choose(index)}
               >
                 <span className="select-field__text">

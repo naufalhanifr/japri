@@ -1,5 +1,6 @@
 import { HISTORY_MAX_RANGE_DAYS } from '../config'
-import type { DriverOptionsState } from '../hooks/useHistory'
+import type { ResourceState } from '../hooks/useResource'
+import type { AdminDriversData } from '../api/types'
 import type { HistoryFilters as Filters, HistoryStatus } from '../lib/historyQuery'
 import { dateFilterLabel, hasFilters, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
 import { Button } from './Button'
@@ -9,7 +10,9 @@ import { Icon } from './Icon'
 
 interface Props {
   filters: Filters
-  drivers: DriverOptionsState
+  // Rentang yang dipakai saat belum ada pilihan tanggal.
+  range: { from: string; to: string }
+  drivers: ResourceState<AdminDriversData>
   today: string
   rangeProblem: string | null
   onChange: (next: Filters) => void
@@ -20,21 +23,17 @@ interface Props {
 // Driver dan Status memakai bentuk yang sama dengan tombol tanggal (btn secondary, tinggi sama).
 const TRIGGER = 'btn btn--secondary btn--block field__trigger'
 
-function driverOptions(drivers: DriverOptionsState, selected: number | null): SelectOption[] {
+function driverOptions(drivers: Props['drivers'], selected: number | null): SelectOption[] {
   const options: SelectOption[] = [{ value: '', label: 'Semua driver' }]
-  if (drivers.status === 'loading' && selected !== null) options.push({ value: String(selected), label: 'Memuat driver...' })
   if (drivers.status === 'ready') {
-    for (const d of drivers.drivers) options.push({ value: String(d.id), label: `${d.name}${d.is_active ? '' : ' (nonaktif)'}` })
+    for (const d of drivers.data.items) options.push({ value: String(d.id), label: `${d.name}${d.is_active ? '' : ' (nonaktif)'}` })
+  } else if (selected !== null) {
+    options.push({ value: String(selected), label: drivers.status === 'loading' ? 'Memuat driver...' : 'Driver terpilih' })
   }
-  if (drivers.status === 'error' && selected !== null) options.push({ value: String(selected), label: 'Driver terpilih' })
   return options
 }
 
-export function HistoryFilters({ filters, drivers, today, rangeProblem, onChange, onReset, onRetryDrivers }: Props) {
-  const active = hasFilters(filters)
-  const hasDates = filters.from !== null || filters.to !== null
-  const value = filters.from && filters.to ? { start: filters.from, end: filters.to } : null
-
+export function HistoryFilters({ filters, range, drivers, today, rangeProblem, onChange, onReset, onRetryDrivers }: Props) {
   return (
     <section className="panel" aria-label="Filter riwayat">
       <div className="filters">
@@ -59,33 +58,24 @@ export function HistoryFilters({ filters, drivers, today, rangeProblem, onChange
         </div>
 
         <div className="field">
-          <span className="field__label" id="filter-date-label">Tanggal <span className="field__opt">(opsional)</span></span>
+          <span className="field__label" id="filter-date-label">Tanggal</span>
           <div className="picker filters__date">
             <DateRangePopover
               align="left"
-              triggerClassName="btn btn--secondary btn--block"
+              triggerClassName="btn btn--secondary btn--block field__trigger"
               triggerProps={{ 'aria-labelledby': 'filter-date-label filter-date', id: 'filter-date' }}
               trigger={
                 <>
                   <Icon name="calendar" size={18} />
-                  {dateFilterLabel(filters.from, filters.to)}
+                  {dateFilterLabel(range.from, range.to)}
                 </>
               }
-              value={value}
+              value={{ start: range.from, end: range.to }}
               today={today}
               maxDays={HISTORY_MAX_RANGE_DAYS}
               onApply={({ start, end }) => onChange({ ...filters, from: start, to: end })}
             />
           </div>
-          {hasDates && (
-            <button
-              type="button"
-              className="text-link text-link--button"
-              onClick={() => onChange({ ...filters, from: null, to: null })}
-            >
-              Hapus tanggal
-            </button>
-          )}
           {rangeProblem && (
             <p className="field__error" role="alert">
               <Icon name="overdue" size={14} />
@@ -108,7 +98,7 @@ export function HistoryFilters({ filters, drivers, today, rangeProblem, onChange
         </div>
 
         <div className="field filters__reset">
-          <Button variant="secondary" disabled={!active} onClick={onReset}>Hapus filter</Button>
+          <Button variant="secondary" disabled={!hasFilters(filters)} onClick={onReset}>Hapus filter</Button>
         </div>
       </div>
     </section>

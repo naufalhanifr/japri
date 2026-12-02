@@ -77,7 +77,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
       <div className="detail__inner telegram-link">
         <div className="session-dialog__head">
           <div>
-            <h2 id={titleId} className="detail__title">{step.kind === 'confirm' ? 'Hubungkan ulang Telegram' : 'Tautan Telegram'}</h2>
+            <h2 id={titleId} className="detail__title">{step.kind === 'confirm' ? 'Hubungkan Ulang Telegram' : 'Tautan Telegram'}</h2>
             {step.kind !== 'confirm' && (
               <p className="field__hint">Driver: {driver.name} · {relink ? 'Terhubung' : 'Belum terhubung'}</p>
             )}

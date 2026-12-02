@@ -2,26 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { TelegramMessage } from '../api/types'
 import { adminBooking, adminDriver } from '../test-fixtures'
+import { ToastProvider } from '../components/Toast'
 import { AdminBookings } from './AdminBookings'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const fail = () => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500)
-const message = (id: number, overrides: Partial<TelegramMessage> = {}): TelegramMessage => ({
-  id,
-  kind: 'booking_created',
-  status: 'sent',
-  error_code: null,
-  error_detail: null,
-  attempts: 1,
-  to_group: false,
-  driver: { id: 1, name: 'Budi Santoso' },
-  booking: { id: 1, destination: 'Bandara Halim', start_at: '2026-11-24T09:00:00+07:00' },
-  created_at: '2026-11-24T08:00:00+07:00',
-  sent_at: '2026-11-24T08:01:00+07:00',
-  ...overrides,
-})
 
 function stubApi(routes: {
   bookings?: () => Response
@@ -59,7 +45,7 @@ function stubApi(routes: {
         const found = typeof routes.overlap === 'function' ? routes.overlap() : (routes.overlap ?? [])
         return json({ count: found.length, bookings: found })
       }
-      if (url.pathname === '/api/admin/bookings') return (routes.bookings ?? (() => json({ items: [], page: 1, page_size: 100, total: 0 })))()
+      if (url.pathname === '/api/admin/bookings') return (routes.bookings ?? (() => json({ items: [], page: 1, page_size: 10, total: 0 })))()
       return (routes.messages ?? (() => json({ items: [], page: 1, page_size: 20, total: 0, failed_count: 0 })))(url)
     }),
   )
@@ -72,12 +58,14 @@ async function choose(label: string, option: string) {
   await userEvent.click(screen.getByRole('option', { name: new RegExp(`^${option}`) }))
 }
 
-const page = (items: unknown[]) => json({ items, page: 1, page_size: 100, total: items.length })
+const page = (items: unknown[]) => json({ items, page: 1, page_size: 10, total: items.length })
 
 function renderAt(url = '/admin/booking') {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <AdminBookings />
+      <ToastProvider>
+        <AdminBookings />
+      </ToastProvider>
     </MemoryRouter>,
   )
 }
@@ -99,17 +87,30 @@ describe('Jadwal booking (S5)', () => {
     const rows = screen.getAllByRole('row').slice(1)
     expect(within(rows[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah'])
     expect(within(rows[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Batalkan', 'Tandai selesai'])
-    expect(within(rows[1]).getByText('Melewati jam selesai')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
   })
 
-  it('asks the API for the date in the URL and shows the empty state', async () => {
+  it('asks for the first page of ten, soonest first, and shows the empty state', async () => {
     const calls = stubApi({})
-    renderAt('/admin/booking?date=2026-11-30')
-    expect(await screen.findByText('Belum ada jadwal pada tanggal ini')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Jadwal tanggal ini' })).toBeInTheDocument()
-    expect(calls.find((c) => c.pathname === '/api/admin/bookings')?.searchParams.get('date')).toBe('2026-11-30')
+    renderAt()
+    expect(await screen.findByText('Belum Ada Jadwal Hari Ini')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
+    const query = calls.find((c) => c.pathname === '/api/admin/bookings')!.searchParams
+    expect([query.get('page'), query.get('page_size'), query.get('order'), query.get('date')]).toEqual(['1', '10', 'asc', null])
+    expect(screen.queryByRole('button', { name: /tanggal/i })).not.toBeInTheDocument()
+  })
+
+  it('pages through the schedule with numbered pagination', async () => {
+    const calls = stubApi({
+      bookings: () => json({ items: [adminBooking(1)], page: 1, page_size: 10, total: 23 }),
+    })
+    renderAt()
+    expect(await screen.findByText('Menampilkan 1-1 dari 23 booking')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Halaman 3' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Halaman 3' }))
+    await waitFor(() => expect(calls.filter((c) => c.pathname === '/api/admin/bookings').some((c) => c.searchParams.get('page') === '3')).toBe(true))
   })
 
   it('shows the error state and retries', async () => {
@@ -124,42 +125,9 @@ describe('Jadwal booking (S5)', () => {
       },
     })
     renderAt()
-    expect(await screen.findByText('Jadwal belum bisa dimuat')).toBeInTheDocument()
+    expect(await screen.findByText('Jadwal Belum Bisa Dimuat')).toBeInTheDocument()
     await userEvent.click(screen.getAllByRole('button', { name: 'Coba lagi' })[0])
     expect(await screen.findByText('1 booking · urut jam mulai')).toBeInTheDocument()
-  })
-})
-
-describe('Log Telegram (S5)', () => {
-  it('explains failed messages, links to Kelola driver, and filters to failures', async () => {
-    const calls = stubApi({
-      messages: (url) =>
-        url.searchParams.get('status') === 'failed'
-          ? json({ items: [message(2, { status: 'failed', error_code: 'not_linked' })], page: 1, page_size: 20, total: 1, failed_count: 1 })
-          : json({
-              items: [message(1), message(2, { status: 'failed', error_code: 'not_linked' }), message(3, { to_group: true, kind: 'booking_confirmed' })],
-              page: 1,
-              page_size: 20,
-              total: 3,
-              failed_count: 1,
-            }),
-    })
-    renderAt()
-    const log = await screen.findByRole('region', { name: 'Pesan Telegram terakhir' })
-    expect(await within(log).findByText('Driver belum terhubung ke Telegram. Minta driver membuka bot dan menekan Start.')).toBeInTheDocument()
-    expect(within(log).getByRole('link', { name: 'Buka Kelola driver' })).toHaveAttribute('href', '/admin/driver')
-    expect(within(log).getByText('Grup · Grup Driver')).toBeInTheDocument()
-
-    await userEvent.click(within(log).getByRole('radio', { name: 'Gagal (1)' }))
-    expect(await within(log).findByRole('radio', { name: 'Gagal (1)' })).toBeChecked()
-    expect(within(log).getAllByRole('listitem')).toHaveLength(1)
-    expect(calls.some((c) => c.searchParams.get('status') === 'failed')).toBe(true)
-  })
-
-  it('shows the empty log', async () => {
-    stubApi({})
-    renderAt()
-    expect(await screen.findByText('Belum ada pesan terkirim')).toBeInTheDocument()
   })
 })
 
@@ -172,8 +140,8 @@ describe('Form booking (S5)', () => {
   it('tells the admin to add a driver when no driver can be booked', async () => {
     stubApi({ drivers: [rahmat, hari] })
     renderAt()
-    expect(await screen.findByText('Belum ada driver aktif')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ke Kelola driver' })).toHaveAttribute('href', '/admin/driver')
+    expect(await screen.findByText('Belum Ada Driver Aktif')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ke Kelola Driver' })).toHaveAttribute('href', '/admin/driver')
   })
 
   it('offers only active drivers not on leave and warns about an unlinked driver', async () => {
@@ -182,9 +150,11 @@ describe('Form booking (S5)', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Driver' }))
     const options = screen.getAllByRole('option')
     expect(options.map((o) => o.textContent)).toEqual(['Budi SantosoToyota Avanza', 'Agus PrasetyoToyota AvanzaBelum terhubung'])
-    expect(screen.getByText('Hanya driver Aktif dan tidak Cuti.')).toBeInTheDocument()
+    expect(screen.getByText('Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram.')).toBeInTheDocument()
+    // Driver yang belum terhubung tidak bisa dipilih, karena konfirmasi tidak akan sampai.
+    expect(options[1]).toHaveAttribute('aria-disabled', 'true')
     await userEvent.click(options[1])
-    expect(screen.getByText('Driver belum terhubung ke Telegram')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Driver' })).not.toHaveTextContent('Agus Prasetyo')
   })
 
   it('shows required field errors from S5 without sending', async () => {
@@ -202,7 +172,7 @@ describe('Form booking (S5)', () => {
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
     await choose('Divisi', 'Keuangan')
     fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
-    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
+    fireEvent.change(screen.getByLabelText(/^Jam selesai/), { target: { value: '16:00' } })
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara Soekarno-Hatta')
   }
   const bogor = adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })
@@ -229,6 +199,7 @@ describe('Form booking (S5)', () => {
     await waitFor(() => expect(calls.posts).toHaveLength(1))
     expect(calls.posts[0]).toMatchObject({ driver_id: 1, requester_name: 'Sari', division_id: 1, start_time: '13:00', end_time: '16:00', schedule_type: 'per_jam' })
     await waitFor(() => expect(calls.filter((c) => c.pathname === '/api/admin/bookings').length).toBe(schedulesBefore + 2)) // POST simpan, lalu satu GET muat ulang
+    expect(await screen.findByText('Booking dikirim ke Budi Santoso. Menunggu konfirmasi driver.')).toBeInTheDocument()
     expect(screen.getByLabelText('Tujuan')).toHaveValue('')
     expect(screen.getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Budi Santoso')
   })
@@ -261,7 +232,7 @@ describe('Form booking (S5)', () => {
     // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
     found = []
     fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '16:00' } })
-    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '17:00' } })
+    fireEvent.change(screen.getByLabelText(/^Jam selesai/), { target: { value: '17:00' } })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled())
     expect(screen.queryByText('Booking belum tersimpan')).not.toBeInTheDocument()
   })
@@ -273,7 +244,7 @@ describe('Form booking (S5)', () => {
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
     await choose('Divisi', 'Keuangan')
     fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
-    fireEvent.change(screen.getByLabelText('Jam selesai'), { target: { value: '16:00' } })
+    fireEvent.change(screen.getByLabelText(/^Jam selesai/), { target: { value: '16:00' } })
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
     expect(await screen.findByText('Booking belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
@@ -296,7 +267,7 @@ describe('Ubah booking (S6)', () => {
     const calls = stubApi({ drivers: [budi], bookings: () => page([sari]) })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
     expect(within(dialog).getByText('Senin, 23 Nov · Budi Santoso')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Tujuan')).toHaveValue('Bandara Soekarno-Hatta')
     expect(within(dialog).getByLabelText('Jam mulai')).toHaveValue('13:00')
@@ -315,7 +286,7 @@ describe('Ubah booking (S6)', () => {
     stubApi({ drivers: [budi], bookings: () => page([{ ...sari, status: 'selesai', driver: { id: 9, name: 'Rahmat Hidayat', vehicle_type: 'Avanza', vehicle_plate: 'B 2 X', is_active: true } }]) })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Rahmat Hidayat/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
     expect(within(dialog).getByText('Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.')).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Rahmat Hidayat')
     expect(within(dialog).getByText('Booking selesai diperbarui')).toBeInTheDocument()
@@ -331,7 +302,7 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     const calls = stubApi({ bookings: () => page([running]) })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Batalkan booking Budi Santoso/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Batalkan booking?' })
+    const dialog = screen.getByRole('dialog', { name: 'Batalkan Booking?' })
     expect(within(dialog).getByText('10:30-13:00 · Bandara Halim')).toBeInTheDocument()
     expect(within(dialog).getByText('Budi Santoso · Pemesan Maya (SDM)')).toBeInTheDocument()
     expect(within(dialog).getByText('Booking sedang berjalan')).toBeInTheDocument()
@@ -346,7 +317,7 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     const calls = stubApi({ bookings: () => page([running]) })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Tandai selesai booking/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Tandai selesai?' })
+    const dialog = screen.getByRole('dialog', { name: 'Tandai Selesai?' })
     expect(within(dialog).getByText('Driver menerima pesan bahwa booking ditandai selesai oleh admin.')).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tandai selesai' }))
     await waitFor(() => expect(calls.posts).toEqual(['/api/admin/bookings/6/complete']))
@@ -377,7 +348,7 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     const calls = stubApi({ drivers: [adminDriver(1, { name: 'Budi Santoso' })], bookings: () => page([future]), update: conflict('booking_cancelled') })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
     await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
     await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Halim')
     const before = schedules(calls)
@@ -403,7 +374,7 @@ describe('Ubah booking dan bentrok (S6)', () => {
     const calls = stubApi({ drivers: [budi], bookings: () => page([sari]), overlap: [other] })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
     await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
     await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Bandara Halim')
     expect(within(dialog).queryByText('Driver sudah punya booking pada waktu ini.')).not.toBeInTheDocument()
@@ -418,13 +389,13 @@ describe('Ubah booking dan bentrok (S6)', () => {
     stubApi({ drivers: [budi], bookings: () => page([sari]), overlap: () => found, update: conflict })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah booking' })
-    fireEvent.change(within(dialog).getByLabelText('Jam selesai'), { target: { value: '17:30' } })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
+    fireEvent.change(within(dialog).getByLabelText(/^Jam selesai/), { target: { value: '17:30' } })
     expect(await within(dialog).findByText('Driver sudah punya booking pada waktu ini.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
 
     found = []
-    fireEvent.change(within(dialog).getByLabelText('Jam selesai'), { target: { value: '17:00' } })
+    fireEvent.change(within(dialog).getByLabelText(/^Jam selesai/), { target: { value: '17:00' } })
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeEnabled())
     found = [other]
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
