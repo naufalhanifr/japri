@@ -417,7 +417,7 @@
 .booking-table__time {
   font-weight: var(--jp-weight-medium);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  min-width: 104px;
 }
 
 @media (min-width: 640px) {
@@ -781,8 +781,73 @@
   font-weight: var(--jp-weight-medium);
 }
 
-.history-table__badges {
+
+.select-field__option.is-disabled {
+  color: var(--jp-disabled-fg);
+  cursor: not-allowed;
+}
+
+/* Tab Riwayat: Booking dan Pesan Telegram. */
+.tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--jp-space-1);
+  border-bottom: 1px solid var(--jp-line);
+}
+
+.tabs__tab {
+  min-height: var(--jp-size-control-mobile);
+  padding: 0 var(--jp-space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--jp-ink2);
+  font: inherit;
+  font-weight: var(--jp-weight-medium);
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected="true"] {
+  border-bottom-color: var(--jp-ink);
+  color: var(--jp-ink);
+}
+
+.tabs__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-4);
+}
+
+/* Paginasi bernomor. */
+.pager__buttons {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pager__page {
+  min-width: var(--jp-size-control-mobile);
+  min-height: var(--jp-size-control-mobile);
+  padding: 0 var(--jp-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--jp-radius-control);
+  background: none;
+  color: var(--jp-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pager__page:hover {
+  background: var(--jp-hover-row);
+}
+
+.pager__page.is-current {
+  border-color: var(--jp-ink);
+  font-weight: var(--jp-weight-bold);
+  cursor: default;
+}
+
+.pager__gap {
+  padding: 0 var(--jp-space-1);
+  color: var(--jp-ink2);
 }

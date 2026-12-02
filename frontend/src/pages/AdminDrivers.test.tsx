@@ -74,14 +74,14 @@ describe('Kelola driver (S8)', () => {
   it('shows the empty state', async () => {
     stubApi(() => list([]))
     renderAt()
-    expect(await screen.findByRole('heading', { name: 'Belum ada driver' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Belum Ada Driver' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Tambah driver' })).toHaveLength(2)
   })
 
   it('shows the error state and retries', async () => {
     stubApi(() => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500), () => list(drivers))
     renderAt()
-    expect(await screen.findByRole('heading', { name: 'Daftar driver belum bisa dimuat' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Daftar Driver Belum Bisa Dimuat' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
     expect(await screen.findByRole('article', { name: 'Budi Santoso' })).toBeInTheDocument()
   })
@@ -171,7 +171,7 @@ describe('Form driver (S9)', () => {
 
   async function openCreate() {
     await userEvent.click((await screen.findAllByRole('button', { name: 'Tambah driver' }))[0])
-    return screen.getByRole('dialog', { name: 'Tambah driver' })
+    return screen.getByRole('dialog', { name: 'Tambah Driver' })
   }
 
   it('suggests the code from the name, warns about a duplicate plate, and lets the server pick the final code', async () => {
@@ -220,7 +220,7 @@ describe('Form driver (S9)', () => {
     stubServer(() => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500))
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah driver' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Driver' })
     await userEvent.clear(within(dialog).getByLabelText('Jenis kendaraan'))
     await userEvent.type(within(dialog).getByLabelText('Jenis kendaraan'), 'Toyota Innova Zenix')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
@@ -232,7 +232,7 @@ describe('Form driver (S9)', () => {
     const calls = stubServer(() => json({ ...budi, warnings: [] }))
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah driver' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Driver' })
     expect(within(dialog).getByText(/Mengubah kode membuat perintah lama/)).toBeInTheDocument()
     await userEvent.clear(within(dialog).getByLabelText('Nama driver'))
     await userEvent.type(within(dialog).getByLabelText('Nama driver'), 'Budi S.')
@@ -250,7 +250,7 @@ describe('Form driver (S9), plat saat mengubah', () => {
     stubApi(() => list([a, b]))
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
-    const dialog = screen.getByRole('dialog', { name: 'Ubah driver' })
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Driver' })
     expect(within(dialog).getByLabelText('Nomor kontak')).toHaveValue('0812 0000 0101')
     expect(within(dialog).queryByText('Plat nomor sama')).not.toBeInTheDocument()
   })
@@ -295,7 +295,7 @@ describe('Tautan Telegram (S10)', () => {
     const calls = stubServer()
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Hubungkan ulang Budi Santoso' }))
-    const dialog = screen.getByRole('dialog', { name: 'Hubungkan ulang Telegram' })
+    const dialog = screen.getByRole('dialog', { name: 'Hubungkan Ulang Telegram' })
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Buat tautan hubungkan ulang' }))
     expect(await within(dialog).findByLabelText('Atau kode (bila tautan tidak terbuka)')).toHaveValue('KODE123')

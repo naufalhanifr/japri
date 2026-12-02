@@ -31,7 +31,7 @@ type Pending = { action: DriverAction | 'create'; driver: AdminDriver | null }
 const CHANGE_FAILED = 'Belum berhasil. Status driver tidak berubah. Coba lagi.'
 
 export function AdminDrivers() {
-  usePageTitle('Kelola driver')
+  usePageTitle('Kelola Driver')
   const { state, reload } = useResource('drivers', fetchAdminDrivers)
   const [search, setSearch] = useSearchParams()
   const [pending, setPending] = useState<Pending | null>(null)
@@ -80,7 +80,7 @@ export function AdminDrivers() {
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__title-row page__title-row--inline">
         <div>
-          <h1 className="page__title">Kelola driver</h1>
+          <h1 className="page__title">Kelola Driver</h1>
           <p className="page__lead">
             {state.status === 'ready' && `${drivers.length} driver terdaftar. `}Hanya admin yang melihat kontak.
           </p>
@@ -93,7 +93,7 @@ export function AdminDrivers() {
       {state.status === 'error' && (
         <section className="state-panel state-panel--center" role="alert">
           <span className="state-panel__icon state-panel__icon--danger"><Icon name="overdue" size={20} /></span>
-          <h2 className="state-panel__title">Daftar driver belum bisa dimuat</h2>
+          <h2 className="state-panel__title">Daftar Driver Belum Bisa Dimuat</h2>
           <p className="state-panel__body">Periksa koneksi, lalu coba lagi.</p>
           <Button variant="primary" onClick={reload}>Coba lagi</Button>
         </section>
@@ -102,7 +102,7 @@ export function AdminDrivers() {
       {state.status === 'ready' && drivers.length === 0 && (
         <section className="state-panel state-panel--center">
           <span className="state-panel__icon"><Icon name="car" size={20} /></span>
-          <h2 className="state-panel__title">Belum ada driver</h2>
+          <h2 className="state-panel__title">Belum Ada Driver</h2>
           <p className="state-panel__body">Tambahkan driver pertama untuk mulai membuat booking.</p>
           <Button variant="primary" onClick={create}>Tambah driver</Button>
         </section>

@@ -28,7 +28,7 @@ export function SessionExpiredDialog() {
     <dialog ref={dialogRef} className="detail session-dialog" aria-labelledby={titleId} onCancel={(e) => e.preventDefault()}>
       <div className="detail__inner">
         <div className="session-dialog__head">
-          <h2 id={titleId} className="detail__title">Sesi berakhir</h2>
+          <h2 id={titleId} className="detail__title">Sesi Berakhir</h2>
           <button type="button" className="icon-button" aria-label="Tutup dan buka halaman login" onClick={proceed}>
             <Icon name="close" size={16} />
           </button>

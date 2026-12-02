@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { bookingPayload, changedBookingFields, changeLabels, emptyBooking, previewLines, scheduleComplete, validateBooking, valuesFromBooking, type BookingFormValues } from './bookingForm'
+import {
+  bookingPayload,
+  changedBookingFields,
+  changeLabels,
+  emptyBooking,
+  overlapParams,
+  previewLines,
+  scheduleComplete,
+  validateBooking,
+  valuesFromBooking,
+  workHoursLabel,
+  type BookingFormValues,
+} from './bookingForm'
 
 const filled: BookingFormValues = {
   ...emptyBooking('2026-11-23'),
@@ -12,13 +24,12 @@ const filled: BookingFormValues = {
 }
 
 describe('validateBooking', () => {
-  it('uses the S5 messages for empty fields', () => {
+  it('uses the S5 messages for empty fields, and the end time is optional', () => {
     expect(validateBooking(emptyBooking('2026-11-23'), '2026-11-23')).toEqual({
       driver_id: 'Pilih driver.',
       requester_name: 'Nama pemesan wajib diisi.',
       division_id: 'Pilih divisi.',
       start_time: 'Isi jam mulai.',
-      end_time: 'Isi jam selesai.',
       destination: 'Tujuan wajib diisi.',
     })
   })
@@ -29,33 +40,63 @@ describe('validateBooking', () => {
       notes: 'Catatan maksimal 500 karakter.',
     })
   })
-  it('allows an earlier end time across days, and past dates when editing', () => {
-    expect(validateBooking({ ...filled, multi_day: true, end_date: '2026-11-25', end_time: '08:00' }, '2026-11-23')).toEqual({})
+  it('accepts an empty end time, and past dates when editing', () => {
+    expect(validateBooking({ ...filled, end_time: '' }, '2026-11-23')).toEqual({})
     expect(validateBooking({ ...filled, start_date: '2026-11-20' }, '2026-11-23', false)).toEqual({})
+  })
+  it('asks for no hours on Full day', () => {
+    expect(validateBooking({ ...filled, schedule_type: 'full_day', start_time: '', end_time: '' }, '2026-11-23')).toEqual({})
   })
 })
 
 describe('bookingPayload', () => {
-  it('uses the start date as end date unless multi-day', () => {
-    expect(bookingPayload({ ...filled, end_date: '2026-11-30' })).toMatchObject({ driver_id: 3, division_id: 2, requester_name: 'Sari', end_date: '2026-11-23', notes: '' })
+  it('sends both end fields or neither (D1: one day)', () => {
+    expect(bookingPayload(filled)).toMatchObject({ driver_id: 3, division_id: 2, requester_name: 'Sari', end_date: '2026-11-23', end_time: '16:00', notes: '' })
+    expect(bookingPayload({ ...filled, end_time: '' })).toMatchObject({ start_time: '13:00', end_date: null, end_time: null })
+  })
+  it('sends no hours on Full day', () => {
+    const payload = bookingPayload({ ...filled, schedule_type: 'full_day' })
+    expect(payload).toEqual({
+      driver_id: 3,
+      requester_name: 'Sari',
+      division_id: 2,
+      destination: 'Bandara Soekarno-Hatta',
+      notes: '',
+      schedule_type: 'full_day',
+      start_date: '2026-11-23',
+    })
   })
 })
 
-describe('scheduleComplete', () => {
-  it('needs driver, date and a valid time range', () => {
+describe('scheduleComplete and overlapParams', () => {
+  it('needs driver, date and a valid time range; the end time may be empty', () => {
     expect(scheduleComplete(filled)).toBe(true)
+    expect(scheduleComplete({ ...filled, end_time: '' })).toBe(true)
     expect(scheduleComplete({ ...filled, end_time: '12:00' })).toBe(false)
+    expect(scheduleComplete({ ...filled, start_time: '' })).toBe(false)
     expect(scheduleComplete({ ...filled, driver_id: '' })).toBe(false)
+    expect(scheduleComplete({ ...filled, schedule_type: 'full_day', start_time: '' })).toBe(true)
+  })
+  it('leaves out the hours the server must not receive', () => {
+    expect(overlapParams(filled)).toEqual({ driver_id: 3, schedule_type: 'per_jam', start_date: '2026-11-23', start_time: '13:00', end_date: '2026-11-23', end_time: '16:00' })
+    expect(overlapParams({ ...filled, end_time: '' })).toEqual({ driver_id: 3, schedule_type: 'per_jam', start_date: '2026-11-23', start_time: '13:00' })
+    expect(overlapParams({ ...filled, schedule_type: 'full_day' })).toEqual({ driver_id: 3, schedule_type: 'full_day', start_date: '2026-11-23' })
   })
 })
 
 describe('previewLines', () => {
-  it('matches the S5 preview', () => {
-    expect(previewLines(filled, 'Keuangan')).toEqual(['Senin, 23 Nov · 13:00-16:00', 'Pemesan: Sari (Keuangan)', 'Tujuan: Bandara Soekarno-Hatta'])
-    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan')[0]).toBe('Full day · Senin, 23 Nov · 13:00-16:00')
-    expect(previewLines({ ...filled, multi_day: true, end_date: '2026-11-25', start_time: '08:00', end_time: '17:00' }, '')[0]).toBe(
-      'Senin, 23 Nov 08:00 - Rabu, 25 Nov 17:00',
-    )
+  it('matches the confirmation request the driver receives', () => {
+    expect(previewLines(filled, 'Keuangan')).toEqual(['Senin, 23 Nov · 13:00–16:00', 'Pemesan: Sari (Keuangan)', 'Tujuan: Bandara Soekarno-Hatta'])
+    expect(previewLines({ ...filled, end_time: '' }, '')[0]).toBe('Senin, 23 Nov · 13:00 sampai selesai')
+    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan')).toEqual([
+      'Senin, 23 Nov · Full day (07:30–17:00)',
+      'Pemesan: Sari (Keuangan)',
+      'Tujuan: Bandara Soekarno-Hatta',
+      'Catatan: Bawa papan nama.',
+    ])
+  })
+  it('labels the work hours for the form note', () => {
+    expect(workHoursLabel).toBe('07.30–17.00')
   })
 })
 
@@ -68,11 +109,11 @@ describe('editing helpers', () => {
     notes: null,
     schedule_type: 'per_jam' as const,
     start_at: '2026-11-23T13:00:00+07:00',
-    end_at: '2026-11-23T16:00:00+07:00',
+    end_at: '2026-11-23T16:00:00+07:00' as string | null,
   }
-  it('fills the form from a booking', () => {
-    expect(valuesFromBooking(source)).toMatchObject({ driver_id: '3', start_date: '2026-11-23', end_date: '2026-11-23', start_time: '13:00', end_time: '16:00', multi_day: false, notes: '' })
-    expect(valuesFromBooking({ ...source, end_at: '2026-11-25T08:00:00+07:00' }).multi_day).toBe(true)
+  it('fills the form from a booking, with an empty end time when unknown', () => {
+    expect(valuesFromBooking(source)).toMatchObject({ driver_id: '3', start_date: '2026-11-23', start_time: '13:00', end_time: '16:00', notes: '' })
+    expect(valuesFromBooking({ ...source, end_at: null }).end_time).toBe('')
   })
   it('sends only changed fields and labels them like the server', () => {
     const original = valuesFromBooking(source)
@@ -80,5 +121,13 @@ describe('editing helpers', () => {
     expect(changes).toEqual({ end_time: '17:30', destination: 'Halim' })
     expect(changeLabels(changes)).toEqual(['Tujuan', 'Jadwal'])
     expect(changedBookingFields(original, original)).toEqual({})
+  })
+  it('clears the end time by sending both end fields as null', () => {
+    const original = valuesFromBooking(source)
+    expect(changedBookingFields({ ...original, end_time: '' }, original)).toEqual({ end_date: null, end_time: null })
+  })
+  it('fills the end fields when an unknown end time is given', () => {
+    const original = valuesFromBooking({ ...source, end_at: null })
+    expect(changedBookingFields({ ...original, end_time: '15:00' }, original)).toEqual({ end_date: '2026-11-23', end_time: '15:00' })
   })
 })

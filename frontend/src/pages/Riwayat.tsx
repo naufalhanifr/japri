@@ -1,200 +1,221 @@
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { HistoryPage } from '../api/types'
-import { HISTORY_PAGE_SIZE } from '../config'
+import { fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
+import { AdminBookingTable } from '../components/AdminBookingTable'
+import { BookingActionDialogs, type PendingAction } from '../components/BookingActionDialogs'
 import { Button } from '../components/Button'
 import { HistoryFilters } from '../components/HistoryFilters'
-import { HistoryTable } from '../components/HistoryTable'
-import { Icon } from '../components/Icon'
-import { useDriverOptions, useHistory } from '../hooks/useHistory'
+import { Pagination } from '../components/Pagination'
+import { TelegramLog } from '../components/TelegramLog'
+import type { AdminBookingsPage } from '../api/types'
+import { PAGE_SIZE } from '../config'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { formatShortDate, todayWib } from '../lib/date'
+import { useResource } from '../hooks/useResource'
+import { todayWib } from '../lib/date'
 import {
+  defaultWindow,
   hasFilters,
   historyToSearch,
   parseHistorySearch,
   type HistoryFilters as Filters,
+  type HistoryTab,
 } from '../lib/historyQuery'
+
+const TABS: { id: HistoryTab; label: string }[] = [
+  { id: 'booking', label: 'Booking' },
+  { id: 'telegram', label: 'Pesan Telegram' },
+]
 
 export function Riwayat() {
   usePageTitle('Riwayat')
   const [search, setSearch] = useSearchParams()
+  const today = useMemo(() => todayWib(), [])
   const params = useMemo(() => parseHistorySearch(search), [search])
-  const filters: Filters = {
-    driverId: params.driverId,
-    from: params.from,
-    to: params.to,
-    status: params.status,
-  }
-  const drivers = useDriverOptions()
-  const query = params.rangeProblem
-    ? null
-    : { ...filters, page: params.page, pageSize: HISTORY_PAGE_SIZE }
-  const { state, retry } = useHistory(query)
-  const resultsRef = useRef<HTMLElement>(null)
+  const filters: Filters = { driverId: params.driverId, from: params.from, to: params.to, status: params.status }
+  const range = params.from && params.to ? { from: params.from, to: params.to } : defaultWindow(today)
+  const tabRefs = useRef<Record<HistoryTab, HTMLButtonElement | null>>({ booking: null, telegram: null })
+
+  const drivers = useResource('drivers', fetchAdminDrivers)
+  const divisions = useResource('divisions', fetchDivisions)
+  const [pending, setPending] = useState<PendingAction | null>(null)
+
+  const blocked = params.rangeProblem !== null
+  const schedule = useResource(
+    `riwayat:${blocked ? 'blocked' : [range.from, range.to, params.driverId, params.status, params.page].join('|')}`,
+    async (signal) => {
+      if (blocked || params.tab !== 'booking') return null
+      return {
+        result: await fetchAdminBookings(
+          { ...range, driverId: params.driverId, status: params.status, page: params.page, pageSize: PAGE_SIZE, order: 'desc' },
+          signal,
+        ),
+        now: Date.now(),
+      }
+    },
+  )
 
   const go = (next: Filters, page = 1) => setSearch(historyToSearch(next, page))
   const reset = () => go({ driverId: null, from: null, to: null, status: null })
-  const goToPage = (page: number) => {
-    go(filters, page)
-    resultsRef.current?.focus()
+  const selectTab = (tab: HistoryTab) => {
+    if (tab === 'booking') setSearch(historyToSearch(filters))
+    else setSearch(new URLSearchParams({ tab }))
+    tabRefs.current[tab]?.focus()
+  }
+  const onTabKey = (event: KeyboardEvent, index: number) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    event.preventDefault()
+    selectTab(TABS[(index + step + TABS.length) % TABS.length].id)
   }
 
+  const driverList = drivers.state.status === 'ready' ? drivers.state.data.items : null
+  const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : null
   const filtered = hasFilters(filters)
-  const driverName =
-    filters.driverId !== null && drivers.state.status === 'ready'
-      ? drivers.state.drivers.find((d) => d.id === filters.driverId)?.name
-      : undefined
 
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div>
-        <h1 className="page__title">Riwayat Booking</h1>
-        <p className="page__lead">Semua booking, dari yang terjadwal sampai yang selesai atau dibatalkan.</p>
+        <h1 className="page__title">Riwayat</h1>
+        <p className="page__lead">Booking dan pesan Telegram ke driver, terbaru di atas.</p>
       </div>
 
-      <HistoryFilters
-        filters={filters}
-        drivers={drivers.state}
-        today={todayWib()}
-        rangeProblem={params.rangeProblem}
-        onChange={(next) => go(next)}
-        onReset={reset}
-        onRetryDrivers={drivers.retry}
-      />
+      <div className="tabs" role="tablist" aria-label="Isi riwayat">
+        {TABS.map((tab, index) => (
+          <button
+            key={tab.id}
+            ref={(node) => { tabRefs.current[tab.id] = node }}
+            id={`tab-${tab.id}`}
+            type="button"
+            role="tab"
+            className="tabs__tab"
+            aria-selected={params.tab === tab.id}
+            aria-controls={`panel-${tab.id}`}
+            tabIndex={params.tab === tab.id ? 0 : -1}
+            onClick={() => selectTab(tab.id)}
+            onKeyDown={(event) => onTabKey(event, index)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-      <section className="panel" ref={resultsRef} tabIndex={-1} aria-labelledby="results-title" aria-busy={state.status === 'loading'}>
-        <div className="panel__head">
-          <h2 id="results-title" className="panel__title">{driverName ?? 'Semua Driver'}</h2>
-          <p className="panel__hint">
-            {state.status === 'loading' && !params.rangeProblem && 'Memuat...'}
-            {state.status === 'ready' && summaryLine(filters, state.data.total)}
-          </p>
-        </div>
-
-        {params.rangeProblem && (
-          <p className="panel__empty">Perbaiki tanggal di filter untuk melihat hasilnya.</p>
-        )}
-
-        {!params.rangeProblem && state.status === 'loading' && <HistorySkeleton />}
-
-        {!params.rangeProblem && state.status === 'error' && (
-          <div className="state-block" role="alert">
-            <Icon name="overdue" size={24} />
-            {state.error.kind === 'not_found' ? (
-              <>
-                <h3 className="state-block__title">Driver tidak ditemukan</h3>
-                <p className="state-block__body">Driver di filter ini tidak ada. Hapus filter untuk melihat semua riwayat.</p>
-                <Button variant="primary" onClick={reset}>Hapus filter</Button>
-              </>
-            ) : (
-              <>
-                <h3 className="state-block__title">
-                  {state.error.kind === 'rate_limited' ? 'Terlalu banyak permintaan' : 'Riwayat belum bisa dimuat'}
-                </h3>
-                <p className="state-block__body">
-                  {state.error.kind === 'rate_limited'
-                    ? 'Tunggu sebentar, lalu coba lagi. Filter Anda tetap tersimpan.'
-                    : 'Filter Anda tetap tersimpan. Periksa koneksi, lalu coba lagi.'}
-                </p>
-                <Button variant="primary" onClick={retry}>Coba lagi</Button>
-              </>
-            )}
-          </div>
-        )}
-
-        {!params.rangeProblem && state.status === 'ready' && (
-          <ResultBody
-            data={state.data}
-            filtered={filtered}
-            onReset={reset}
-            onPage={goToPage}
+      {params.tab === 'telegram' ? (
+        <div id="panel-telegram" role="tabpanel" aria-labelledby="tab-telegram" className="tabs__panel">
+          <TelegramLog
+            onlyFailed={params.failedOnly}
+            page={params.page}
+            onFilter={(onlyFailed) => setSearch(new URLSearchParams({ tab: 'telegram', ...(onlyFailed ? { failed: '1' } : {}) }))}
+            onPage={(page) =>
+              setSearch(new URLSearchParams({ tab: 'telegram', ...(params.failedOnly ? { failed: '1' } : {}), ...(page > 1 ? { page: String(page) } : {}) }))
+            }
           />
-        )}
-      </section>
+        </div>
+      ) : (
+        <div id="panel-booking" role="tabpanel" aria-labelledby="tab-booking" className="tabs__panel">
+          <HistoryFilters
+            filters={filters}
+            range={range}
+            drivers={drivers.state}
+            today={today}
+            rangeProblem={params.rangeProblem}
+            onChange={(next) => go(next)}
+            onReset={reset}
+            onRetryDrivers={drivers.reload}
+          />
+
+          <section className="panel" aria-labelledby="results-title" aria-busy={schedule.state.status === 'loading'}>
+            <div className="panel__titles">
+              <h2 id="results-title" className="panel__title">Riwayat Booking</h2>
+              {schedule.state.status === 'ready' && schedule.state.data && schedule.state.data.result.total > 0 && (
+                <p className="panel__meta">{schedule.state.data.result.total} booking · terbaru di atas</p>
+              )}
+            </div>
+
+            {blocked && <p className="panel__empty">Perbaiki tanggal di filter untuk melihat hasilnya.</p>}
+            {!blocked && schedule.state.status === 'loading' && <p className="panel__empty" aria-busy="true">Memuat riwayat...</p>}
+            {!blocked && schedule.state.status === 'error' && (
+              <div className="state-panel state-panel--center state-panel--flat" role="alert">
+                <h3 className="state-panel__title">Riwayat Belum Bisa Dimuat</h3>
+                <p className="state-panel__body">Filter Anda tetap tersimpan. Periksa koneksi, lalu coba lagi.</p>
+                <Button variant="primary" onClick={schedule.reload}>Coba lagi</Button>
+              </div>
+            )}
+            {!blocked && schedule.state.status === 'ready' && schedule.state.data && (
+              <ResultBody
+                data={schedule.state.data}
+                filtered={filtered}
+                today={today}
+                onReset={reset}
+                onPage={(page) => go(filters, page)}
+                onAction={(action, booking) => setPending({ action, booking })}
+              />
+            )}
+          </section>
+
+          {driverList && divisionList && (
+            <BookingActionDialogs
+              pending={pending}
+              drivers={driverList}
+              divisions={divisionList}
+              today={today}
+              onClose={() => setPending(null)}
+              onChanged={schedule.reload}
+            />
+          )}
+        </div>
+      )}
     </main>
   )
-}
-
-function summaryLine(filters: Filters, total: number): string {
-  if (total === 0) return ''
-  const count = `${total} booking`
-  if (!filters.from || !filters.to) return `${count} · terbaru di atas`
-  const range =
-    filters.from === filters.to
-      ? `${formatShortDate(filters.from)} ${filters.from.slice(0, 4)}`
-      : `${formatShortDate(filters.from)} sampai ${formatShortDate(filters.to)} ${filters.to.slice(0, 4)}`
-  return `${range} · ${count}`
 }
 
 function ResultBody({
   data,
   filtered,
+  today,
   onReset,
   onPage,
+  onAction,
 }: {
-  data: HistoryPage
+  data: { result: AdminBookingsPage; now: number }
   filtered: boolean
+  today: string
   onReset: () => void
   onPage: (page: number) => void
+  onAction: (action: PendingAction['action'], booking: PendingAction['booking']) => void
 }) {
-  if (data.total === 0) {
-    return filtered ? (
-      <div className="state-block">
-        <Icon name="info" size={24} />
-        <h3 className="state-block__title">Tidak ada riwayat untuk filter ini</h3>
-        <p className="state-block__body">Coba ubah tanggal atau status, atau hapus semua filter.</p>
-        <Button variant="primary" onClick={onReset}>Hapus filter</Button>
-      </div>
-    ) : (
-      <div className="state-block">
-        <Icon name="info" size={24} />
-        <h3 className="state-block__title">Belum ada riwayat</h3>
-        <p className="state-block__body">Booking yang sudah dibuat akan muncul di sini.</p>
+  const { result, now } = data
+  if (result.total === 0) {
+    return (
+      <div className="state-panel state-panel--center state-panel--flat">
+        <h3 className="state-panel__title">{filtered ? 'Tidak Ada Riwayat untuk Filter Ini' : 'Belum Ada Riwayat'}</h3>
+        <p className="state-panel__body">
+          {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Booking yang sudah dibuat akan muncul di sini.'}
+        </p>
+        {filtered && <Button variant="primary" onClick={onReset}>Hapus filter</Button>}
       </div>
     )
   }
-
-  if (data.items.length === 0) {
+  if (result.items.length === 0) {
     return (
-      <div className="state-block">
-        <Icon name="info" size={24} />
-        <h3 className="state-block__title">Halaman ini kosong</h3>
-        <p className="state-block__body">Hasil hanya sampai halaman {Math.ceil(data.total / data.page_size)}.</p>
+      <div className="state-panel state-panel--center state-panel--flat">
+        <h3 className="state-panel__title">Halaman Ini Kosong</h3>
+        <p className="state-panel__body">Hasil hanya sampai halaman {Math.ceil(result.total / result.page_size)}.</p>
         <Button variant="primary" onClick={() => onPage(1)}>Ke halaman pertama</Button>
       </div>
     )
   }
-
-  const first = (data.page - 1) * data.page_size + 1
-  const last = first + data.items.length - 1
   return (
     <>
-      <HistoryTable items={data.items} />
-      <nav className="pager" aria-label="Halaman riwayat">
-        <p className="pager__info">Menampilkan {first}-{last} dari {data.total} booking</p>
-        <div className="pager__buttons">
-          <Button variant="secondary" disabled={data.page <= 1} onClick={() => onPage(data.page - 1)}>
-            <Icon name="prev" size={16} />
-            Sebelumnya
-          </Button>
-          <Button variant="secondary" disabled={last >= data.total} onClick={() => onPage(data.page + 1)}>
-            Berikutnya
-            <Icon name="next" size={16} />
-          </Button>
-        </div>
-      </nav>
+      <AdminBookingTable bookings={result.items} now={now} today={today} history onAction={onAction} />
+      <Pagination
+        page={result.page}
+        pageSize={result.page_size}
+        total={result.total}
+        itemsOnPage={result.items.length}
+        noun="booking"
+        label="Halaman riwayat booking"
+        onPage={onPage}
+      />
     </>
-  )
-}
-
-function HistorySkeleton() {
-  return (
-    <div className="skeleton-stack">
-      <span className="visually-hidden" role="status">Memuat riwayat</span>
-      {Array.from({ length: 5 }, (_, i) => (
-        <span key={i} className="skeleton skeleton--block" aria-hidden="true" />
-      ))}
-    </div>
   )
 }

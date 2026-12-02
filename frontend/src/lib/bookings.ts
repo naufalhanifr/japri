@@ -1,5 +1,6 @@
 import type { AdminBooking, TelegramMessage } from '../api/types'
 import { formatClock, formatShortDate, inclusiveDays, wibParts } from './date'
+import { OPEN_END_ADMIN } from './format'
 
 export type BookingAction = 'edit' | 'cancel' | 'complete'
 
@@ -17,7 +18,9 @@ export function bookingActions(booking: AdminBooking): BookingAction[] {
   }
 }
 
+// Jam di tabel admin. Booking lama yang lintas hari tetap tampil dengan kedua tanggalnya (D1).
 export function bookingTimeRange(booking: AdminBooking): string {
+  if (booking.end_at === null) return `${formatClock(booking.start_at)}-${OPEN_END_ADMIN}`
   const start = wibParts(booking.start_at).date
   const end = wibParts(booking.end_at).date
   if (start === end) return `${formatClock(booking.start_at)}-${formatClock(booking.end_at)}`
@@ -29,6 +32,7 @@ export function bookingStatusNote(booking: AdminBooking, now: number, today: str
   if (booking.status === 'menunggu_konfirmasi') {
     return `Menunggu ${Math.max(1, Math.floor((now - Date.parse(booking.created_at)) / 60_000))} menit`
   }
+  if (booking.end_at === null) return null
   const start = wibParts(booking.start_at).date
   const end = wibParts(booking.end_at).date
   if (booking.status === 'berjalan' && start !== end) {
@@ -37,11 +41,20 @@ export function bookingStatusNote(booking: AdminBooking, now: number, today: str
   return null
 }
 
+// "Dibatalkan oleh driver" dengan alasannya, atau oleh admin. Alasan hanya ada di API admin (FR-23).
+export function cancelNote(booking: AdminBooking): { by: string; reason: string | null } | null {
+  if (booking.status !== 'dibatalkan') return null
+  return { by: `Dibatalkan oleh ${booking.cancelled_by === 'driver' ? 'driver' : 'admin'}`, reason: booking.cancel_reason }
+}
+
 const KIND_LABELS: Record<string, string> = {
   booking_created: 'Jadwal baru',
+  booking_confirm_request: 'Permintaan konfirmasi',
   booking_updated: 'Jadwal diubah',
   booking_cancelled: 'Jadwal dibatalkan',
+  booking_cancelled_by_driver: 'Dibatalkan oleh driver',
   booking_completed_by_admin: 'Ditandai selesai oleh admin',
+  booking_completed_by_driver: 'Ditandai selesai oleh driver',
 }
 
 export function messageTitle(message: TelegramMessage): string {

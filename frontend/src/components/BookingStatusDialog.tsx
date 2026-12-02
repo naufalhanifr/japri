@@ -34,7 +34,7 @@ export function BookingStatusDialog({
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<string | null>(null)
   const cancel = action === 'cancel'
-  const title = cancel ? 'Batalkan booking?' : 'Tandai selesai?'
+  const title = cancel ? 'Batalkan Booking?' : 'Tandai Selesai?'
 
   const confirm = async () => {
     setBusy(true)

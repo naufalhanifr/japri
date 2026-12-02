@@ -4,20 +4,24 @@ import { formatClock, formatHour } from '../lib/date'
 import { layoutTimeline } from '../lib/timeline'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
+import { StatusBadge } from './StatusBadge'
 import { TimelineBar } from './TimelineBar'
 
 const LANE_HEIGHT = 44
+const LEGEND = ['berjalan', 'terjadwal', 'selesai', 'overdue'] as const
 
 interface Props {
   drivers: PublicDriver[]
   items: { driver_id: number; bookings: PublicBooking[] }[]
+  /** Driver yang sedang Cuti: barisnya diberi pita merah, bukan keterangan kosong. */
+  onLeaveIds: ReadonlySet<number>
   date: string
   /** Server clock; the now-line only shows when this falls on `date`. */
   nowIso: string | null
   onOpen: (driverId: number, trigger: HTMLElement) => void
 }
 
-export function Timeline({ drivers, items, date, nowIso, onOpen }: Props) {
+export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: Props) {
   const layout = useMemo(() => layoutTimeline(items, date, nowIso), [items, date, nowIso])
   const spanHours = layout.endHour - layout.startHour
   const rowById = new Map(layout.rows.map((r) => [r.driverId, r]))
@@ -28,10 +32,9 @@ export function Timeline({ drivers, items, date, nowIso, onOpen }: Props) {
       <div className="panel__head">
         <h2 id="timeline-title" className="panel__title">Jadwal Hari Ini</h2>
         <ul className="legend" aria-label="Keterangan warna">
-          <li><span className="legend__swatch legend__swatch--berjalan"><Icon name="running" size={12} /></span>Berjalan</li>
-          <li><span className="legend__swatch legend__swatch--terjadwal"><Icon name="scheduled" size={12} /></span>Terjadwal</li>
-          <li><span className="legend__swatch legend__swatch--selesai"><Icon name="done" size={12} /></span>Selesai</li>
-          <li><span className="legend__swatch legend__swatch--overdue"><Icon name="overdue" size={12} /></span>Melewati jam selesai</li>
+          {LEGEND.map((kind) => (
+            <li key={kind}><StatusBadge kind={kind} /></li>
+          ))}
         </ul>
       </div>
       <p className="panel__hint">Geser ke samping untuk melihat seluruh jam</p>
@@ -54,7 +57,9 @@ export function Timeline({ drivers, items, date, nowIso, onOpen }: Props) {
             const row = rowById.get(driver.id)
             const lanes = row?.lanes ?? []
             const empty = lanes.length === 0
-            const height = Math.max(1, lanes.length) * LANE_HEIGHT + 8
+            const onLeave = onLeaveIds.has(driver.id)
+            // Jarak atas dan bawah sama dengan kiri dan kanan batang (4 px).
+            const height = Math.max(1, lanes.length) * LANE_HEIGHT + 4
             return (
               <div key={driver.id} className="tl-row">
                 <div className="tl-label">
@@ -62,7 +67,13 @@ export function Timeline({ drivers, items, date, nowIso, onOpen }: Props) {
                   <span className="tl-label__name">{driver.name}</span>
                 </div>
                 <div className="tl-track" style={{ height }}>
-                  {empty && <span className="tl-empty">Tidak ada jadwal hari ini</span>}
+                  {onLeave && (
+                    <span className="tl-leave">
+                      <Icon name="calendar-x" size={16} />
+                      Cuti. Tidak bisa dibooking.
+                    </span>
+                  )}
+                  {empty && !onLeave && <span className="tl-empty">Tidak ada jadwal hari ini</span>}
                   {lanes.map((lane, laneIndex) => (
                     <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
                       {lane.map((bar) => (

@@ -10,22 +10,23 @@ import {
   changeLabels,
   emptyBooking,
   NOTES_MAX,
+  overlapParams,
   previewLines,
   scheduleComplete,
   shortDay,
   validateBooking,
   valuesFromBooking,
+  workHoursLabel,
   type BookingFormErrors,
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
-import { DateField, SelectField, TimeField } from './Fields'
-import { StatusBadge } from './StatusBadge'
+import { DateField, SelectField, TimeField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
-  'driver_id', 'requester_name', 'division_id', 'start_date', 'end_date', 'start_time', 'end_time', 'destination', 'notes',
+  'driver_id', 'requester_name', 'division_id', 'start_date', 'start_time', 'end_time', 'destination', 'notes',
 ]
 
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
@@ -33,12 +34,13 @@ function serverFieldError(code: string | null): BookingFormErrors | null {
   if (code === 'booking_in_past') return { start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.' }
   if (code === 'driver_on_leave') return { driver_id: 'Driver sedang Cuti. Pilih driver lain.' }
   if (code === 'driver_inactive' || code === 'driver_not_found') return { driver_id: 'Driver tidak aktif. Pilih driver lain.' }
+  if (code === 'driver_not_linked') return { driver_id: 'Driver belum terhubung ke Telegram. Pilih driver lain.' }
   if (code === 'division_invalid') return { division_id: 'Pilih divisi.' }
   return null
 }
 
 // S5 Booking baru, atau S6 Ubah booking di dalam dialog bila `booking` diisi.
-// `drivers` sudah tersaring: hanya Aktif dan tidak Cuti.
+// `drivers` sudah tersaring: hanya Aktif dan tidak Cuti. Yang belum terhubung Telegram tampil tetapi tidak bisa dipilih.
 export function BookingForm({
   drivers,
   divisions,
@@ -69,23 +71,17 @@ export function BookingForm({
   // 409 booking_overlap saat simpan (admin lain lebih dulu menyimpan jadwal yang sama).
   const [saveConflict, setSaveConflict] = useState<{ key: string; message: string; bookings: AdminBooking[] } | null>(null)
 
-  const driver = drivers.find((d) => String(d.id) === values.driver_id) ?? null
   const division = divisions.find((d) => String(d.id) === values.division_id)
   const payload = bookingPayload(values)
-  const overlapKey = scheduleComplete(values)
-    ? [payload.driver_id, payload.start_date, payload.end_date, payload.start_time, payload.end_time].join('|')
-    : null
+  const overlapQuery = scheduleComplete(values) ? { ...overlapParams(values), exclude_booking_id: booking?.id } : null
+  const overlapKey = overlapQuery ? JSON.stringify(overlapQuery) : null
 
   useEffect(() => {
     if (!overlapKey) return
-    const [driver_id, start_date, end_date, start_time, end_time] = overlapKey.split('|')
     const controller = new AbortController()
     // Jeda singkat agar mengetik jam tidak memicu satu permintaan per tombol.
     const timer = setTimeout(() => {
-      checkOverlap(
-        { driver_id: Number(driver_id), start_date, end_date, start_time, end_time, exclude_booking_id: booking?.id },
-        controller.signal,
-      ).then(
+      checkOverlap(JSON.parse(overlapKey), controller.signal).then(
         (result) => setOverlap({ key: overlapKey, bookings: result.bookings }),
         (error) => {
           // Peringatan bentrok hanya bantuan; gagal memeriksa tidak menghalangi simpan.
@@ -97,13 +93,13 @@ export function BookingForm({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [overlapKey, booking?.id])
+  }, [overlapKey])
 
   const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings : []
   // PATCH hanya memeriksa bentrok bila driver atau jadwal berubah (03 API bagian 6).
   const scheduleChanged =
     !original ||
-    (['driver_id', 'start_date', 'end_date', 'start_time', 'end_time', 'multi_day'] as const).some((k) => values[k] !== original[k])
+    (['driver_id', 'start_date', 'start_time', 'end_time', 'schedule_type'] as const).some((k) => values[k] !== original[k])
   const conflictOnSave = saveConflict && saveConflict.key === overlapKey ? saveConflict : null
   const blocked = scheduleChanged && overlaps.length > 0 && !conflictOnSave
   // Setelah 409 bentrok, mencoba lagi pasti gagal: simpan nonaktif sampai driver atau jadwal diganti (keputusan PO).
@@ -141,11 +137,9 @@ export function BookingForm({
       onSaved(saved)
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
-      if (error instanceof ApiError && error.code === 'booking_overlap' && overlapKey) {
+      if (error instanceof ApiError && error.code === 'booking_overlap' && overlapQuery && overlapKey) {
         // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check.
-        const { driver_id, start_date, end_date, start_time, end_time } = payload
-        const query = { driver_id, start_date, end_date, start_time, end_time, exclude_booking_id: booking?.id }
-        const found = await checkOverlap(query).then((r) => r.bookings, () => [] as AdminBooking[])
+        const found = await checkOverlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[])
         setSaveConflict({ key: overlapKey, message: error.message, bookings: found })
       } else if (error instanceof ApiError && error.code === 'booking_cancelled') {
         setCancelledElsewhere(true)
@@ -180,17 +174,31 @@ export function BookingForm({
   const driverChanged = original !== null && values.driver_id !== original.driver_id
   const doneUpdated = booking?.status === 'selesai' && !driverChanged
   const changed = original && !driverChanged ? changeLabels(changedBookingFields(values, original)) : []
-  const previewTitle = !booking || driverChanged ? 'Jadwal baru' : doneUpdated ? 'Booking selesai diperbarui' : 'Jadwal diubah'
-  const previewExtra = [...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []), ...(doneUpdated ? ['Booking ini sudah berstatus Selesai.'] : [])]
-  const driverOptions = drivers.map((d) => ({
+  // Booking baru dan booking yang pindah driver meminta /oke driver; booking menunggu konfirmasi yang diubah juga (messages.py).
+  const asksConfirm = !booking || driverChanged || booking.status === 'menunggu_konfirmasi'
+  const previewTitle = !booking || driverChanged
+    ? 'Jadwal baru, mohon konfirmasi'
+    : doneUpdated
+      ? 'Booking selesai diperbarui'
+      : asksConfirm
+        ? 'Jadwal diubah, mohon konfirmasi'
+        : 'Jadwal diubah'
+  const previewExtra = [
+    ...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []),
+    ...(doneUpdated ? ['Booking ini sudah berstatus Selesai.'] : []),
+    ...(asksConfirm ? ['Balas /oke untuk menerima jadwal ini.'] : []),
+  ]
+  // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
+  const driverOptions: SelectOption[] = drivers.map((d) => ({
     value: String(d.id),
     label: d.name,
     detail: d.vehicle_type,
-    badge: d.telegram.linked ? undefined : <StatusBadge kind="belum_terhubung" />,
+    disabled: !d.telegram.linked && d.id !== booking?.driver.id,
+    badge: d.telegram.linked ? undefined : <span className="field__hint">Belum terhubung</span>,
   }))
   // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
   if (booking && !drivers.some((d) => d.id === booking.driver.id)) {
-    driverOptions.unshift({ value: String(booking.driver.id), label: booking.driver.name, detail: booking.driver.vehicle_type, badge: undefined })
+    driverOptions.unshift({ value: String(booking.driver.id), label: booking.driver.name, detail: booking.driver.vehicle_type })
   }
 
   const conflictBanner = conflictOnSave && (
@@ -224,18 +232,11 @@ export function BookingForm({
             value={values.driver_id}
             options={driverOptions}
             placeholder="Pilih driver"
-            footer="Hanya driver Aktif dan tidak Cuti."
+            footer="Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram."
             onChange={(v) => set('driver_id', v)}
           />
           {error('driver_id')}
         </Field>
-
-        {driver && !driver.telegram.linked && (
-          <Banner tone="warning" title="Driver belum terhubung ke Telegram">
-            Driver belum menekan Start, pesan tidak terkirim. Booking tetap tersimpan. Minta driver membuka bot dan menekan
-            Start, lalu cek di log pesan.
-          </Banner>
-        )}
 
         <Field label="Pemesan" htmlFor={id('requester_name')}>
           <input
@@ -270,49 +271,28 @@ export function BookingForm({
           ))}
         </fieldset>
 
-        <label className="checkbox">
-          <input type="checkbox" checked={values.multi_day} onChange={(e) => set('multi_day', e.target.checked)} />
-          Booking beberapa hari
-        </label>
+        <Field label="Tanggal" htmlFor={id('start_date')}>
+          <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => set('start_date', v)} />
+          {error('start_date')}
+        </Field>
 
-        {(() => {
-          const startDate = (
-            <Field label={values.multi_day ? 'Tanggal mulai' : 'Tanggal'} htmlFor={id('start_date')}>
-              <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => set('start_date', v)} />
-              {error('start_date')}
-            </Field>
-          )
-          const startTime = (
-            <Field label="Jam mulai" htmlFor={id('start_time')}>
-              <TimeField {...customProps('start_time')} value={values.start_time} onChange={(v) => set('start_time', v)} />
-              {error('start_time')}
-            </Field>
-          )
-          const endTime = (
-            <Field label="Jam selesai" htmlFor={id('end_time')}>
-              <TimeField {...customProps('end_time')} value={values.end_time} onChange={(v) => set('end_time', v)} />
-              {error('end_time')}
-            </Field>
-          )
-          // Satu hari: Tanggal penuh lalu dua jam sebaris. Beberapa hari: mulai dan selesai masing-masing sebaris (S5 E9).
-          return values.multi_day ? (
-            <>
-              <div className="field-row">{startDate}{startTime}</div>
-              <div className="field-row">
-                <Field label="Tanggal selesai" htmlFor={id('end_date')}>
-                  <DateField {...customProps('end_date')} value={values.end_date} today={today} minDate={values.start_date || today} onChange={(v) => set('end_date', v)} />
-                  {error('end_date')}
-                </Field>
-                {endTime}
-              </div>
-            </>
-          ) : (
-            <>
-              {startDate}
-              <div className="field-row">{startTime}{endTime}</div>
-            </>
-          )
-        })()}
+        {values.schedule_type === 'full_day' ? (
+          <p className="field__hint booking-form__workhours">Jam kerja {workHoursLabel}. Full day memakai jam kerja driver.</p>
+        ) : (
+          <>
+            <div className="field-row">
+              <Field label="Jam mulai" htmlFor={id('start_time')}>
+                <TimeField {...customProps('start_time')} value={values.start_time} onChange={(v) => set('start_time', v)} />
+                {error('start_time')}
+              </Field>
+              <Field label="Jam selesai (opsional)" htmlFor={id('end_time')}>
+                <TimeField {...customProps('end_time')} value={values.end_time} onChange={(v) => set('end_time', v)} />
+                {error('end_time')}
+              </Field>
+            </div>
+            <p className="field__hint">Kosongkan jam selesai bila belum diketahui. Booking tetap Berjalan sampai driver mengirim Selesai.</p>
+          </>
+        )}
 
         <Field label="Tujuan" htmlFor={id('destination')}>
           <input
@@ -386,14 +366,14 @@ export function BookingForm({
   if (!booking) {
     return (
       <section className="panel booking-form" aria-labelledby={`${idBase}-title`}>
-        <h2 id={`${idBase}-title`} className="panel__title">Booking baru</h2>
+        <h2 id={`${idBase}-title`} className="panel__title">Booking Baru</h2>
         {form}
       </section>
     )
   }
   return (
     <EditDialog
-      title="Ubah booking"
+      title="Ubah Booking"
       subtitle={`${shortDay(booking.start_at.slice(0, 10))} · ${booking.driver.name}`}
       busy={saving}
       onCancel={() => onCancel?.()}
@@ -406,12 +386,12 @@ export function BookingForm({
 export function NoActiveDriver() {
   return (
     <section className="panel booking-form" aria-labelledby="no-driver-title">
-      <h2 className="panel__title">Booking baru</h2>
+      <h2 className="panel__title">Booking Baru</h2>
       <div className="state-panel state-panel--center state-panel--flat">
         <span className="state-panel__icon"><Icon name="car" size={20} /></span>
-        <h3 id="no-driver-title" className="state-panel__title">Belum ada driver aktif</h3>
+        <h3 id="no-driver-title" className="state-panel__title">Belum Ada Driver Aktif</h3>
         <p className="state-panel__body">Tambahkan atau aktifkan driver dulu sebelum membuat booking.</p>
-        <Link className="btn btn--primary" to="/admin/driver">Ke Kelola driver</Link>
+        <Link className="btn btn--primary" to="/admin/driver">Ke Kelola Driver</Link>
       </div>
     </section>
   )

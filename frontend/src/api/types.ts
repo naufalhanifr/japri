@@ -17,7 +17,8 @@ export interface PublicBooking {
   notes: string | null
   schedule_type: 'per_jam' | 'full_day'
   start_at: string
-  end_at: string
+  // null: jam selesai belum diketahui (booking tetap Berjalan sampai driver menutupnya).
+  end_at: string | null
   status: BookingStatus
   overdue: boolean
 }
@@ -46,23 +47,11 @@ export interface DashboardData {
     end_date: string
     items: { driver_id: number; bookings: PublicBooking[] }[]
   }
-  recent_history: PublicBooking[]
 }
 
 export interface OpenBookingsData {
   driver: PublicDriver
   bookings: PublicBooking[]
-}
-
-export interface DriverOption extends PublicDriver {
-  is_active: boolean
-}
-
-export interface HistoryPage {
-  items: PublicBooking[]
-  page: number
-  page_size: number
-  total: number
 }
 
 export interface AdminProfile {
@@ -101,6 +90,9 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   status_label: string
   source: 'web' | 'telegram_group'
   ack_at: string | null
+  cancelled_by: 'admin' | 'driver' | null
+  // Hanya ada di API admin, tidak pernah di halaman publik.
+  cancel_reason: string | null
   created_by: { id: number; name: string } | null
   created_at: string
   updated_at: string

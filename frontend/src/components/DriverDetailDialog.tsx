@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react'
 import type { DriverState, PublicBooking, PublicDriver } from '../api/types'
 import { useOpenBookings } from '../hooks/useOpenBookings'
 import { formatLongDate, todayWib, wibParts } from '../lib/date'
-import { bookingTimeLabel } from '../lib/format'
 import { Avatar } from './Avatar'
+import { bookingFacts } from './BookingFacts'
 import { Button } from './Button'
+import { Icon } from './Icon'
 import { StatusBadge } from './StatusBadge'
 
 interface Props {
@@ -36,8 +37,13 @@ export function DriverDetailDialog({ driver, state, today = todayWib(), onClose 
       }}
     >
       <div className="detail__inner">
+        <div className="detail__top">
+          <button type="button" className="icon-button" aria-label="Tutup rincian" onClick={() => dialogRef.current?.close()}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
         <div className="detail__who">
-          <Avatar name={driver.name} />
+          <Avatar name={driver.name} state={state} />
           <div className="detail__who-text">
             <p className="detail__name">{driver.name}</p>
             <p className="detail__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</p>
@@ -67,11 +73,11 @@ export function DriverDetailDialog({ driver, state, today = todayWib(), onClose 
           {result.status === 'ready' && (
             result.data.bookings.length === 0 ? (
               <div className="detail__message">
-                <p className="detail__message-title">Tidak ada booking yang belum selesai</p>
+                <p className="detail__message-title">Tidak Ada Booking yang Belum Selesai</p>
                 <p>
                   {state === 'cuti'
                     ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
-                    : 'Driver ini bisa dipesan. Hubungi admin lewat chat untuk memesan.'}
+                    : 'Driver bisa dipesan. Hubungi Alvin lewat telegram untuk memesan.'}
                 </p>
               </div>
             ) : (
@@ -105,13 +111,15 @@ function BookingGroups({ bookings, today }: { bookings: PublicBooking[]; today: 
             {items.map((b) => (
               <li key={b.id} className="detail__item">
                 <div className="detail__item-head">
-                  <span className="detail__time">{bookingTimeLabel(b)}</span>
-                  <StatusBadge kind={b.status} />
-                  {b.overdue && <StatusBadge kind="overdue" />}
+                  <span className="detail__destination">Pemesan: {b.requester_name}</span>
+                  <span className="detail__badges">
+                    <StatusBadge kind={b.status} label={b.status === 'berjalan' ? 'Sedang Jalan' : undefined} />
+                    {b.overdue && <StatusBadge kind="overdue" />}
+                  </span>
                 </div>
-                <p className="detail__destination">{b.destination}</p>
-                <p className="detail__line"><span className="detail__key">Pemesan:</span> {b.requester_name} · Divisi {b.division}</p>
-                {b.notes && <p className="detail__line"><span className="detail__key">Catatan:</span> {b.notes}</p>}
+                {bookingFacts(b).filter((fact) => fact.key !== 'requester').map((fact) => (
+                  <p key={fact.key} className="detail__line">{fact.label}: {fact.value}</p>
+                ))}
               </li>
             ))}
           </ul>

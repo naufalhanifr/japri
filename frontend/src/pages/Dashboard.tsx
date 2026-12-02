@@ -6,6 +6,7 @@ import { DashboardSkeleton } from '../components/DashboardSkeleton'
 import { DriverCard } from '../components/DriverCard'
 import { DriverDetailDialog } from '../components/DriverDetailDialog'
 import { Icon } from '../components/Icon'
+import { useAuth } from '../auth/AuthContext'
 import { SummaryCard } from '../components/SummaryCard'
 import { Timeline } from '../components/Timeline'
 import { useToast } from '../components/Toast'
@@ -18,6 +19,7 @@ export function Dashboard() {
   usePageTitle(null)
   const { state, retry } = useDashboard()
   const toast = useToast()
+  const { state: auth } = useAuth()
   const [opened, setOpened] = useState<{ driverId: number; trigger: HTMLElement | null } | null>(null)
 
   const data = state.status === 'ready' ? state.data : null
@@ -39,20 +41,22 @@ export function Dashboard() {
 
   return (
     <main id="main" className="page" tabIndex={-1}>
-      <div>
-        <h1 className="page__title">Dashboard</h1>
-        {data && today && (
-          <p className={`page__lead${stale ? ' page__lead--stale' : ''}`}>
-            {formatLongDate(today)} ·{' '}
-            {stale ? (
-              <>
-                <Icon name="overdue" size={14} /> Gagal memperbarui, data per {formatClock(data.generated_at)}
-              </>
-            ) : (
-              `Terakhir diperbarui ${formatClock(data.generated_at)}`
-            )}
-          </p>
-        )}
+      <div className="page__head">
+        <div>
+          <h1 className="page__title">{today ? formatLongDate(today) : 'Dashboard'}</h1>
+          {data && (
+            <p className={`page__lead${stale ? ' page__lead--stale' : ''}`}>
+              {stale ? (
+                <>
+                  <Icon name="overdue" size={14} /> Gagal memperbarui, data per {formatClock(data.generated_at)}
+                </>
+              ) : (
+                `Terakhir diperbarui ${formatClock(data.generated_at)}`
+              )}
+            </p>
+          )}
+        </div>
+        {auth.status === 'admin' && <p className="page__who">{auth.admin.display_name}</p>}
       </div>
 
       {stale && data && (
@@ -102,22 +106,23 @@ function DashboardBody({
   onOpen: (driverId: number, trigger: HTMLElement) => void
 }) {
   const drivers = useMemo(() => data.drivers.map((c) => c.driver), [data.drivers])
+  const onLeaveIds = useMemo(
+    () => new Set(data.drivers.filter((c) => c.state === 'cuti').map((c) => c.driver.id)),
+    [data.drivers],
+  )
   const openCard = (card: DriverCardData, trigger: HTMLElement) => onOpen(card.driver.id, trigger)
 
   return (
     <>
       <dl className="summary-grid">
         <SummaryCard label="Total Trip Hari Ini" value={data.summary.total_trips} icon="trip" />
-        <SummaryCard label="Sedang Jalan" value={data.summary.running ?? 0} icon="running" tone="running" />
-        <SummaryCard label="Standby" value={data.summary.standby ?? 0} icon="standby" tone="standby" />
-        <SummaryCard label="Cuti" value={data.summary.on_leave ?? 0} icon="cuti" tone="cuti" />
+        <SummaryCard label="Sedang Jalan" value={data.summary.running ?? 0} icon="car" tone="running" />
+        <SummaryCard label="Standby" value={data.summary.standby ?? 0} icon="user-check" tone="standby" />
+        <SummaryCard label="Cuti" value={data.summary.on_leave ?? 0} icon="calendar-x" tone="cuti" />
       </dl>
 
-      <section className="panel" aria-labelledby="drivers-title">
-        <div className="panel__head">
-          <h2 id="drivers-title" className="panel__title">Driver</h2>
-          <p className="panel__hint">{data.drivers.length} driver aktif</p>
-        </div>
+      <section className="section" aria-labelledby="drivers-title">
+        <h2 id="drivers-title" className="section__title">Driver · {data.drivers.length} Driver Aktif</h2>
         {data.drivers.length === 0 ? (
           <p className="panel__empty panel__empty--standalone">Driver yang aktif akan tampil di sini setelah admin menambahkannya.</p>
         ) : (
@@ -135,7 +140,7 @@ function DashboardBody({
           <p className="panel__empty">Jadwal muncul setelah ada driver dan booking.</p>
         </section>
       ) : (
-        <Timeline drivers={drivers} items={data.timeline.items} date={today} nowIso={data.generated_at} onOpen={onOpen} />
+        <Timeline drivers={drivers} items={data.timeline.items} onLeaveIds={onLeaveIds} date={today} nowIso={data.generated_at} onOpen={onOpen} />
       )}
     </>
   )

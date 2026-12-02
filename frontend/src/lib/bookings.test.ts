@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AdminBooking, TelegramMessage } from '../api/types'
-import { bookingActions, bookingStatusNote, bookingTimeRange, messageFailure, messageSummary, messageTitle, overlapLine } from './bookings'
+import { bookingActions, bookingStatusNote, bookingTimeRange, cancelNote, messageFailure, messageSummary, messageTitle, overlapLine } from './bookings'
 
 const b = (overrides: Partial<AdminBooking>) => ({ start_at: '2026-11-23T08:00:00+07:00', end_at: '2026-11-23T09:30:00+07:00', created_at: '2026-11-23T10:00:00+07:00', ...overrides }) as AdminBooking
 const m = (overrides: Partial<TelegramMessage>) =>
@@ -21,6 +21,9 @@ describe('bookingTimeRange', () => {
     expect(bookingTimeRange(b({}))).toBe('08:00-09:30')
     expect(bookingTimeRange(b({ start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }))).toBe('22 Nov 08:00 s.d. 24 Nov 17:00')
   })
+  it('says the end is unknown when there is none', () => {
+    expect(bookingTimeRange(b({ end_at: null }))).toBe('08:00-Belum diketahui')
+  })
 })
 
 describe('bookingStatusNote', () => {
@@ -29,6 +32,16 @@ describe('bookingStatusNote', () => {
     expect(bookingStatusNote(b({ status: 'menunggu_konfirmasi' }), now, '2026-11-23')).toBe('Menunggu 12 menit')
     expect(bookingStatusNote(b({ status: 'berjalan', start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }), now, '2026-11-23')).toBe('Hari ke-2 dari 3')
     expect(bookingStatusNote(b({ status: 'berjalan' }), now, '2026-11-23')).toBeNull()
+    expect(bookingStatusNote(b({ status: 'berjalan', end_at: null }), now, '2026-11-23')).toBeNull()
+  })
+})
+
+describe('cancelNote', () => {
+  it('names who cancelled and keeps the driver reason', () => {
+    expect(cancelNote(b({ status: 'berjalan' }))).toBeNull()
+    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: 'driver', cancel_reason: 'Mobil di bengkel' }))).toEqual({ by: 'Dibatalkan oleh driver', reason: 'Mobil di bengkel' })
+    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: 'admin', cancel_reason: null }))).toEqual({ by: 'Dibatalkan oleh admin', reason: null })
+    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: null }))?.by).toBe('Dibatalkan oleh admin')
   })
 })
 
@@ -36,6 +49,8 @@ describe('Telegram log rows', () => {
   it('names the group and the message kind', () => {
     expect(messageTitle(m({ to_group: true }))).toBe('Grup · Grup Driver')
     expect(messageSummary(m({ kind: 'booking_cancelled' }))).toBe('Jadwal dibatalkan · Bandara')
+    expect(messageSummary(m({ kind: 'booking_confirm_request' }))).toBe('Permintaan konfirmasi · Bandara')
+    expect(messageSummary(m({ kind: 'booking_cancelled_by_driver', to_group: true }))).toBe('Dibatalkan oleh driver · Bandara')
     expect(messageSummary(m({ kind: 'booking_confirmed', to_group: true }))).toBe('Konfirmasi Budi · Bandara')
   })
   it('explains failures and links driver problems to Kelola driver', () => {

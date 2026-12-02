@@ -20,12 +20,37 @@
 }
 
 .site-header__brand {
-  font-size: 18px;
-  line-height: 24px;
-  font-weight: var(--jp-weight-bold);
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-3);
+  min-width: 0;
   text-decoration: none;
   color: var(--jp-ink);
   border-radius: var(--jp-radius-small);
+}
+
+.site-header__logo {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+
+.site-header__brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.site-header__name {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: var(--jp-weight-bold);
+}
+
+.site-header__tagline {
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
 }
 
 .site-header__nav {
@@ -35,6 +60,7 @@
   top: 100%;
   left: 0;
   right: 0;
+  gap: var(--jp-space-1);
   padding: var(--jp-space-2) var(--jp-space-4) var(--jp-space-4);
   background: var(--jp-card);
   border-bottom: 1px solid var(--jp-line);
@@ -42,6 +68,12 @@
 
 .site-header__nav.is-open {
   display: flex;
+}
+
+.site-header__links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-1);
 }
 
 .site-header__link {
@@ -67,10 +99,11 @@
 
 .site-header__menu-button {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--jp-space-2);
-  min-height: var(--jp-size-control-mobile);
-  padding: 0 var(--jp-space-3);
+  justify-content: center;
+  width: var(--jp-size-control-mobile);
+  height: var(--jp-size-control-mobile);
   border: 1px solid var(--jp-line-strong);
   border-radius: var(--jp-radius-control);
   background: var(--jp-card);
@@ -89,11 +122,18 @@
   .site-header__nav,
   .site-header__nav.is-open {
     display: flex;
+    flex: 1;
     position: static;
     flex-direction: row;
-    gap: var(--jp-space-1);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--jp-space-4);
     padding: 0;
     border: 0;
+  }
+
+  .site-header__links {
+    flex-direction: row;
   }
 
   .site-header__link {
@@ -219,10 +259,9 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  /* Lencana status 05 Design System 2.1: tinggi 24 px, padding 6/8 px, jarak ikon 4 px. */
-  gap: var(--jp-space-1);
+  /* Lencana status 05 Design System 2.1: tinggi 24 px, padding 8 px, tanpa ikon. */
   min-height: 24px;
-  padding: 0 var(--jp-space-2) 0 6px;
+  padding: 0 var(--jp-space-2);
   border-radius: var(--jp-radius-pill);
   font-size: var(--jp-font-caption);
   line-height: var(--jp-font-line-caption);
@@ -264,6 +303,9 @@
   font-weight: var(--jp-weight-bold);
 }
 
+.avatar--standby { background: var(--jp-standby-bg); color: var(--jp-standby-fg); }
+.avatar--cuti { background: var(--jp-cuti-bg); color: var(--jp-cuti-fg); }
+
 /* Summary */
 .summary-grid {
   display: grid;
@@ -304,9 +346,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.summary-card--running .summary-card__value { color: var(--jp-brand); }
-.summary-card--standby .summary-card__value { color: var(--jp-standby-fg); }
-.summary-card--cuti .summary-card__value { color: var(--jp-cuti-fg); }
+.summary-card--running .summary-card__label .icon { color: var(--jp-running-fg); }
+.summary-card--standby .summary-card__label .icon { color: var(--jp-standby-fg); }
+.summary-card--cuti .summary-card__label .icon { color: var(--jp-cuti-fg); }
 
 /* Banner */
 .banner {
@@ -708,20 +750,7 @@
   cursor: pointer;
 }
 
-/* Mode Admin di header */
-.site-header__lead {
-  display: flex;
-  align-items: center;
-  gap: var(--jp-space-2);
-  min-width: 0;
-}
-
-.site-header__who {
-  padding: var(--jp-space-2) var(--jp-space-3);
-  color: var(--jp-ink2);
-  overflow-wrap: anywhere;
-}
-
+/* Tombol Keluar dan Login di header */
 .site-header__logout,
 .site-header__login {
   margin-top: var(--jp-space-2);
@@ -736,28 +765,13 @@
 }
 
 @media (min-width: 640px) {
-  .site-header__lead {
-    margin-right: auto;
-  }
-
-  .site-header__who {
-    display: flex;
-    align-items: center;
-    min-height: var(--jp-size-control);
-    padding: 0 var(--jp-space-3);
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .site-header__logout,
   .site-header__login {
-    margin: 0 0 0 var(--jp-space-2);
+    margin: 0;
   }
 }
 
-/* Tablet (640-1023 px): tautan lengkap seperti desktop, nama admin disembunyikan agar header tidak terpotong. */
+/* Tablet (640-1023 px): tautan lengkap seperti desktop, keterangan merek disembunyikan agar header tidak terpotong. */
 @media (min-width: 640px) and (max-width: 1023px) {
   .site-header__bar {
     padding: 0 var(--jp-space-4);
@@ -767,7 +781,7 @@
     padding: 0 var(--jp-space-2);
   }
 
-  .site-header__who {
+  .site-header__tagline {
     display: none;
   }
 }

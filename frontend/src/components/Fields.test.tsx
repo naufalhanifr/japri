@@ -47,6 +47,34 @@ describe('SelectField', () => {
   })
 })
 
+describe('SelectField with disabled options', () => {
+  it('skips disabled options with the keyboard and ignores clicks on them', async () => {
+    function Gated() {
+      const [value, setValue] = useState('')
+      return (
+        <Labeled label="Driver">
+          <SelectField
+            id="g"
+            labelId="f-label"
+            value={value}
+            placeholder="Pilih driver"
+            options={[{ value: '1', label: 'Budi' }, { value: '2', label: 'Agus', disabled: true }, { value: '3', label: 'Hari' }]}
+            onChange={setValue}
+          />
+        </Labeled>
+      )
+    }
+    render(<Gated />)
+    const box = screen.getByRole('combobox', { name: 'Driver' })
+    box.focus()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    expect(box).toHaveTextContent('Hari')
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('option', { name: 'Agus' }))
+    expect(box).toHaveTextContent('Hari')
+  })
+})
+
 function Time() {
   const [value, setValue] = useState('')
   return (

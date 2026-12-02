@@ -40,7 +40,6 @@ export function dashboard(overrides: Partial<DashboardData> = {}): DashboardData
     summary: { running: 1, standby: 1, on_leave: 0, total_trips: 2 },
     drivers: [card(1), card(2)],
     timeline: { start_date: '2026-11-24', end_date: '2026-11-24', items: [] },
-    recent_history: [],
     ...overrides,
   }
 }
@@ -70,6 +69,8 @@ export const adminBooking = (id: number, overrides: Partial<AdminBooking> = {}):
   status_label: 'Terjadwal',
   source: 'web',
   ack_at: null,
+  cancelled_by: null,
+  cancel_reason: null,
   created_by: { id: 1, name: 'Admin' },
   created_at: '2026-11-24T08:00:00+07:00',
   updated_at: '2026-11-24T08:00:00+07:00',
