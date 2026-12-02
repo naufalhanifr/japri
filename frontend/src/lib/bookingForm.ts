@@ -1,5 +1,5 @@
 import { WORK_END, WORK_START } from '../config'
-import { formatLongDate, parseClock } from './date'
+import { formatLongDate } from './date'
 
 export interface BookingFormValues {
   driver_id: string
@@ -17,7 +17,25 @@ export interface BookingFormValues {
 export type BookingFormErrors = Partial<Record<keyof BookingFormValues, string>>
 
 export const NOTES_MAX = 500
-const TIME_FORMAT = 'Tulis jam dengan format 24 jam, contoh 13:00.'
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const clock = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+const quarterHours = (from: number, to: number) => Array.from({ length: (to - from) / 15 + 1 }, (_, i) => clock(from + i * 15))
+
+// Pilihan jam kelipatan 15 menit (ARD bagian 17, E5): mulai 06:00 sampai 23:45, selesai 06:15 sampai 24:00.
+export const START_TIMES = quarterHours(6 * 60, 23 * 60 + 45)
+export const END_TIMES = quarterHours(6 * 60 + 15, 24 * 60)
+
+// Server menolak 24:00 (satu hari, jam 00:00-23:59), jadi tengah malam dikirim sebagai 23:59 dan dibaca kembali sebagai 24:00.
+// shortcut: booking yang memang selesai 23:59 tampil sebagai 24:00; BE perlu menerima 24:00 untuk menghapus ini.
+const MIDNIGHT_SENT = '23:59'
+const toServerTime = (time: string) => (time === '24:00' ? MIDNIGHT_SENT : time)
+const fromServerTime = (time: string) => (time === MIDNIGHT_SENT ? '24:00' : time)
+
+// Jam yang bukan kelipatan 15 (booking dari Telegram, mis. 15:25) tetap tampil agar tidak hilang saat Ubah.
+export function timeChoices(grid: string[], current: string): string[] {
+  return current && !grid.includes(current) ? [...grid, current].sort() : grid
+}
 
 // "07.30–17.00": keterangan jam kerja di form Full day.
 export const workHoursLabel = `${WORK_START.replace(':', '.')}–${WORK_END.replace(':', '.')}`
@@ -46,9 +64,7 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   else if (checkPast && v.start_date < today) e.start_date = 'Booking tidak bisa untuk tanggal yang sudah lewat.'
   if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
-    else if (parseClock(v.start_time) !== v.start_time) e.start_time = TIME_FORMAT
-    if (v.end_time && parseClock(v.end_time) !== v.end_time) e.end_time = TIME_FORMAT
-    else if (v.end_time && v.start_time && !e.start_time && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
+    else if (v.end_time && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
   if (!v.destination.trim()) e.destination = 'Tujuan wajib diisi.'
   if (v.notes.length > NOTES_MAX) e.notes = 'Catatan maksimal 500 karakter.'
@@ -72,16 +88,14 @@ export function bookingPayload(v: BookingFormValues) {
     ...base,
     start_time: v.start_time,
     end_date: v.end_time ? v.start_date : null,
-    end_time: v.end_time || null,
+    end_time: v.end_time ? toServerTime(v.end_time) : null,
   }
 }
 
 // Cukup isian untuk menanyakan bentrok ke server.
 export const scheduleComplete = (v: BookingFormValues) =>
   Boolean(v.driver_id && v.start_date) &&
-  (isFullDay(v) ||
-    (parseClock(v.start_time) === v.start_time &&
-      (!v.end_time || (parseClock(v.end_time) === v.end_time && v.end_time > v.start_time))))
+  (isFullDay(v) || (Boolean(v.start_time) && (!v.end_time || v.end_time > v.start_time)))
 
 // Parameter overlap-check dari isian form. Full day dan jam selesai kosong tidak mengirim jam yang bersangkutan.
 export function overlapParams(v: BookingFormValues) {
@@ -134,7 +148,7 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
     schedule_type: b.schedule_type,
     start_date: datePart(b.start_at),
     start_time: timePart(b.start_at),
-    end_time: b.end_at ? timePart(b.end_at) : '',
+    end_time: b.end_at ? fromServerTime(timePart(b.end_at)) : '',
     destination: b.destination,
     notes: b.notes ?? '',
   }

@@ -18,6 +18,8 @@
   --jp-overlay: var(--foreground);
   --jp-running-bg: #dcf0ff;
   --jp-running-fg: #284f88;
+  /* Pola titik Terjadwal: running-fg pada opasitas 22% di atas running-bg (ARD bagian 17, butir 17). */
+  --jp-dots: radial-gradient(circle, color-mix(in srgb, var(--jp-running-fg) 22%, transparent) 1.2px, transparent 1.6px) 0 0 / 6px 6px;
   --jp-standby-bg: #d1fae5;
   --jp-standby-fg: #065f46;
   --jp-standby-dot: #047857;

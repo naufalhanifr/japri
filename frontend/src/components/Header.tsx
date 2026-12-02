@@ -5,15 +5,15 @@ import { Button, ButtonLink } from './Button'
 import { Icon } from './Icon'
 import { useToast } from './Toast'
 
-// Riwayat hanya untuk admin (ARD bagian 16, D5).
-const PUBLIC_LINKS = [{ to: '/', label: 'Dashboard', end: true }]
-
 const ADMIN_LINKS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/admin/booking', label: 'Booking', end: false },
   { to: '/admin/driver', label: 'Kelola Driver', end: false },
   { to: '/riwayat', label: 'Riwayat', end: false },
 ]
+
+// Pengunjung tidak punya menu: Dashboard adalah halaman utamanya dan Riwayat hanya untuk admin (ARD bagian 17, butir 3).
+const PUBLIC_LINKS: typeof ADMIN_LINKS = []
 
 export function Header() {
   const [open, setOpen] = useState(false)
@@ -80,13 +80,15 @@ export function Header() {
           <Icon name={open ? 'close' : 'menu'} size={20} />
         </button>
         <nav id={menuId} className={`site-header__nav${open ? ' is-open' : ''}`} aria-label="Menu utama">
-          <div className="site-header__links">
-            {links.map((link) => (
-              <NavLink key={link.to} to={link.to} end={link.end} className="site-header__link">
-                {link.label}
-              </NavLink>
-            ))}
-          </div>
+          {links.length > 0 && (
+            <div className="site-header__links">
+              {links.map((link) => (
+                <NavLink key={link.to} to={link.to} end={link.end} className="site-header__link">
+                  {link.label}
+                </NavLink>
+              ))}
+            </div>
+          )}
           {admin && (
             <Button className="site-header__logout" onClick={onLogout} disabled={leaving}>
               Keluar

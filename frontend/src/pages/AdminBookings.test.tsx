@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -85,20 +85,20 @@ describe('Jadwal booking (S5)', () => {
     renderAt()
     expect(await screen.findByText('3 booking · urut jam mulai')).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah'])
+    expect(within(rows[0]).getByText('Tidak ada aksi')).toBeInTheDocument()
     expect(within(rows[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Batalkan', 'Tandai selesai'])
     expect(within(rows[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
   })
 
-  it('asks for the first page of ten, soonest first, and shows the empty state', async () => {
+  it('asks for the first page of ten, newest first, and shows the empty state', async () => {
     const calls = stubApi({})
     renderAt()
     expect(await screen.findByText('Belum Ada Jadwal Hari Ini')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     const query = calls.find((c) => c.pathname === '/api/admin/bookings')!.searchParams
-    expect([query.get('page'), query.get('page_size'), query.get('order'), query.get('date')]).toEqual(['1', '10', 'asc', null])
+    expect([query.get('page'), query.get('page_size'), query.get('order'), query.get('date')]).toEqual(['1', '10', 'desc', null])
     expect(screen.queryByRole('button', { name: /tanggal/i })).not.toBeInTheDocument()
   })
 
@@ -171,8 +171,8 @@ describe('Form booking (S5)', () => {
     await choose('Driver', 'Budi Santoso')
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
     await choose('Divisi', 'Keuangan')
-    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
-    fireEvent.change(screen.getByLabelText(/^Jam selesai/), { target: { value: '16:00' } })
+    await choose('Jam mulai', '13:00')
+    await choose('Jam selesai (opsional)', '16:00')
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara Soekarno-Hatta')
   }
   const bogor = adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })
@@ -231,8 +231,8 @@ describe('Form booking (S5)', () => {
 
     // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
     found = []
-    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '16:00' } })
-    fireEvent.change(screen.getByLabelText(/^Jam selesai/), { target: { value: '17:00' } })
+    await choose('Jam mulai', '16:00')
+    await choose('Jam selesai (opsional)', '17:00')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled())
     expect(screen.queryByText('Booking belum tersimpan')).not.toBeInTheDocument()
   })
@@ -243,8 +243,8 @@ describe('Form booking (S5)', () => {
     await choose('Driver', 'Budi Santoso')
     await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
     await choose('Divisi', 'Keuangan')
-    fireEvent.change(screen.getByLabelText('Jam mulai'), { target: { value: '13:00' } })
-    fireEvent.change(screen.getByLabelText(/^Jam selesai/), { target: { value: '16:00' } })
+    await choose('Jam mulai', '13:00')
+    await choose('Jam selesai (opsional)', '16:00')
     await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
     expect(await screen.findByText('Booking belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
@@ -270,7 +270,7 @@ describe('Ubah booking (S6)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
     expect(within(dialog).getByText('Senin, 23 Nov · Budi Santoso')).toBeInTheDocument()
     expect(within(dialog).getByLabelText('Tujuan')).toHaveValue('Bandara Soekarno-Hatta')
-    expect(within(dialog).getByLabelText('Jam mulai')).toHaveValue('13:00')
+    expect(within(dialog).getByRole('combobox', { name: 'Jam mulai' })).toHaveTextContent('13:00')
 
     await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
     await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Bandara Halim')
@@ -282,14 +282,12 @@ describe('Ubah booking (S6)', () => {
     expect(calls.patches).toEqual([{ path: '/api/admin/bookings/5', body: { destination: 'Bandara Halim' } }])
   })
 
-  it('warns that a finished booking stays finished and keeps a driver who went on leave', async () => {
-    stubApi({ drivers: [budi], bookings: () => page([{ ...sari, status: 'selesai', driver: { id: 9, name: 'Rahmat Hidayat', vehicle_type: 'Avanza', vehicle_plate: 'B 2 X', is_active: true } }]) })
+  it('keeps a driver who went on leave in the form of an existing booking', async () => {
+    stubApi({ drivers: [budi], bookings: () => page([{ ...sari, status: 'terjadwal', driver: { id: 9, name: 'Rahmat Hidayat', vehicle_type: 'Avanza', vehicle_plate: 'B 2 X', is_active: true } }]) })
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Rahmat Hidayat/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
-    expect(within(dialog).getByText('Booking ini sudah Selesai. Perubahan tetap dikirim ke driver.')).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Rahmat Hidayat')
-    expect(within(dialog).getByText('Booking selesai diperbarui')).toBeInTheDocument()
   })
 })
 
@@ -390,12 +388,14 @@ describe('Ubah booking dan bentrok (S6)', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
-    fireEvent.change(within(dialog).getByLabelText(/^Jam selesai/), { target: { value: '17:30' } })
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Jam selesai (opsional)' }))
+    await userEvent.click(screen.getByRole('option', { name: '17:30' }))
     expect(await within(dialog).findByText('Driver sudah punya booking pada waktu ini.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
 
     found = []
-    fireEvent.change(within(dialog).getByLabelText(/^Jam selesai/), { target: { value: '17:00' } })
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Jam selesai (opsional)' }))
+    await userEvent.click(screen.getByRole('option', { name: '17:00' }))
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeEnabled())
     found = [other]
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))

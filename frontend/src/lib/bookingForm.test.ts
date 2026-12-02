@@ -4,6 +4,9 @@ import {
   changedBookingFields,
   changeLabels,
   emptyBooking,
+  END_TIMES,
+  START_TIMES,
+  timeChoices,
   overlapParams,
   previewLines,
   scheduleComplete,
@@ -111,6 +114,16 @@ describe('editing helpers', () => {
     start_at: '2026-11-23T13:00:00+07:00',
     end_at: '2026-11-23T16:00:00+07:00' as string | null,
   }
+  it('offers 15-minute times: start 06:00-23:45, end 06:15-24:00', () => {
+    expect([START_TIMES[0], START_TIMES[1], START_TIMES.at(-1), START_TIMES.length]).toEqual(['06:00', '06:15', '23:45', 72])
+    expect([END_TIMES[0], END_TIMES.at(-1), END_TIMES.length]).toEqual(['06:15', '24:00', 72])
+    expect(timeChoices(START_TIMES, '15:25')).toContain('15:25')
+    expect(timeChoices(START_TIMES, '15:30')).toBe(START_TIMES)
+  })
+  it('sends 24:00 as 23:59 and reads it back as 24:00', () => {
+    expect(bookingPayload({ ...filled, end_time: '24:00' })).toMatchObject({ end_time: '23:59' })
+    expect(valuesFromBooking({ ...source, end_at: '2026-11-23T23:59:00+07:00' }).end_time).toBe('24:00')
+  })
   it('fills the form from a booking, with an empty end time when unknown', () => {
     expect(valuesFromBooking(source)).toMatchObject({ driver_id: '3', start_date: '2026-11-23', start_time: '13:00', end_time: '16:00', notes: '' })
     expect(valuesFromBooking({ ...source, end_at: null }).end_time).toBe('')

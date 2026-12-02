@@ -16,7 +16,7 @@ export function AdminBookings() {
   const today = useMemo(() => todayWib(), [])
   const [page, setPage] = useState(1)
   const schedule = useResource(`bookings:${page}`, async (signal) => ({
-    result: await fetchAdminBookings({ page, pageSize: PAGE_SIZE, order: 'asc' }, signal),
+    result: await fetchAdminBookings({ page, pageSize: PAGE_SIZE, order: 'desc' }, signal),
     now: Date.now(),
   }))
   const drivers = useResource('drivers', fetchAdminDrivers)
@@ -34,7 +34,7 @@ export function AdminBookings() {
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__titles">
         <h1 className="page__title">Booking</h1>
-        <p className="page__lead">Buat booking untuk driver. Booking dikirim ke driver lewat Telegram dan menunggu konfirmasi.</p>
+        <p className="page__lead page__lead--wide">Buat booking untuk driver. Booking dikirim ke driver lewat Telegram dan menunggu konfirmasi.</p>
       </div>
 
       <div className="booking-layout">

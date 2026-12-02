@@ -30,6 +30,9 @@ export interface DriverCardData {
   current: PublicBooking | null
   running_count: number | null
   next: PublicBooking | null
+  // Perjalanan driver hari ini, terbaru di atas; null bila rentang tidak memuat hari ini (ARD bagian 17, E2 dan E3).
+  trips: PublicBooking[] | null
+  trip_total: number | null
 }
 
 export interface DashboardData {
@@ -47,11 +50,6 @@ export interface DashboardData {
     end_date: string
     items: { driver_id: number; bookings: PublicBooking[] }[]
   }
-}
-
-export interface OpenBookingsData {
-  driver: PublicDriver
-  bookings: PublicBooking[]
 }
 
 export interface AdminProfile {

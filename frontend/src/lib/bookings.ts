@@ -8,9 +8,8 @@ export type BookingAction = 'edit' | 'cancel' | 'complete'
 export function bookingActions(booking: AdminBooking): BookingAction[] {
   switch (booking.status) {
     case 'dibatalkan':
-      return []
     case 'selesai':
-      return ['edit']
+      return []
     case 'berjalan':
       return ['edit', 'cancel', 'complete']
     default:

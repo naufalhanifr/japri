@@ -1,5 +1,4 @@
 import { Icon } from './Icon'
-import { Button } from './Button'
 
 // Nomor halaman yang ditampilkan: pertama, terakhir, dan dua di sekitar halaman kini; celahnya diwakili null.
 export function pageItems(page: number, last: number): (number | null)[] {
@@ -12,7 +11,7 @@ export function pageItems(page: number, last: number): (number | null)[] {
   return out
 }
 
-// Paginasi bernomor: Sebelumnya, 1 2 3, Berikutnya (ARD bagian 16, butir 6).
+// Paginasi bernomor dengan panah saja, kecil (ARD bagian 17, butir 30).
 export function Pagination({
   page,
   pageSize,
@@ -39,10 +38,9 @@ export function Pagination({
       </p>
       {last > 1 && (
         <div className="pager__buttons">
-          <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+          <button type="button" className="pager__page pager__arrow" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => onPage(page - 1)}>
             <Icon name="prev" size={16} />
-            Sebelumnya
-          </Button>
+          </button>
           {pageItems(page, last).map((n, i) =>
             n === null ? (
               <span key={`gap-${i}`} className="pager__gap" aria-hidden="true">…</span>
@@ -59,10 +57,9 @@ export function Pagination({
               </button>
             ),
           )}
-          <Button variant="secondary" disabled={page >= last} onClick={() => onPage(page + 1)}>
-            Berikutnya
+          <button type="button" className="pager__page pager__arrow" aria-label="Halaman berikutnya" disabled={page >= last} onClick={() => onPage(page + 1)}>
             <Icon name="next" size={16} />
-          </Button>
+          </button>
         </div>
       )}
     </nav>
