@@ -66,7 +66,7 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
     if (!selected) { setError('Pilih tujuan.'); return }
     setBusy(true); setError(''); setNotice('')
     try {
-      await employeeRequest(editing ? `/bookings/${editing.id}` : '/bookings', { method: editing ? 'PATCH' : 'POST', body: { driver_id: Number(driver), category_id: Number(category), location_id: Number(location), destination: selected.name, schedule_type: scheduleType, start_date: date, ...(scheduleType === 'per_jam' ? { start_time: start, end_date: end ? date : null, end_time: end || null } : {}), notes } })
+      await employeeRequest(editing ? `/bookings/${editing.id}` : '/bookings', { method: editing ? 'PATCH' : 'POST', body: { driver_id: Number(driver), category_id: Number(category), location_id: Number(location), destination: selected.name, schedule_type: scheduleType, start_date: date, ...(scheduleType === 'per_jam' ? { start_time: start, end_date: end ? date : null, end_time: end || null } : { end_date: date }), notes } })
       clearForm(); setNotice('Booking tersimpan.'); bookings.reload()
     } catch (caught) { setError(caught instanceof ApiError && caught.code === 'weekly_category_limit' ? 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' : caught instanceof ApiError && caught.code === 'driver_start_too_early' ? 'Jam mulai lebih awal dari jam tersedia driver.' : 'Booking belum tersimpan. Periksa isian dan coba lagi.') } finally { setBusy(false) }
   }

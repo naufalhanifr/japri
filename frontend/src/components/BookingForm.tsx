@@ -28,6 +28,8 @@ import { DateField, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
+import { formatLongDate } from '../lib/date'
+import { WORK_END, WORK_START } from '../config'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
   'driver_id', 'requester_employee_id', 'category_id', 'division_id', 'start_date', 'start_time', 'end_time', 'destination', 'notes',
@@ -223,7 +225,7 @@ export function BookingForm({
   // Booking baru dan booking yang pindah driver meminta /oke driver; booking menunggu konfirmasi yang diubah juga (messages.py).
   const asksConfirm = !booking || driverChanged || booking.status === 'menunggu_konfirmasi'
   const previewTitle = !booking || driverChanged
-    ? 'Jadwal baru, mohon konfirmasi'
+    ? 'Konfirmasi Booking'
     : asksConfirm
       ? 'Jadwal diubah, mohon konfirmasi'
       : 'Jadwal diubah'
@@ -231,6 +233,14 @@ export function BookingForm({
     ...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []),
     ...(asksConfirm ? ['Balas /oke untuk menerima jadwal ini.'] : []),
   ]
+  const previewContent = !booking ? [
+    `Driver: ${drivers.find((driver) => String(driver.id) === values.driver_id)?.name ?? '-'}`,
+    `Hari: ${values.start_date ? formatLongDate(values.start_date) : '-'}`,
+    `Jam: ${values.schedule_type === 'full_day' ? WORK_START : values.start_time} sampai ${values.schedule_type === 'full_day' ? WORK_END : ('end_time' in payload && payload.end_time ? payload.end_time : 'selesai')}`,
+    `Pemesan: ${values.requester_name.trim()} (${division?.name ?? '-'})`,
+    `Tujuan: ${values.destination.trim()}`,
+    `Catatan: ${values.notes.trim() || '-'}`,
+  ] : previewLines(values, division?.name ?? '')
   // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
   const driverOptions: SelectOption[] = drivers.map((d) => ({
     value: String(d.id),
@@ -396,7 +406,7 @@ export function BookingForm({
             <p className="field__hint">Pratinjau, bukan data nyata</p>
             <div className="message-preview__bubble">
               <p className="message-preview__title">{previewTitle}</p>
-              {[...previewLines(values, division?.name ?? ''), ...previewExtra].map((line) => <p key={line}>{line}</p>)}
+              {[...previewContent, ...previewExtra].map((line) => <p key={line}>{line}</p>)}
             </div>
           </div>
         )}
