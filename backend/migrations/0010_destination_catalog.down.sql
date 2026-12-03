@@ -1,0 +1,10 @@
+CREATE TEMP TABLE migrasi_0010_guard (n INTEGER CONSTRAINT down_ditolak_katalog_tujuan_terpakai CHECK (n = 0));
+INSERT INTO migrasi_0010_guard SELECT COUNT(*) FROM booking WHERE category_id IS NOT NULL OR location_id IS NOT NULL;
+INSERT INTO migrasi_0010_guard SELECT COUNT(*) FROM destination_category;
+INSERT INTO migrasi_0010_guard SELECT COUNT(*) FROM destination_location;
+DROP TABLE migrasi_0010_guard;
+DROP INDEX booking_weekly_category;
+ALTER TABLE booking DROP COLUMN category_id;
+ALTER TABLE booking DROP COLUMN location_id;
+DROP TABLE destination_category;
+DROP TABLE destination_location;

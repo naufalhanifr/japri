@@ -1,0 +1,154 @@
+import threading
+
+import pytest
+
+from app import bookings, migrate
+from app.audit import Actor
+from app.db import connect
+from conftest import booking_body, hdr, link_driver, make_driver
+
+
+def option(session, kind, division_id, name):
+    client, csrf = session
+    response = client.post(
+        f"/api/admin/destination-options/{kind}",
+        json={"division_id": division_id, "name": name}, headers=hdr(csrf),
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def test_catalog_is_scoped_to_division_and_location_name_is_authoritative(session, conn, division_id):
+    client, csrf = session
+    other = conn.execute("INSERT INTO division (name) VALUES ('Lain')").lastrowid
+    category = option(session, "category", division_id, "Kreden")
+    location = option(session, "location", division_id, "RS Hermina")
+    option(session, "category", other, "Kreden")
+    assert [r["name"] for r in client.get(
+        "/api/admin/destination-options/category", params={"division_id": division_id}
+    ).json()["items"]] == ["Kreden"]
+    assert client.post(
+        "/api/admin/destination-options/category",
+        json={"division_id": division_id, "name": "kreden"}, headers=hdr(csrf),
+    ).status_code == 409
+    assert client.post(
+        "/api/admin/destination-options/category",
+        json={"division_id": division_id, "name": "   "}, headers=hdr(csrf),
+    ).status_code == 422
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    body = booking_body(driver["id"], division_id, category_id=category, location_id=location, destination="Palsu")
+    created = client.post("/api/admin/bookings", json=body, headers=hdr(csrf))
+    assert created.status_code == 201 and created.json()["booking"]["destination"] == "RS Hermina"
+    cross = client.post("/api/admin/bookings", json={**body, "division_id": other}, headers=hdr(csrf))
+    assert cross.status_code == 422 and cross.json()["error"]["code"] == "destination_option_invalid"
+
+
+def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, clock, notifier, division_id):
+    client, csrf = session
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    category = option(session, "category", division_id, "Kreden")
+    other_category = option(session, "category", division_id, "Rapat")
+    second_division = conn.execute("INSERT INTO division (name) VALUES ('Divisi B')").lastrowid
+    second_category = option(session, "category", second_division, "Kreden")
+
+    def make(day, cat=category, div=division_id, start="14:00", end="15:00"):
+        response = client.post(
+            "/api/admin/bookings", json=booking_body(
+                driver["id"], div, start_date=day, end_date=day, category_id=cat,
+                start_time=start, end_time=end
+            ), headers=hdr(csrf),
+        )
+        assert response.status_code == 201, response.text
+        booking_id = response.json()["booking"]["id"]
+        return booking_id
+
+    pending = make("2026-11-25")
+    second_pending = make("2026-11-26")
+    bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, pending, driver["id"])
+    with pytest.raises(Exception, match="weekly_category_limit"):
+        bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, second_pending, driver["id"])
+    assert conn.execute("SELECT status FROM booking WHERE id = ?", (second_pending,)).fetchone()[0] == "pending"
+    blocked = client.post(
+        "/api/admin/bookings", json=booking_body(
+            driver["id"], division_id, start_date="2026-11-27", end_date="2026-11-27", category_id=category,
+        ), headers=hdr(csrf),
+    )
+    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "weekly_category_limit"
+    make("2026-11-26", cat=other_category, start="16:00", end="17:00")
+    make("2026-11-26", cat=second_category, div=second_division, start="17:00", end="18:00")
+    make("2026-11-28")
+    make("2026-11-30")
+    client.post(f"/api/admin/bookings/{pending}/cancel", headers=hdr(csrf))
+    bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, second_pending, driver["id"])
+
+
+def test_catalog_migration_rollback_preserves_options(conn):
+    division = conn.execute("INSERT INTO division (name) VALUES ('Uji')").lastrowid
+    conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Kreden')", (division,))
+    with pytest.raises(Exception, match="down_ditolak_katalog_tujuan_terpakai"):
+        migrate.down(conn)
+    assert migrate.current_version(conn) == 10
+    conn.execute("DELETE FROM destination_category")
+    assert migrate.down(conn) == [10]
+
+
+def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, clock, notifier, division_id):
+    client, csrf = session
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    category = option(session, "category", division_id, "Kreden")
+    ids = []
+    for day in ("2026-11-25", "2026-11-26"):
+        response = client.post(
+            "/api/admin/bookings", json=booking_body(
+                driver["id"], division_id, start_date=day, end_date=day, category_id=category,
+            ), headers=hdr(csrf),
+        )
+        assert response.status_code == 201
+        ids.append(response.json()["booking"]["id"])
+    barrier = threading.Barrier(2)
+    results = []
+
+    def confirm(booking_id):
+        c = connect(settings.db_path)
+        try:
+            barrier.wait()
+            try:
+                bookings.confirm(c, Actor.driver(driver["id"], "Driver"), clock(), notifier, booking_id, driver["id"])
+                results.append("accepted")
+            except Exception as exc:
+                results.append(str(exc))
+        finally:
+            c.close()
+
+    threads = [threading.Thread(target=confirm, args=(booking_id,)) for booking_id in ids]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(results) == ["accepted", "weekly_category_limit"]
+    assert [r[0] for r in conn.execute("SELECT status FROM booking ORDER BY id")].count("active") == 1
+
+
+def test_completed_booking_still_counts_and_active_edit_is_checked(session, conn, division_id):
+    client, csrf = session
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    category = option(session, "category", division_id, "Kreden")
+    other = option(session, "category", division_id, "Rapat")
+    ids = []
+    for day, cat in (("2026-11-25", category), ("2026-11-26", other)):
+        response = client.post(
+            "/api/admin/bookings", json=booking_body(
+                driver["id"], division_id, start_date=day, end_date=day, category_id=cat,
+            ), headers=hdr(csrf),
+        )
+        assert response.status_code == 201
+        ids.append(response.json()["booking"]["id"])
+    conn.execute("UPDATE booking SET status = 'completed' WHERE id = ?", (ids[0],))
+    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (ids[1],))
+    changed = client.patch(f"/api/admin/bookings/{ids[1]}", json={"category_id": category}, headers=hdr(csrf))
+    assert changed.status_code == 409 and changed.json()["error"]["code"] == "weekly_category_limit"
+    assert conn.execute("SELECT category_id FROM booking WHERE id = ?", (ids[1],)).fetchone()[0] == other

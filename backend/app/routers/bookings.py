@@ -33,6 +33,8 @@ class BookingIn(BaseModel):
     requester_name: Requester
     division_id: int
     destination: Destination
+    category_id: Optional[int] = None
+    location_id: Optional[int] = None
     notes: Notes = None
     schedule_type: ScheduleType
     start_date: date
@@ -49,6 +51,8 @@ class BookingPatch(BaseModel):
     requester_name: Requester = None
     division_id: int = None
     destination: Destination = None
+    category_id: Optional[int] = None
+    location_id: Optional[int] = None
     notes: Notes = None
     schedule_type: ScheduleType = None
     start_date: date = None

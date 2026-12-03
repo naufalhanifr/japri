@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from . import audit, divisions
+from . import audit, destination_catalog, divisions
 from .db import transaction
 from .errors import AppError
 from .timeutil import WIB, from_db, to_db, to_wib_iso, wib_date, wib_day_range_utc
@@ -24,10 +24,10 @@ STATUS_LABELS = {
     "menunggu_konfirmasi": "Menunggu konfirmasi",
 }
 _AUDIT_FIELDS = (
-    "driver_id", "requester_name", "division_id", "destination", "notes", "schedule_type", "start_at", "end_at",
+    "driver_id", "requester_name", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type", "start_at", "end_at",
     "status", "source", "ack_at", "completed_at", "cancelled_at", "cancelled_by", "cancel_reason",
 )
-_EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "notes", "schedule_type")
+_EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type")
 
 _SELECT = (
     "SELECT b.*, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate, "
@@ -75,6 +75,8 @@ def view(row, now):
         "division": row["division_name"],
         "division_id": row["division_id"],
         "destination": row["destination"],
+        "category_id": row["category_id"],
+        "location_id": row["location_id"],
         "notes": row["notes"],
         "schedule_type": row["schedule_type"],
         "start_at": to_wib_iso(row["start_at"]),
@@ -176,6 +178,26 @@ def _check_driver_start(conn, driver_id, start_at):
         raise _bad_request("driver_start_too_early", "Jam mulai lebih awal dari jam tersedia driver.", "start_time")
 
 
+def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, exclude_id=None):
+    if category_id is None:
+        return
+    day = wib_date(from_db(start_at))
+    if day.weekday() >= 5:
+        return
+    monday = day.fromordinal(day.toordinal() - day.weekday())
+    friday_end = day.fromordinal(monday.toordinal() + 5)
+    week_start = to_db(wib_day_range_utc(monday)[0])
+    week_end = to_db(wib_day_range_utc(friday_end)[0])
+    existing = conn.execute(
+        "SELECT id FROM booking WHERE driver_id = ? AND division_id = ? AND category_id = ? "
+        "AND status IN ('active', 'completed') AND start_at >= ? AND start_at < ? AND id IS NOT ? LIMIT 1",
+        (driver_id, division_id, category_id, week_start, week_end, exclude_id),
+    ).fetchone()
+    if existing:
+        raise AppError(409, "weekly_category_limit", "Driver sudah menerima kategori tujuan ini pada minggu kerja yang sama.",
+                       [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": existing["id"]}])
+
+
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None):
     """Booking active atau pending milik driver yang beririsan (FR-4, ADR-001). Rentang [start_at, end_at).
 
@@ -255,14 +277,20 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web", 
         _require_bookable_driver(conn, data["driver_id"])
         _check_driver_start(conn, data["driver_id"], start_at)
         divisions.require_active(conn, data["division_id"])
+        destination_catalog.require_same_division(conn, "category", data.get("category_id"), data["division_id"])
+        location_name = destination_catalog.require_same_division(conn, "location", data.get("location_id"), data["division_id"])
+        if location_name:
+            data = {**data, "destination": location_name}
+        _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at)
         _reject_overlap(conn, data["driver_id"], start_at, end_at)
         stamp = to_db(now)
         cur = conn.execute(
-            "INSERT INTO booking (driver_id, requester_name, division_id, destination, notes, schedule_type, "
+            "INSERT INTO booking (driver_id, requester_name, division_id, destination, category_id, location_id, notes, schedule_type, "
             "start_at, end_at, status, source, created_by_admin_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 data["driver_id"], data["requester_name"], data["division_id"], data["destination"],
+                data.get("category_id"), data.get("location_id"),
                 data.get("notes"), data["schedule_type"], start_at, end_at, status, source, actor.admin_id, stamp,
                 stamp,
             ),
@@ -311,6 +339,10 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
         if after != before:
             if after["division_id"] != before["division_id"]:
                 divisions.require_active(conn, after["division_id"])
+            destination_catalog.require_same_division(conn, "category", after["category_id"], after["division_id"])
+            location_name = destination_catalog.require_same_division(conn, "location", after["location_id"], after["division_id"])
+            if location_name:
+                after["destination"] = location_name
             driver_changed = after["driver_id"] != before["driver_id"]
             if driver_changed:
                 _require_bookable_driver(conn, after["driver_id"])
@@ -321,14 +353,18 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
             moved = any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
             if driver_changed or after["start_at"] != before["start_at"]:
                 _check_driver_start(conn, after["driver_id"], after["start_at"])
+            if any(after[k] != before[k] for k in ("driver_id", "division_id", "category_id", "start_at")):
+                _reject_weekly_duplicate(conn, after["driver_id"], after["division_id"], after["category_id"],
+                                         after["start_at"], booking_id)
             # booking selesai tidak ikut dihitung bentrok, jadi memindahnya juga tidak dicek
             if moved and row["status"] in ("active", "pending"):
                 _reject_overlap(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id)
             conn.execute(
-                "UPDATE booking SET driver_id = ?, requester_name = ?, division_id = ?, destination = ?, notes = ?, "
+                "UPDATE booking SET driver_id = ?, requester_name = ?, division_id = ?, destination = ?, category_id = ?, location_id = ?, notes = ?, "
                 "schedule_type = ?, start_at = ?, end_at = ?, status = ?, ack_at = ?, updated_at = ? WHERE id = ?",
                 (
                     after["driver_id"], after["requester_name"], after["division_id"], after["destination"],
+                    after["category_id"], after["location_id"],
                     after["notes"], after["schedule_type"], after["start_at"], after["end_at"], after["status"],
                     after["ack_at"], to_db(now), booking_id,
                 ),
@@ -426,6 +462,7 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Booking tidak ditemukan.")
         if row["status"] == "pending":
+            _reject_weekly_duplicate(conn, row["driver_id"], row["division_id"], row["category_id"], row["start_at"], booking_id)
             _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id)
         stamp = to_db(now)
         cur = conn.execute(
