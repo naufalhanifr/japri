@@ -217,6 +217,25 @@ describe('Form booking (S5)', () => {
     expect(calls.posts).toHaveLength(0)
   })
 
+  it('allows an open-ended booking even when a timed booking exists', async () => {
+    stubApi({ drivers: [budi], overlap: [bogor] })
+    renderAt()
+    await fillForm()
+    await screen.findByText('Driver sudah punya booking pada waktu ini.')
+    await choose('Jam selesai (opsional)', 'Belum diketahui')
+    expect(screen.queryByText('Driver sudah punya booking pada waktu ini.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled()
+  })
+
+  it('does not block a timed booking on an open-ended booking', async () => {
+    const calls = stubApi({ drivers: [budi], overlap: [adminBooking(7, { end_at: null })] })
+    renderAt()
+    await fillForm()
+    await waitFor(() => expect(calls.some((url) => url.pathname.endsWith('/overlap-check'))).toBe(true))
+    expect(screen.queryByText('Driver sudah punya booking pada waktu ini.')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled()
+  })
+
   it('shows the server conflict when another admin saved the same time first', async () => {
     let found: unknown[] = []
     stubApi({ drivers: [budi], overlap: () => found, create: () => ((found = [bogor]), overlapError()) })

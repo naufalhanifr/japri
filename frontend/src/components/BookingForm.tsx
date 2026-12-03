@@ -76,7 +76,9 @@ export function BookingForm({
 
   const division = divisions.find((d) => String(d.id) === values.division_id)
   const payload = bookingPayload(values)
-  const overlapQuery = scheduleComplete(values) ? { ...overlapParams(values), exclude_booking_id: booking?.id } : null
+  const overlapQuery = scheduleComplete(values) && (values.schedule_type === 'full_day' || values.end_time)
+    ? { ...overlapParams(values), exclude_booking_id: booking?.id }
+    : null
   const overlapKey = overlapQuery ? JSON.stringify(overlapQuery) : null
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export function BookingForm({
     }
   }, [overlapKey])
 
-  const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings : []
+  const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings.filter((item) => item.end_at !== null) : []
   // PATCH hanya memeriksa bentrok bila driver atau jadwal berubah (03 API bagian 6).
   const scheduleChanged =
     !original ||
