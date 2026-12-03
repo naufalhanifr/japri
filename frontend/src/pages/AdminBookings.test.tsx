@@ -272,6 +272,14 @@ describe('Form booking (S5)', () => {
     expect(await screen.findByText('Booking belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Tujuan' })).toHaveTextContent('Bandara Halim')
   })
+
+  it('shows the driver start-time rejection on the time field', async () => {
+    stubApi({ drivers: [budi], create: () => json({ error: { code: 'driver_start_too_early', message: 'Terlalu awal' } }, 422) })
+    renderAt()
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
+    expect(await screen.findByText('Jam mulai lebih awal dari jam tersedia driver.')).toBeInTheDocument()
+  })
 })
 
 describe('Ubah booking (S6)', () => {

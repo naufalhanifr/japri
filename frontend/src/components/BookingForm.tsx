@@ -36,6 +36,7 @@ const FIELD_ORDER: (keyof BookingFormValues)[] = [
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
 function serverFieldError(code: string | null): BookingFormErrors | null {
   if (code === 'booking_in_past') return { start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.' }
+  if (code === 'driver_start_too_early') return { start_time: 'Jam mulai lebih awal dari jam tersedia driver.' }
   if (code === 'driver_on_leave') return { driver_id: 'Driver sedang Cuti. Pilih driver lain.' }
   if (code === 'driver_inactive' || code === 'driver_not_found') return { driver_id: 'Driver tidak aktif. Pilih driver lain.' }
   if (code === 'driver_not_linked') return { driver_id: 'Driver belum terhubung ke Telegram. Pilih driver lain.' }

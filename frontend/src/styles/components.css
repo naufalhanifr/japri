@@ -110,7 +110,7 @@
   font-weight: var(--jp-weight-medium);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-header__bar {
     padding: 0 var(--jp-space-6);
   }

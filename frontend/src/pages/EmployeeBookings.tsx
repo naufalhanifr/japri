@@ -10,6 +10,7 @@ import { Pagination } from '../components/Pagination'
 import { useResource } from '../hooks/useResource'
 import { bookingTimeLabel } from '../lib/format'
 import { todayWib } from '../lib/date'
+import { defaultWindow } from '../lib/historyQuery'
 
 interface EmployeeDriver { id: number; name: string; phone: string; vehicle_type: string; vehicle_plate: string }
 
@@ -18,14 +19,14 @@ export function EmployeeBookings({ history = false, schedule = false }: { histor
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true" />
   if (state.status !== 'employee') return <Navigate to="/login" replace />
   if (state.employee.must_change_password) return <Navigate to="/ganti-sandi" replace />
-  return <EmployeeContent employeeId={state.employee.id} history={history} schedule={schedule} />
+  return <EmployeeContent employeeId={state.employee.id} employeeName={state.employee.display_name} history={history} schedule={schedule} />
 }
 
-function EmployeeContent({ employeeId, history, schedule }: { employeeId: number; history: boolean; schedule: boolean }) {
+function EmployeeContent({ employeeId, employeeName, history, schedule }: { employeeId: number; employeeName: string; history: boolean; schedule: boolean }) {
   const today = useMemo(() => todayWib(), [])
   const [page, setPage] = useState(1)
-  const [from, setFrom] = useState(today)
-  const [to, setTo] = useState(today)
+  const [from, setFrom] = useState(() => defaultWindow(today).from)
+  const [to, setTo] = useState(() => defaultWindow(today).to)
   const [driver, setDriver] = useState('')
   const [category, setCategory] = useState('')
   const [location, setLocation] = useState('')
@@ -41,6 +42,7 @@ function EmployeeContent({ employeeId, history, schedule }: { employeeId: number
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const drivers = useResource('employee-drivers', (signal) => employeeRequest<{ items: EmployeeDriver[] }>('/drivers', { signal }))
+  const division = useResource('employee-division', (signal) => employeeRequest<{ items: { id: number; name: string }[] }>('/divisions', { signal }))
   const categories = useResource('employee-categories', (signal) => employeeRequest<{ items: DestinationOption[] }>('/destination-options/category', { signal }))
   const locations = useResource('employee-locations', (signal) => employeeRequest<{ items: DestinationOption[] }>('/destination-options/location', { signal }))
   const bookings = useResource(`employee-bookings:${history}:${page}:${from}:${to}`, (signal) => employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(page), page_size: '10', ...(history ? { from, to } : {}) } }))
@@ -65,7 +67,7 @@ function EmployeeContent({ employeeId, history, schedule }: { employeeId: number
     try {
       await employeeRequest(editing ? `/bookings/${editing.id}` : '/bookings', { method: editing ? 'PATCH' : 'POST', body: { driver_id: Number(driver), category_id: Number(category), location_id: Number(location), destination: selected.name, schedule_type: 'per_jam', start_date: date, start_time: start, end_date: end ? date : null, end_time: end || null, notes } })
       clearForm(); setNotice('Booking tersimpan.'); bookings.reload()
-    } catch (caught) { setError(caught instanceof ApiError && caught.code === 'weekly_category_limit' ? 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' : 'Booking belum tersimpan. Periksa isian dan coba lagi.') } finally { setBusy(false) }
+    } catch (caught) { setError(caught instanceof ApiError && caught.code === 'weekly_category_limit' ? 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' : caught instanceof ApiError && caught.code === 'driver_start_too_early' ? 'Jam mulai lebih awal dari jam tersedia driver.' : 'Booking belum tersimpan. Periksa isian dan coba lagi.') } finally { setBusy(false) }
   }
 
   function edit(booking: AdminBooking) {
@@ -85,8 +87,11 @@ function EmployeeContent({ employeeId, history, schedule }: { employeeId: number
     {drivers.state.status === 'error' && <Banner tone="danger" title="Driver belum bisa dimuat"><Button onClick={drivers.reload}>Coba lagi</Button></Banner>}
     {categories.state.status === 'error' && <Banner tone="danger" title="Kategori belum bisa dimuat"><Button onClick={categories.reload}>Coba lagi</Button></Banner>}
     {locations.state.status === 'error' && <Banner tone="danger" title="Tujuan belum bisa dimuat"><Button onClick={locations.reload}>Coba lagi</Button></Banner>}
+    {division.state.status === 'error' && <Banner tone="danger" title="Divisi belum bisa dimuat"><Button onClick={division.reload}>Coba lagi</Button></Banner>}
     {(!history && !schedule || editing) && <form className="panel booking-form__fields" onSubmit={submit}>
       <h2 className="panel__title">{editing ? 'Ubah booking' : 'Buat booking'}</h2>
+      <p>Pemesan: {employeeName}</p>
+      <p>Divisi: {division.state.status === 'ready' ? division.state.data.items[0]?.name ?? '-' : 'Memuat...'}</p>
       <label className="field">Driver<select className="field__input" required value={driver} onChange={(e) => setDriver(e.target.value)}><option value="">Pilih driver</option>{drivers.state.status === 'ready' && drivers.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="field">Kategori tujuan<select className="field__input" required value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Pilih kategori</option>{categories.state.status === 'ready' && categories.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="field">Kategori baru<input className="field__input" maxLength={100} value={newCategory} onChange={(e) => setNewCategory(e.target.value)} /></label><Button disabled={busy || !newCategory.trim()} onClick={() => void addOption('category')}>Tambah kategori</Button>
