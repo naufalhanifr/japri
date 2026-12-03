@@ -60,6 +60,7 @@ export interface AdminProfile {
 
 export interface AdminDriver {
   id: number
+  earliest_start_time?: string | null
   name: string
   phone: string
   vehicle_type: string

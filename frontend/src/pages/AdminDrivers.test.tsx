@@ -183,6 +183,7 @@ describe('Form driver (S9)', () => {
     await userEvent.type(within(dialog).getByLabelText('Nomor kontak'), '0812 0000 0109')
     await userEvent.type(within(dialog).getByLabelText('Jenis kendaraan'), 'Toyota Avanza')
     await userEvent.type(within(dialog).getByLabelText('Plat nomor'), 'b 2418 kjd')
+    await userEvent.type(within(dialog).getByLabelText('Jam mulai dapat dibooking'), '12:00')
     expect(within(dialog).getByText(/Plat nomor sama dengan Budi Santoso/)).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan driver' }))
@@ -192,6 +193,7 @@ describe('Form driver (S9)', () => {
       phone: '0812 0000 0109',
       vehicle_type: 'Toyota Avanza',
       vehicle_plate: 'b 2418 kjd',
+      earliest_start_time: '12:00',
     })
   })
 

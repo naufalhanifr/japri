@@ -72,13 +72,13 @@ export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversDat
 
 export type DriverChanges = Partial<
   Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate' | 'command_alias' | 'is_active' | 'is_on_leave'>
->
+> & { earliest_start_time?: string | null }
 
 export function updateAdminDriver(id: number, changes: DriverChanges): Promise<AdminDriver & { warnings: string[] }> {
   return adminRequest(`/api/admin/drivers/${id}`, { method: 'PATCH', body: changes })
 }
 
-export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate'> & { command_alias?: string }
+export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate'> & { command_alias?: string; earliest_start_time?: string | null }
 
 export function createAdminDriver(driver: NewDriver): Promise<AdminDriver & { warnings: string[] }> {
   return adminRequest('/api/admin/drivers', { method: 'POST', body: driver })
