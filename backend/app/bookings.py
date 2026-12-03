@@ -170,6 +170,12 @@ def _require_bookable_driver(conn, driver_id):
         raise _bad_request("driver_not_linked", "Driver belum terhubung ke Telegram, jadi belum bisa dibooking.", "driver_id")
 
 
+def _check_driver_start(conn, driver_id, start_at):
+    row = conn.execute("SELECT earliest_start_time FROM driver WHERE id = ?", (driver_id,)).fetchone()
+    if row and row["earliest_start_time"] and from_db(start_at).astimezone(WIB).strftime("%H:%M") < row["earliest_start_time"]:
+        raise _bad_request("driver_start_too_early", "Jam mulai lebih awal dari jam tersedia driver.", "start_time")
+
+
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None):
     """Booking active atau pending milik driver yang beririsan (FR-4, ADR-001). Rentang [start_at, end_at).
 
@@ -247,6 +253,7 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web", 
     _check_not_past(start_at, now)
     with transaction(conn):
         _require_bookable_driver(conn, data["driver_id"])
+        _check_driver_start(conn, data["driver_id"], start_at)
         divisions.require_active(conn, data["division_id"])
         _reject_overlap(conn, data["driver_id"], start_at, end_at)
         stamp = to_db(now)
@@ -312,6 +319,8 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
             if wib_date(from_db(after["start_at"])) != wib_date(from_db(before["start_at"])):
                 _check_not_past(after["start_at"], now)
             moved = any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
+            if driver_changed or after["start_at"] != before["start_at"]:
+                _check_driver_start(conn, after["driver_id"], after["start_at"])
             # booking selesai tidak ikut dihitung bentrok, jadi memindahnya juga tidak dicek
             if moved and row["status"] in ("active", "pending"):
                 _reject_overlap(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id)
@@ -392,9 +401,9 @@ def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None):
             raise AppError(409, "booking_not_started", "Booking yang belum berjalan hanya bisa dibatalkan.")
         stamp = to_db(now)
         cur = conn.execute(
-            "UPDATE booking SET status = 'completed', completed_at = ?, updated_at = ? "
+            "UPDATE booking SET status = 'completed', completed_at = ?, end_at = COALESCE(end_at, ?), updated_at = ? "
             "WHERE id = ? AND status = 'active' AND start_at <= ?",
-            (stamp, stamp, booking_id, stamp),
+            (stamp, stamp, stamp, booking_id, stamp),
         )
         if cur.rowcount == 0:
             raise AppError(409, "booking_not_active", "Hanya booking yang sedang berjalan yang bisa ditandai selesai.")

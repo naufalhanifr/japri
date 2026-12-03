@@ -296,7 +296,7 @@ def test_end_is_optional_and_never_overdue(session, conn, clock, driver, divisio
     assert got["status"] == "berjalan" and got["overdue"] is False
     clock.advance(days=-3)
     done = client.post(f"/api/admin/bookings/{r['id']}/complete", headers=hdr(csrf))
-    assert done.status_code == 200 and done.json()["end_at"] is None
+    assert done.status_code == 200 and done.json()["end_at"] == "2026-11-23T10:00:00+07:00"
 
 
 @pytest.mark.parametrize("body", [{"end_time": None}, {"end_date": None}])

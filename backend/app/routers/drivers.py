@@ -14,6 +14,7 @@ VehicleType = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 Plate = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Alias = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+EarliestStart = Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
 
 
 class DriverIn(BaseModel):
@@ -23,6 +24,7 @@ class DriverIn(BaseModel):
     vehicle_type: VehicleType
     vehicle_plate: Plate
     command_alias: Optional[Alias] = None
+    earliest_start_time: Optional[EarliestStart] = None
 
 
 class DriverPatch(BaseModel):
@@ -34,6 +36,7 @@ class DriverPatch(BaseModel):
     vehicle_type: VehicleType = None
     vehicle_plate: Plate = None
     command_alias: Alias = None
+    earliest_start_time: Optional[EarliestStart] = None
     is_active: bool = None
     is_on_leave: bool = None
 

@@ -8,7 +8,7 @@ from .timeutil import to_db, to_wib_iso
 _PHONE = re.compile(r"^\+?[0-9]{8,15}$")
 _ALIAS = re.compile(r"^[a-z0-9_]{1,32}$")
 RESERVED_ALIASES = ("oke", "selesai", "start", "help", "cancel")
-_AUDIT_FIELDS = ("name", "phone", "vehicle_type", "vehicle_plate", "is_active", "is_on_leave", "command_alias")
+_AUDIT_FIELDS = ("name", "phone", "vehicle_type", "vehicle_plate", "is_active", "is_on_leave", "command_alias", "earliest_start_time")
 
 _SELECT = (
     "SELECT d.*, l.linked_at, l.telegram_name, l.telegram_username, "
@@ -94,6 +94,7 @@ def _view(row, state):
         "is_active": bool(row["is_active"]),
         "is_on_leave": bool(row["is_on_leave"]),
         "command_alias": row["command_alias"],
+        "earliest_start_time": row["earliest_start_time"],
         "state": state,
         "telegram": {
             "linked": linked,
@@ -151,9 +152,9 @@ def create(conn, actor, now, data):
         warnings = _plate_warnings(conn, plate)
         stamp = to_db(now)
         cur = conn.execute(
-            "INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (data["name"], phone, data["vehicle_type"], plate, alias, stamp, stamp),
+            "INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, earliest_start_time, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (data["name"], phone, data["vehicle_type"], plate, alias, data.get("earliest_start_time"), stamp, stamp),
         )
         row = conn.execute("SELECT * FROM driver WHERE id = ?", (cur.lastrowid,)).fetchone()
         audit.write(
@@ -186,10 +187,11 @@ def update(conn, actor, now, driver_id, changes):
                 warnings += _plate_warnings(conn, after["vehicle_plate"], driver_id)
             conn.execute(
                 "UPDATE driver SET name = ?, phone = ?, vehicle_type = ?, vehicle_plate = ?, is_active = ?, "
-                "is_on_leave = ?, command_alias = ?, updated_at = ? WHERE id = ?",
+                "is_on_leave = ?, command_alias = ?, earliest_start_time = ?, updated_at = ? WHERE id = ?",
                 (
                     after["name"], after["phone"], after["vehicle_type"], after["vehicle_plate"],
-                    int(after["is_active"]), int(after["is_on_leave"]), after["command_alias"], to_db(now), driver_id,
+                    int(after["is_active"]), int(after["is_on_leave"]), after["command_alias"],
+                    after["earliest_start_time"], to_db(now), driver_id,
                 ),
             )
             audit.write(
