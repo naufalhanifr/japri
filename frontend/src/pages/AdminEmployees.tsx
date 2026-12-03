@@ -3,6 +3,7 @@ import { createEmployee, fetchDivisions, fetchEmployees, importEmployees } from 
 import { ApiError } from '../api/client'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
+import { DestinationManager } from '../components/DestinationManager'
 import { useResource } from '../hooks/useResource'
 
 export function AdminEmployees() {
@@ -73,5 +74,6 @@ export function AdminEmployees() {
       {employees.state.status === 'error' && <Button onClick={employees.reload}>Muat ulang pegawai</Button>}
       {employees.state.status === 'ready' && (employees.state.data.items.length ? <ul>{employees.state.data.items.map((item) => <li key={item.id}>{item.display_name} · {item.email} · {divisions.state.status === 'ready' ? divisions.state.data.items.find((d) => d.id === item.division_id)?.name ?? '-' : '-'}</li>)}</ul> : <p>Belum ada pegawai.</p>)}
     </section>
+    {divisions.state.status === 'ready' && <DestinationManager divisions={divisions.state.data.items} />}
   </main>
 }

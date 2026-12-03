@@ -32,6 +32,19 @@ afterEach(() => {
 })
 
 describe('Dashboard (S1)', () => {
+  it('loads driver phone numbers only for a signed-in admin', async () => {
+    const api = stubApi((url) => url === '/api/admin/drivers'
+      ? json({ items: [{ id: 1, phone: '081234567890' }], summary: {} })
+      : json(dashboard({ drivers: [card(1)] })))
+    const view = renderAt()
+    await screen.findAllByText('Driver 1')
+    expect(api.mock.calls.some(([url]) => String(url) === '/api/admin/drivers')).toBe(false)
+    expect(screen.queryByText('081234567890')).not.toBeInTheDocument()
+    view.unmount()
+    authState = { status: 'admin', admin: { display_name: 'Admin' } }
+    renderAt()
+    expect(await screen.findByText('081234567890')).toBeInTheDocument()
+  })
   it('renders the four numbers, cards, and timeline for today, without history or a date picker', async () => {
     const overdue = booking({ id: 1, status: 'berjalan', overdue: true, destination: 'Bandara' })
     const api = stubApi(() =>

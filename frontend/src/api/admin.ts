@@ -170,6 +170,9 @@ export function fetchDestinationOptions(kind: DestinationKind, divisionId: strin
 export function createDestinationOption(kind: DestinationKind, divisionId: string, name: string): Promise<DestinationOption> {
   return adminRequest(`/api/admin/destination-options/${kind}`, { method: 'POST', body: { division_id: Number(divisionId), name } })
 }
+export function updateDestinationOption(kind: DestinationKind, id: number, changes: { name?: string; is_active?: boolean }): Promise<DestinationOption> {
+  return adminRequest(`/api/admin/destination-options/${kind}/${id}`, { method: 'PATCH', body: changes })
+}
 
 export function employeeRequest<T>(path: string, options: AdminRequestOptions = {}): Promise<T> {
   return adminRequest(`/api/employee${path}`, options)
