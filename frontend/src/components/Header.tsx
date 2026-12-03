@@ -9,6 +9,7 @@ const ADMIN_LINKS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/admin/booking', label: 'Booking', end: false },
   { to: '/admin/driver', label: 'Kelola Driver', end: false },
+  { to: '/admin/pegawai', label: 'Kelola Pegawai', end: false },
   { to: '/riwayat', label: 'Riwayat', end: false },
 ]
 

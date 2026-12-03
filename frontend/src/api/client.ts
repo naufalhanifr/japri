@@ -5,11 +5,12 @@ export class ApiError extends Error {
   readonly status: number | null
   readonly code: string | null
   readonly retryAfterMs: number | null
+  readonly details: unknown
 
   constructor(
     kind: ApiErrorKind,
     message: string,
-    options: { status?: number; code?: string; retryAfterMs?: number } = {},
+    options: { status?: number; code?: string; retryAfterMs?: number; details?: unknown } = {},
   ) {
     super(message)
     this.name = 'ApiError'
@@ -17,6 +18,7 @@ export class ApiError extends Error {
     this.status = options.status ?? null
     this.code = options.code ?? null
     this.retryAfterMs = options.retryAfterMs ?? null
+    this.details = options.details
   }
 }
 
@@ -32,13 +34,14 @@ export function parseRetryAfter(header: string | null, now: number = Date.now())
   return Number.isNaN(at) ? null : Math.max(0, at - now)
 }
 
-async function readErrorBody(response: Response): Promise<{ code: string | null; message: string | null }> {
+async function readErrorBody(response: Response): Promise<{ code: string | null; message: string | null; details?: unknown }> {
   try {
     const body = await response.json()
     const error = body?.error
     return {
       code: typeof error?.code === 'string' ? error.code : null,
       message: typeof error?.message === 'string' ? error.message : null,
+      details: error?.details,
     }
   } catch {
     return { code: null, message: null }
@@ -51,10 +54,11 @@ interface RequestOptions {
   body?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal
+  rawBody?: Blob
 }
 
 export async function requestJson<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', params, body, headers, signal } = options
+  const { method = 'GET', params, body, headers, signal, rawBody } = options
   const query = params && Object.keys(params).length > 0 ? `?${new URLSearchParams(params)}` : ''
   let response: Response
   try {
@@ -67,7 +71,7 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
     })
   } catch (error) {
     if (isAbortError(error)) throw error
@@ -83,8 +87,8 @@ export async function requestJson<T>(path: string, options: RequestOptions = {})
     }
   }
 
-  const { code, message } = await readErrorBody(response)
-  const errorOptions = { status: response.status, code: code ?? undefined }
+  const { code, message, details } = await readErrorBody(response)
+  const errorOptions = { status: response.status, code: code ?? undefined, details }
   if (response.status === 429) {
     const retryAfterMs = parseRetryAfter(response.headers.get('Retry-After')) ?? undefined
     throw new ApiError('rate_limited', message ?? 'Terlalu banyak permintaan.', { ...errorOptions, retryAfterMs })

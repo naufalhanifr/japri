@@ -133,6 +133,14 @@ export function fetchEmployees(signal?: AbortSignal): Promise<{ items: EmployeeP
   return adminRequest('/api/admin/employees', { signal })
 }
 
+export function createEmployee(body: { email: string; display_name: string; division_id: number; temporary_password: string }): Promise<EmployeeProfile> {
+  return adminRequest('/api/admin/employees', { method: 'POST', body })
+}
+
+export function importEmployees(file: File): Promise<{ created: number }> {
+  return requestJson('/api/admin/employees/import', { method: 'POST', rawBody: file, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) } })
+}
+
 export type DestinationKind = 'category' | 'location'
 export interface DestinationOption { id: number; name: string }
 export function fetchDestinationOptions(kind: DestinationKind, divisionId: string, signal?: AbortSignal): Promise<{ items: DestinationOption[] }> {
