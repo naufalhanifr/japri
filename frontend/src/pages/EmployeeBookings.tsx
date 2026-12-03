@@ -33,6 +33,7 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
   const [newCategory, setNewCategory] = useState('')
   const [newLocation, setNewLocation] = useState('')
   const [date, setDate] = useState(today)
+  const [scheduleType, setScheduleType] = useState<'per_jam' | 'full_day'>('per_jam')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [notes, setNotes] = useState('')
@@ -58,20 +59,21 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
     } catch { setError('Pilihan tujuan belum bisa ditambahkan. Periksa nama dan coba lagi.') } finally { setBusy(false) }
   }
 
-  function clearForm() { setEditing(null); setDriver(''); setCategory(''); setLocation(''); setDate(today); setStart(''); setEnd(''); setNotes('') }
+  function clearForm() { setEditing(null); setDriver(''); setCategory(''); setLocation(''); setDate(today); setScheduleType('per_jam'); setStart(''); setEnd(''); setNotes('') }
   async function submit(event: FormEvent) {
     event.preventDefault()
     const selected = locations.state.status === 'ready' ? locations.state.data.items.find((item) => String(item.id) === location) : null
     if (!selected) { setError('Pilih tujuan.'); return }
     setBusy(true); setError(''); setNotice('')
     try {
-      await employeeRequest(editing ? `/bookings/${editing.id}` : '/bookings', { method: editing ? 'PATCH' : 'POST', body: { driver_id: Number(driver), category_id: Number(category), location_id: Number(location), destination: selected.name, schedule_type: 'per_jam', start_date: date, start_time: start, end_date: end ? date : null, end_time: end || null, notes } })
+      await employeeRequest(editing ? `/bookings/${editing.id}` : '/bookings', { method: editing ? 'PATCH' : 'POST', body: { driver_id: Number(driver), category_id: Number(category), location_id: Number(location), destination: selected.name, schedule_type: scheduleType, start_date: date, ...(scheduleType === 'per_jam' ? { start_time: start, end_date: end ? date : null, end_time: end || null } : {}), notes } })
       clearForm(); setNotice('Booking tersimpan.'); bookings.reload()
     } catch (caught) { setError(caught instanceof ApiError && caught.code === 'weekly_category_limit' ? 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' : caught instanceof ApiError && caught.code === 'driver_start_too_early' ? 'Jam mulai lebih awal dari jam tersedia driver.' : 'Booking belum tersimpan. Periksa isian dan coba lagi.') } finally { setBusy(false) }
   }
 
   function edit(booking: AdminBooking) {
     setEditing(booking); setDriver(String(booking.driver.id)); setCategory(booking.category_id ? String(booking.category_id) : ''); setLocation(booking.location_id ? String(booking.location_id) : '')
+    setScheduleType(booking.schedule_type)
     setDate(booking.start_at.slice(0, 10)); setStart(booking.start_at.slice(11, 16)); setEnd(booking.end_at?.slice(11, 16) ?? ''); setNotes(booking.notes ?? '')
   }
   async function cancel(id: number) {
@@ -98,8 +100,9 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
       <label className="field">Tujuan<select className="field__input" required value={location} onChange={(e) => setLocation(e.target.value)}><option value="">Pilih tujuan</option>{locations.state.status === 'ready' && locations.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="field">Tujuan baru<input className="field__input" maxLength={200} value={newLocation} onChange={(e) => setNewLocation(e.target.value)} /></label><Button disabled={busy || !newLocation.trim()} onClick={() => void addOption('location')}>Tambah tujuan</Button>
       <label className="field">Tanggal<input className="field__input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
-      <label className="field">Jam mulai<input className="field__input" type="time" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
-      <label className="field">Jam selesai (opsional)<input className="field__input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+      <label className="field">Tipe jadwal<select className="field__input" value={scheduleType} onChange={(e) => setScheduleType(e.target.value as 'per_jam' | 'full_day')}><option value="per_jam">Per jam</option><option value="full_day">Full day</option></select></label>
+      {scheduleType === 'per_jam' && <><label className="field">Jam mulai<input className="field__input" type="time" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
+      <label className="field">Jam selesai (opsional)<input className="field__input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label></>}
       <label className="field">Catatan<textarea className="field__input" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       <Button type="submit" variant="primary" disabled={busy}>Simpan booking</Button>{editing && <Button onClick={clearForm}>Batal ubah</Button>}
     </form>}

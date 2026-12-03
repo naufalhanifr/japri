@@ -34,7 +34,7 @@ const FIELD_ORDER: (keyof BookingFormValues)[] = [
 ]
 
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
-function serverFieldError(code: string | null): BookingFormErrors | null {
+function serverFieldError(code: string | null, details?: unknown): BookingFormErrors | null {
   if (code === 'booking_in_past') return { start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.' }
   if (code === 'driver_start_too_early') return { start_time: 'Jam mulai lebih awal dari jam tersedia driver.' }
   if (code === 'driver_on_leave') return { driver_id: 'Driver sedang Cuti. Pilih driver lain.' }
@@ -43,7 +43,10 @@ function serverFieldError(code: string | null): BookingFormErrors | null {
   if (code === 'division_invalid') return { division_id: 'Pilih divisi.' }
   if (code === 'employee_invalid') return { requester_employee_id: 'Pilih pegawai aktif.' }
   if (code === 'weekly_category_limit') return { category_id: 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' }
-  if (code === 'destination_option_invalid') return { category_id: 'Pilihan tujuan tidak tersedia untuk divisi ini.' }
+  if (code === 'destination_option_invalid') {
+    const location = Array.isArray(details) && details.some((item: unknown) => typeof item === 'object' && item !== null && 'field' in item && item.field === 'location_id')
+    return location ? { destination: 'Tujuan tidak tersedia untuk divisi ini.' } : { category_id: 'Kategori tidak tersedia untuk divisi ini.' }
+  }
   return null
 }
 
@@ -81,6 +84,7 @@ export function BookingForm({
   const employees = useResource('booking-employees', fetchEmployees)
   const [options, setOptions] = useState<{ division: string; categories: DestinationOption[]; locations: DestinationOption[] } | null>(null)
   const [optionError, setOptionError] = useState(false)
+  const [optionsAttempt, setOptionsAttempt] = useState(0)
   const [newCategory, setNewCategory] = useState('')
   const [newLocation, setNewLocation] = useState('')
   const [adding, setAdding] = useState(false)
@@ -94,7 +98,7 @@ export function BookingForm({
       (error) => { if (!isAbortError(error)) setOptionError(true) },
     )
     return () => controller.abort()
-  }, [values.division_id])
+  }, [values.division_id, optionsAttempt])
 
   const currentOptions = options?.division === values.division_id ? options : null
   const addOption = async (kind: DestinationKind) => {
@@ -179,7 +183,7 @@ export function BookingForm({
       setErrors({})
       onSaved(saved)
     } catch (error) {
-      const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
+      const fieldError = error instanceof ApiError ? serverFieldError(error.code, error.details) : null
       if (error instanceof ApiError && error.code === 'booking_overlap' && overlapQuery && overlapKey) {
         // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check.
         const found = await checkOverlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[])
@@ -295,9 +299,9 @@ export function BookingForm({
           <SelectField {...customProps('category_id')} value={values.category_id} options={(currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))} placeholder="Pilih kategori" onChange={(value) => set('category_id', value)} />
           {error('category_id')}
           <input className="field__input" aria-label="Kategori tujuan baru" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} maxLength={100} />
-          <Button disabled={!values.division_id || !newCategory.trim() || adding} onClick={() => void addOption('category')}>Tambah kategori</Button>
+          <Button disabled={!currentOptions || !newCategory.trim() || adding} onClick={() => void addOption('category')}>Tambah kategori</Button>
         </Field>
-        {optionError && <Banner tone="danger" title="Pilihan tujuan belum bisa diproses">Periksa divisi dan coba lagi.</Banner>}
+        {optionError && <Banner tone="danger" title="Pilihan tujuan belum bisa diproses" action={<Button onClick={() => setOptionsAttempt((attempt) => attempt + 1)}>Coba lagi</Button>}>Periksa divisi dan coba lagi.</Banner>}
 
         <fieldset className="choice-cards booking-form__type">
           <legend className="field__label">Tipe jadwal</legend>
@@ -351,7 +355,7 @@ export function BookingForm({
           }} />
           {error('destination')}
           <input className="field__input" aria-label="Tujuan baru" value={newLocation} onChange={(event) => setNewLocation(event.target.value)} maxLength={200} />
-          <Button disabled={!values.division_id || !newLocation.trim() || adding} onClick={() => void addOption('location')}>Tambah tujuan</Button>
+          <Button disabled={!currentOptions || !newLocation.trim() || adding} onClick={() => void addOption('location')}>Tambah tujuan</Button>
         </Field>
 
         <Field label="Catatan (opsional)" htmlFor={id('notes')}>

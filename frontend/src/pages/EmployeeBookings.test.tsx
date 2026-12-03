@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../auth/AuthContext'
@@ -43,4 +43,32 @@ it('redirects an employee with a temporary password to change it', async () => {
   render(<MemoryRouter initialEntries={['/login']}><AuthProvider><Routes><Route path="/pegawai/jadwal" element={<EmployeeBookings schedule />} /><Route path="/ganti-sandi" element={<p>Ganti sandi dahulu</p>} /><Route path="/login" element={<Login />} /></Routes></AuthProvider></MemoryRouter>)
   await userEvent.click(screen.getByRole('button', { name: 'Masuk pegawai' }))
   expect(await screen.findByText('Ganti sandi dahulu')).toBeInTheDocument()
+})
+
+it('submits a booking without letting the client choose the requester or division', async () => {
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(input)
+    if (path === '/api/admin/me') return new Response('{}', { status: 401 })
+    if (path === '/api/employee/me') return new Response(JSON.stringify({ employee: { id: 1, display_name: 'Sari', email: 'sari@example.test', division_id: 1, must_change_password: false }, csrf_token: 'csrf' }))
+    if (path === '/api/employee/drivers') return new Response(JSON.stringify({ items: [{ id: 1, name: 'Budi' }] }))
+    if (path === '/api/employee/destination-options/category') return new Response(JSON.stringify({ items: [{ id: 2, name: 'Rapat' }] }))
+    if (path === '/api/employee/destination-options/location') return new Response(JSON.stringify({ items: [{ id: 3, name: 'Kantor' }] }))
+    if (path === '/api/employee/divisions') return new Response(JSON.stringify({ items: [{ id: 1, name: 'SDM' }] }))
+    if (path === '/api/employee/bookings' && init?.method === 'POST') return new Response('{}', { status: 201 })
+    return new Response(JSON.stringify({ items: [], page: 1, page_size: 10, total: 0 }))
+  })
+  vi.stubGlobal('fetch', fetcher)
+  render(<MemoryRouter initialEntries={['/pegawai/booking']}><AuthProvider><Routes><Route path="/pegawai/booking" element={<EmployeeBookings />} /></Routes></AuthProvider></MemoryRouter>)
+  await screen.findByRole('option', { name: 'Budi' })
+  await userEvent.selectOptions(screen.getByLabelText('Driver'), '1')
+  await userEvent.selectOptions(screen.getByLabelText('Kategori tujuan'), '2')
+  await userEvent.selectOptions(screen.getByLabelText('Tujuan'), '3')
+  await userEvent.selectOptions(screen.getByLabelText('Tipe jadwal'), 'full_day')
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan booking' }))
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/employee/bookings', expect.objectContaining({ method: 'POST', body: expect.any(String) })))
+  const request = fetcher.mock.calls.find(([path, init]) => String(path) === '/api/employee/bookings' && init?.method === 'POST')!
+  const body = JSON.parse(String(request[1]?.body))
+  expect(body).toMatchObject({ driver_id: 1, category_id: 2, location_id: 3, schedule_type: 'full_day' })
+  expect(body).not.toHaveProperty('division_id')
+  expect(body).not.toHaveProperty('requester_employee_id')
 })
