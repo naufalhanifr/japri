@@ -1,6 +1,6 @@
 import { ApiError, requestJson } from './client'
 import { bookingPayload } from '../lib/bookingForm'
-import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
+import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, EmployeeProfile, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -127,6 +127,19 @@ export function fetchTelegramMessages(
 
 export function fetchDivisions(signal?: AbortSignal): Promise<{ items: { id: number; name: string }[] }> {
   return adminRequest('/api/admin/divisions', { signal })
+}
+
+export function fetchEmployees(signal?: AbortSignal): Promise<{ items: EmployeeProfile[] }> {
+  return adminRequest('/api/admin/employees', { signal })
+}
+
+export type DestinationKind = 'category' | 'location'
+export interface DestinationOption { id: number; name: string }
+export function fetchDestinationOptions(kind: DestinationKind, divisionId: string, signal?: AbortSignal): Promise<{ items: DestinationOption[] }> {
+  return adminRequest(`/api/admin/destination-options/${kind}`, { params: { division_id: divisionId }, signal })
+}
+export function createDestinationOption(kind: DestinationKind, divisionId: string, name: string): Promise<DestinationOption> {
+  return adminRequest(`/api/admin/destination-options/${kind}`, { method: 'POST', body: { division_id: Number(divisionId), name } })
 }
 
 export interface ScheduleQuery {

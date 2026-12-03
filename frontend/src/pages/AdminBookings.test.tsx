@@ -41,6 +41,9 @@ function stubApi(routes: {
       }
       if (url.pathname === '/api/admin/drivers') return json({ items: routes.drivers ?? [], summary: { running: 0, standby: 0, on_leave: 0 } })
       if (url.pathname === '/api/admin/divisions') return json({ items: [{ id: 1, name: 'Keuangan' }] })
+      if (url.pathname === '/api/admin/employees') return json({ items: [{ id: 1, display_name: 'Sari', division_id: 1, is_active: true }] })
+      if (url.pathname === '/api/admin/destination-options/category') return json({ items: [{ id: 1, name: 'Rapat' }] })
+      if (url.pathname === '/api/admin/destination-options/location') return json({ items: [{ id: 1, name: 'Bandara Soekarno-Hatta' }, { id: 2, name: 'Bandara Halim' }] })
       if (url.pathname === '/api/admin/bookings/overlap-check') {
         const found = typeof routes.overlap === 'function' ? routes.overlap() : (routes.overlap ?? [])
         return json({ count: found.length, bookings: found })
@@ -53,9 +56,9 @@ function stubApi(routes: {
 }
 
 // Pilihan (combobox select-only): buka, lalu klik opsi yang namanya diawali teks ini.
-async function choose(label: string, option: string) {
-  await userEvent.click(await screen.findByRole('combobox', { name: label }))
-  await userEvent.click(screen.getByRole('option', { name: new RegExp(`^${option}`) }))
+async function choose(label: string, option: string, container?: HTMLElement) {
+  await userEvent.click(await (container ? within(container) : screen).findByRole('combobox', { name: label }))
+  await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${option}`) }))
 }
 
 const page = (items: unknown[]) => json({ items, page: 1, page_size: 10, total: items.length })
@@ -169,11 +172,11 @@ describe('Form booking (S5)', () => {
 
   async function fillForm() {
     await choose('Driver', 'Budi Santoso')
-    await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
-    await choose('Divisi', 'Keuangan')
+    await choose('Pemesan', 'Sari')
+    await choose('Kategori tujuan', 'Rapat')
     await choose('Jam mulai', '13:00')
     await choose('Jam selesai (opsional)', '16:00')
-    await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara Soekarno-Hatta')
+    await choose('Tujuan', 'Bandara Soekarno-Hatta')
   }
   const bogor = adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })
   const overlapError = () =>
@@ -200,7 +203,7 @@ describe('Form booking (S5)', () => {
     expect(calls.posts[0]).toMatchObject({ driver_id: 1, requester_name: 'Sari', division_id: 1, start_time: '13:00', end_time: '16:00', schedule_type: 'per_jam' })
     await waitFor(() => expect(calls.filter((c) => c.pathname === '/api/admin/bookings').length).toBe(schedulesBefore + 2)) // POST simpan, lalu satu GET muat ulang
     expect(await screen.findByText('Booking dikirim ke Budi Santoso. Menunggu konfirmasi driver.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Tujuan')).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Tujuan' })).toHaveTextContent('Pilih tujuan')
     expect(screen.getByRole('combobox', { name: 'Driver' })).toHaveTextContent('Budi Santoso')
   })
 
@@ -245,7 +248,7 @@ describe('Form booking (S5)', () => {
     expect(await screen.findByText('Booking belum tersimpan')).toBeInTheDocument()
     expect(screen.getByText('Driver sudah punya booking pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
     expect(await screen.findByText('12:30 - 14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
-    expect(screen.getByLabelText('Tujuan')).toHaveValue('Bandara Soekarno-Hatta')
+    expect(screen.getByRole('combobox', { name: 'Tujuan' })).toHaveTextContent('Bandara Soekarno-Hatta')
     expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeDisabled()
 
     // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
@@ -260,14 +263,14 @@ describe('Form booking (S5)', () => {
     stubApi({ drivers: [budi], create: () => fail() })
     renderAt()
     await choose('Driver', 'Budi Santoso')
-    await userEvent.type(screen.getByLabelText('Pemesan'), 'Sari')
-    await choose('Divisi', 'Keuangan')
+    await choose('Pemesan', 'Sari')
+    await choose('Kategori tujuan', 'Rapat')
     await choose('Jam mulai', '13:00')
     await choose('Jam selesai (opsional)', '16:00')
-    await userEvent.type(screen.getByLabelText('Tujuan'), 'Bandara')
+    await choose('Tujuan', 'Bandara Halim')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
     expect(await screen.findByText('Booking belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Tujuan')).toHaveValue('Bandara')
+    expect(screen.getByRole('combobox', { name: 'Tujuan' })).toHaveTextContent('Bandara Halim')
   })
 })
 
@@ -288,17 +291,16 @@ describe('Ubah booking (S6)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
     expect(within(dialog).getByText('Senin, 23 Nov · Budi Santoso')).toBeInTheDocument()
-    expect(within(dialog).getByLabelText('Tujuan')).toHaveValue('Bandara Soekarno-Hatta')
+    expect(await within(dialog).findByRole('combobox', { name: 'Tujuan' })).toBeInTheDocument()
     expect(within(dialog).getByRole('combobox', { name: 'Jam mulai' })).toHaveTextContent('13:00')
 
-    await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
-    await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Bandara Halim')
+    await choose('Tujuan', 'Bandara Halim', dialog)
     expect(within(dialog).getByText('Jadwal diubah')).toBeInTheDocument()
     expect(within(dialog).getByText('Berubah: Tujuan')).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(calls.patches).toEqual([{ path: '/api/admin/bookings/5', body: { destination: 'Bandara Halim' } }])
+    expect(calls.patches).toEqual([{ path: '/api/admin/bookings/5', body: { destination: 'Bandara Halim', location_id: 2 } }])
   })
 
   it('keeps a driver who went on leave in the form of an existing booking', async () => {
@@ -366,8 +368,7 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
-    await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
-    await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Halim')
+    await choose('Tujuan', 'Bandara Halim', dialog)
     const before = schedules(calls)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
     expect(await within(dialog).findByText('Booking ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.')).toBeInTheDocument()
@@ -392,8 +393,7 @@ describe('Ubah booking dan bentrok (S6)', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah booking Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Booking' })
-    await userEvent.clear(within(dialog).getByLabelText('Tujuan'))
-    await userEvent.type(within(dialog).getByLabelText('Tujuan'), 'Bandara Halim')
+    await choose('Tujuan', 'Bandara Halim', dialog)
     expect(within(dialog).queryByText('Driver sudah punya booking pada waktu ini.')).not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
     await waitFor(() => expect(calls.patches).toHaveLength(1))

@@ -4,6 +4,9 @@ import { formatLongDate } from './date'
 export interface BookingFormValues {
   driver_id: string
   requester_name: string
+  requester_employee_id: string
+  category_id: string
+  location_id: string
   division_id: string
   schedule_type: 'per_jam' | 'full_day'
   start_date: string
@@ -43,6 +46,9 @@ export const workHoursLabel = `${WORK_START.replace(':', '.')}–${WORK_END.repl
 export const emptyBooking = (date: string): BookingFormValues => ({
   driver_id: '',
   requester_name: '',
+  requester_employee_id: '',
+  category_id: '',
+  location_id: '',
   division_id: '',
   schedule_type: 'per_jam',
   start_date: date,
@@ -58,7 +64,8 @@ const isFullDay = (v: BookingFormValues) => v.schedule_type === 'full_day'
 export function validateBooking(v: BookingFormValues, today: string, checkPast = true): BookingFormErrors {
   const e: BookingFormErrors = {}
   if (!v.driver_id) e.driver_id = 'Pilih driver.'
-  if (!v.requester_name.trim()) e.requester_name = 'Nama pemesan wajib diisi.'
+  if (!v.requester_employee_id) e.requester_employee_id = 'Pilih pegawai pemesan.'
+  if (!v.category_id) e.category_id = 'Pilih kategori tujuan.'
   if (!v.division_id) e.division_id = 'Pilih divisi.'
   if (!v.start_date) e.start_date = 'Pilih tanggal.'
   else if (checkPast && v.start_date < today) e.start_date = 'Booking tidak bisa untuk tanggal yang sudah lewat.'
@@ -77,6 +84,9 @@ export function bookingPayload(v: BookingFormValues) {
   const base = {
     driver_id: Number(v.driver_id),
     requester_name: v.requester_name.trim(),
+    requester_employee_id: Number(v.requester_employee_id),
+    category_id: Number(v.category_id),
+    location_id: v.location_id ? Number(v.location_id) : null,
     division_id: Number(v.division_id),
     destination: v.destination.trim(),
     notes: v.notes.trim(),
@@ -128,6 +138,9 @@ export function previewLines(v: BookingFormValues, divisionName: string): string
 export interface BookingSource {
   driver: { id: number }
   requester_name: string
+  requester_employee_id?: number | null
+  category_id?: number | null
+  location_id?: number | null
   division_id: number
   destination: string
   notes: string | null
@@ -144,6 +157,9 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
   return {
     driver_id: String(b.driver.id),
     requester_name: b.requester_name,
+    requester_employee_id: b.requester_employee_id ? String(b.requester_employee_id) : '',
+    category_id: b.category_id ? String(b.category_id) : '',
+    location_id: b.location_id ? String(b.location_id) : '',
     division_id: String(b.division_id),
     schedule_type: b.schedule_type,
     start_date: datePart(b.start_at),
