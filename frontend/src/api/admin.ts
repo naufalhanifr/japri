@@ -66,6 +66,27 @@ export async function logoutAdmin(): Promise<void> {
   setCsrfToken(null)
 }
 
+interface EmployeeSessionBody { employee: EmployeeProfile; csrf_token: string }
+export async function loginEmployee(email: string, password: string): Promise<EmployeeProfile> {
+  const result = await adminRequest<EmployeeSessionBody>('/api/employee/login', { method: 'POST', body: { email, password }, sessionRequired: false })
+  setCsrfToken(result.csrf_token)
+  return result.employee
+}
+export async function fetchEmployeeMe(signal: AbortSignal): Promise<EmployeeProfile> {
+  const result = await adminRequest<EmployeeSessionBody>('/api/employee/me', { signal, sessionRequired: false })
+  if (!result.employee || typeof result.csrf_token !== 'string') throw new ApiError('server', 'Balasan sesi tidak valid.')
+  setCsrfToken(result.csrf_token)
+  return result.employee
+}
+export async function logoutEmployee(): Promise<void> {
+  await adminRequest('/api/employee/logout', { method: 'POST', sessionRequired: false })
+  setCsrfToken(null)
+}
+export async function changeEmployeePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await adminRequest('/api/employee/change-password', { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } })
+  setCsrfToken(null)
+}
+
 export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversData> {
   return adminRequest<AdminDriversData>('/api/admin/drivers', { signal })
 }
@@ -148,6 +169,10 @@ export function fetchDestinationOptions(kind: DestinationKind, divisionId: strin
 }
 export function createDestinationOption(kind: DestinationKind, divisionId: string, name: string): Promise<DestinationOption> {
   return adminRequest(`/api/admin/destination-options/${kind}`, { method: 'POST', body: { division_id: Number(divisionId), name } })
+}
+
+export function employeeRequest<T>(path: string, options: AdminRequestOptions = {}): Promise<T> {
+  return adminRequest(`/api/employee${path}`, options)
 }
 
 export interface ScheduleQuery {

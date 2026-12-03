@@ -1,18 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fetchAdminMe, loginAdmin, logoutAdmin, setCsrfToken, setSessionLostHandler } from '../api/admin'
+import { fetchAdminMe, fetchEmployeeMe, loginAdmin, loginEmployee, logoutAdmin, logoutEmployee, changeEmployeePassword, setCsrfToken, setSessionLostHandler } from '../api/admin'
 import { isAbortError } from '../api/client'
-import type { AdminProfile } from '../api/types'
+import type { AdminProfile, EmployeeProfile } from '../api/types'
 
 export type AuthState =
   | { status: 'loading' }
   | { status: 'anonymous'; after?: 'logout' | 'expired' }
   | { status: 'admin'; admin: AdminProfile }
+  | { status: 'employee'; employee: EmployeeProfile }
   | { status: 'expired' }
 
 interface AuthValue {
   state: AuthState
-  login: (email: string, password: string) => Promise<void>
+  login: (email: string, password: string, role?: 'admin' | 'employee') => Promise<void>
   logout: () => Promise<void>
+  changePassword: (current: string, next: string) => Promise<void>
   acknowledgeExpired: () => void
 }
 
@@ -31,8 +33,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     fetchAdminMe(controller.signal).then(
       (admin) => setState({ status: 'admin', admin }),
-      (error) => {
-        if (!isAbortError(error)) setState({ status: 'anonymous' })
+      async (error) => {
+        if (isAbortError(error)) return
+        try { setState({ status: 'employee', employee: await fetchEmployeeMe(controller.signal) }) }
+        catch (employeeError) { if (!isAbortError(employeeError)) setState({ status: 'anonymous' }) }
       },
     )
     return () => controller.abort()
@@ -41,18 +45,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSessionLostHandler(() => {
       setCsrfToken(null)
-      setState((current) => (current.status === 'admin' ? { status: 'expired' } : current))
+      setState((current) => (current.status === 'admin' || current.status === 'employee' ? { status: 'expired' } : current))
     })
     return () => setSessionLostHandler(null)
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const admin = await loginAdmin(email, password)
-    setState({ status: 'admin', admin })
+  const login = useCallback(async (email: string, password: string, role: 'admin' | 'employee' = 'admin') => {
+    if (role === 'employee') setState({ status: 'employee', employee: await loginEmployee(email, password) })
+    else setState({ status: 'admin', admin: await loginAdmin(email, password) })
   }, [])
 
   const logout = useCallback(async () => {
-    await logoutAdmin()
+    if (state.status === 'employee') await logoutEmployee()
+    else await logoutAdmin()
+    setState({ status: 'anonymous', after: 'logout' })
+  }, [state.status])
+
+  const changePassword = useCallback(async (current: string, next: string) => {
+    await changeEmployeePassword(current, next)
     setState({ status: 'anonymous', after: 'logout' })
   }, [])
 
@@ -60,6 +70,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState((current) => (current.status === 'expired' ? { status: 'anonymous', after: 'expired' } : current))
   }, [])
 
-  const value = useMemo(() => ({ state, login, logout, acknowledgeExpired }), [state, login, logout, acknowledgeExpired])
+  const value = useMemo(() => ({ state, login, logout, changePassword, acknowledgeExpired }), [state, login, logout, changePassword, acknowledgeExpired])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

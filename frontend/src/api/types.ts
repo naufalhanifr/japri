@@ -95,7 +95,7 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   requester_employee_id?: number | null
   category_id?: number | null
   location_id?: number | null
-  driver: PublicDriver & { is_active: boolean }
+  driver: PublicDriver & { is_active: boolean; phone?: string }
   division_id: number
   status: AdminBookingStatus
   status_label: string

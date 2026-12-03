@@ -8,6 +8,8 @@ import { ToastProvider } from './components/Toast'
 import { AdminBookings } from './pages/AdminBookings'
 import { AdminDrivers } from './pages/AdminDrivers'
 import { AdminEmployees } from './pages/AdminEmployees'
+import { ChangePassword } from './pages/ChangePassword'
+import { EmployeeBookings } from './pages/EmployeeBookings'
 import { Dashboard } from './pages/Dashboard'
 import { ErrorRoute, ErrorView } from './pages/ErrorRoute'
 import { Masuk } from './pages/Masuk'
@@ -25,6 +27,10 @@ export function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/riwayat" element={<RequireAdmin anonymousTo="/"><Riwayat /></RequireAdmin>} />
             <Route path="/login" element={<Masuk />} />
+            <Route path="/ganti-sandi" element={<ChangePassword />} />
+            <Route path="/pegawai/booking" element={<EmployeeBookings />} />
+            <Route path="/pegawai/jadwal" element={<EmployeeBookings schedule />} />
+            <Route path="/pegawai/riwayat" element={<EmployeeBookings history />} />
             <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminBookings /></RequireAdmin>} />
             <Route path="/admin/driver" element={<RequireAdmin><AdminDrivers /></RequireAdmin>} />
