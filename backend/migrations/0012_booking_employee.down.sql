@@ -1,0 +1,10 @@
+CREATE TEMP TABLE migrasi_0012_guard (n INTEGER CONSTRAINT down_ditolak_pemesan_pegawai_tersimpan CHECK (n = 0));
+INSERT INTO migrasi_0012_guard SELECT COUNT(*) FROM booking WHERE requester_employee_id IS NOT NULL;
+DROP TABLE migrasi_0012_guard;
+CREATE TEMP TABLE migrasi_0012_options_guard (n INTEGER CONSTRAINT down_ditolak_pilihan_nonaktif CHECK (n = 0));
+INSERT INTO migrasi_0012_options_guard SELECT (SELECT COUNT(*) FROM destination_category WHERE is_active = 0) + (SELECT COUNT(*) FROM destination_location WHERE is_active = 0);
+DROP TABLE migrasi_0012_options_guard;
+ALTER TABLE destination_location DROP COLUMN is_active;
+ALTER TABLE destination_category DROP COLUMN is_active;
+DROP INDEX booking_requester_employee;
+ALTER TABLE booking DROP COLUMN requester_employee_id;

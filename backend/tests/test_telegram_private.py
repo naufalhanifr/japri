@@ -43,13 +43,13 @@ def test_oke_confirms_web_booking_and_tells_the_group(setup, tclient, tapp, tg, 
     audit = conn.execute("SELECT actor_type, actor_driver_id FROM audit_log WHERE action = 'confirm'").fetchone()
     assert tuple(audit) == ("driver", setup[1]["id"])
     flush(tapp)
-    assert tg.to(GROUP_ID)[-1]["text"] == "Driver Budi Santoso sudah konfirmasi: Senin, 23 Nov · 14:00–16:00 · Bandara Halim."
+    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Jadwal Diterima</b>\nDriver: Budi Santoso")
     kinds = [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message ORDER BY id")]
-    assert kinds == ["booking_confirm_request", "booking_confirmed"]
+    assert kinds == ["booking_confirm_request", "booking_created", "booking_confirmed"]
 
 
 def test_oke_confirms_group_booking_the_same_way(setup, tclient, tapp, tg, conn):
-    conn.execute("UPDATE admin SET telegram_user_id = ?", (ADMIN_TG,))
+    conn.execute("UPDATE admin SET telegram_user_id = ? WHERE role = 'admin'", (ADMIN_TG,))
     session, driver, _ = setup
     client, csrf = session
     client.patch(f"/api/admin/drivers/{driver['id']}", json={"command_alias": "budi"}, headers=hdr(csrf))
@@ -58,7 +58,7 @@ def test_oke_confirms_group_booking_the_same_way(setup, tclient, tapp, tg, conn)
     [b] = conn.execute("SELECT status, source FROM booking").fetchall()
     assert (b["status"], b["source"]) == ("active", "telegram_group")
     flush(tapp)
-    assert "sudah konfirmasi" in tg.to(GROUP_ID)[-1]["text"]
+    assert "Jadwal Diterima" in tg.to(GROUP_ID)[-1]["text"]
 
 
 def test_oke_twice_confirms_once(setup, tclient, tapp, tg, conn):
@@ -186,7 +186,7 @@ def test_cancel_without_reply_needs_exactly_one_cancellable_booking(setup, tclie
     post_update(tclient, message_update("/cancel Sakit"))
     assert last_private(tg).startswith("Ada lebih dari satu booking yang bisa dibatalkan.")
     assert [status_of(conn, x["id"]) for x in (a, scheduled)] == ["pending", "active"]
-    request = next(m for m in tg.to(DRIVER_CHAT) if "mohon konfirmasi" in m["text"])
+    request = next(m for m in tg.to(DRIVER_CHAT) if "Konfirmasi Booking" in m["text"])
     post_update(tclient, message_update("/cancel Sakit", reply_to=request["message_id"]))
     assert [status_of(conn, x["id"]) for x in (a, scheduled)] == ["cancelled", "active"]
 
@@ -306,7 +306,7 @@ def test_admin_complete_rejects_scheduled_and_pending(setup, conn):
     assert [status_of(conn, b["id"]) for b in (scheduled, waiting)] == ["active", "pending"]
 
 
-def test_completion_message_to_group_only_when_the_driver_closes(setup, tclient, tapp, tg, conn):
+def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, tg, conn):
     session, driver, division_id = setup
     by_driver = make_booking(session, driver["id"], division_id, start_time="08:00", end_time="09:00")["booking"]
     by_admin = make_booking(session, driver["id"], division_id, start_time="09:00", end_time="10:00")["booking"]
@@ -314,11 +314,12 @@ def test_completion_message_to_group_only_when_the_driver_closes(setup, tclient,
     post_update(tclient, callback_update(f"done:{by_driver['id']}"))
     session[0].post(f"/api/admin/bookings/{by_admin['id']}/complete", headers=hdr(session[1]))
     flush(tapp)
-    assert [m["text"] for m in tg.to(GROUP_ID)] == [
-        "Driver Budi Santoso sudah selesai: Senin, 23 Nov · 08:00–09:00 · Bandara Halim."]
-    assert "ditandai selesai oleh admin" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert tg.to(GROUP_ID)[-2]["text"].startswith("<b>Booking Selesai</b>\nDriver: Budi Santoso")
+    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Booking Selesai</b>\nDriver: Budi Santoso")
+    assert "Booking Selesai" in tg.to(DRIVER_CHAT)[-1]["text"]
     kinds = [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message WHERE status != 'skipped' ORDER BY id")]
-    assert kinds == ["booking_completed_by_driver", "booking_completed_by_admin"]
+    assert kinds == ["booking_created", "booking_created",
+                     "booking_completed_by_driver", "booking_completed_by_admin", "booking_completed_by_admin"]
 
 
 def test_help_lists_the_three_commands(setup, tclient, tg):

@@ -36,7 +36,7 @@ def test_admin_command_creates_pending_booking_and_replies_in_group_without_anno
     assert flush(tapp) == 1
     assert len(tg.to(GROUP_ID)) == 1  # tidak ada pengumuman pembuatan
     [msg] = tg.to(DRIVER_CHAT)
-    assert "Jadwal baru, mohon konfirmasi" in msg["text"] and "Balas /oke untuk menerima jadwal ini." in msg["text"]
+    assert "Konfirmasi Booking" in msg["text"] and "Balas /oke untuk menerima jadwal ini." in msg["text"]
     audit = conn.execute("SELECT actor_type, action FROM audit_log WHERE entity_type = 'booking'").fetchone()
     assert tuple(audit) == ("admin", "create")
     assert [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message")] == ["booking_confirm_request"]
@@ -175,10 +175,10 @@ def test_admin_cancel_of_pending_booking_tells_only_the_driver(grp, tclient, tap
     assert len(tg.to(GROUP_ID)) == 1  # hanya balasan langsung saat perintah dicatat
 
 
-def test_web_booking_goes_to_private_chat_not_group(grp, tapp, tg, division_id):
+def test_web_booking_goes_to_private_chat_and_group(grp, tapp, tg, division_id):
     make_booking(grp[0], grp[1]["id"], division_id, confirm=False)
     flush(tapp)
-    assert tg.to(GROUP_ID) == [] and len(tg.to(DRIVER_CHAT)) == 1
+    assert len(tg.to(GROUP_ID)) == 1 and len(tg.to(DRIVER_CHAT)) == 1
 
 
 def test_overlapping_group_command_is_rejected_with_reply(grp, tclient, tg, conn, division_id):

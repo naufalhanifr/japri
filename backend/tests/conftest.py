@@ -53,7 +53,7 @@ class RecordingNotifier:
     def __init__(self):
         self.calls = []
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None, to_group=None):
         assert conn.in_transaction
         self.calls.append((kind, booking_id, driver_id))
 
@@ -124,7 +124,23 @@ def hdr(csrf):
 
 @pytest.fixture
 def division_id(conn):
-    return conn.execute("INSERT INTO division (name, sort_order) VALUES ('Operasional', 1)").lastrowid
+    division = conn.execute("INSERT INTO division (name, sort_order) VALUES ('Operasional', 1)").lastrowid
+    category = conn.execute(
+        "INSERT INTO destination_category (division_id, name) VALUES (?, 'Umum')", (division,)
+    ).lastrowid
+    employee = conn.execute(
+        "INSERT INTO admin (email, password_hash, display_name, role, division_id, created_at) "
+        "VALUES ('fixture@example.test', 'h', 'Maya', 'employee', ?, 'x')", (division,)
+    ).lastrowid
+    return DivisionWithCategory(division, category, employee)
+
+
+class DivisionWithCategory(int):
+    def __new__(cls, value, category_id, employee_id):
+        result = int.__new__(cls, value)
+        result.category_id = category_id
+        result.employee_id = employee_id
+        return result
 
 
 def driver_body(**kw):
@@ -147,6 +163,10 @@ def booking_body(driver_id, division_id, **kw):
         "start_time": "14:00", "end_time": "16:00",
     }
     body.update(kw)
+    if "category_id" not in kw and isinstance(division_id, DivisionWithCategory):
+        body["category_id"] = division_id.category_id
+    if isinstance(division_id, DivisionWithCategory):
+        body["requester_employee_id"] = division_id.employee_id
     return body
 
 
@@ -165,6 +185,13 @@ def make_booking(session, driver_id, division_id, *, link=True, confirm=True, **
     client, csrf = session
     if link:
         _ensure_linked(client, driver_id)
+    if "category_id" not in kw and isinstance(division_id, DivisionWithCategory):
+        options = client.get("/api/admin/destination-options/category", params={"division_id": division_id}).json()["items"]
+        name = f"Uji {max(item['id'] for item in options) + 1}"
+        created = client.post("/api/admin/destination-options/category", headers=hdr(csrf),
+                              json={"division_id": division_id, "name": name})
+        assert created.status_code == 201, created.text
+        kw["category_id"] = created.json()["id"]
     r = client.post("/api/admin/bookings", json=booking_body(driver_id, division_id, **kw), headers=hdr(csrf))
     assert r.status_code == 201, r.text
     out = r.json()

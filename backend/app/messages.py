@@ -6,6 +6,7 @@ from .timeutil import WIB, from_db
 
 _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+_MONTHS_LONG = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
 
 ASK_OKE = "Balas /oke untuk menerima jadwal ini."
 FIELD_LABELS = {
@@ -80,16 +81,32 @@ def _lines(title, booking, extra=(), lead=()):
     return "\n".join(lines + list(extra))
 
 
+def _booking_notice(title, booking, extra=()):
+    start = from_db(booking["start_at"]).astimezone(WIB)
+    end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
+    hours = f"{start:%H:%M} sampai {end:%H:%M}" if end else f"{start:%H:%M} sampai selesai"
+    lines = [
+        f"<b>{title}</b>",
+        f"Driver: {escape(booking['driver_name'])}",
+        f"Hari: {_DAYS[start.weekday()]}, {start.day} {_MONTHS_LONG[start.month - 1]} {start.year}",
+        f"Jam: {hours}",
+        f"Pemesan: {escape(booking['requester_name'])} ({escape(booking['division_name'])})",
+        f"Tujuan: {escape(booking['destination'])}",
+        f"Catatan: {escape(booking['notes'] or '-')}",
+    ]
+    return "\n".join(lines + list(extra))
+
+
 def private_text(kind, booking, changed=()):
     """Pesan ke chat pribadi driver (T2 sampai T5b). Tanpa nomor telepon driver."""
     if kind == "booking_confirm_request":
-        return _lines("Jadwal baru, mohon konfirmasi", booking, [ASK_OKE])
+        return _booking_notice("Konfirmasi Booking", booking, [ASK_OKE])
     if kind == "booking_created":
         return _lines("Jadwal baru", booking)
     if kind == "booking_cancelled":
         return _lines("Jadwal dibatalkan", booking)
     if kind == "booking_completed_by_admin":
-        return _lines("Booking ditandai selesai oleh admin", booking)
+        return _booking_notice("Booking Selesai", booking)
     labels = list(dict.fromkeys(FIELD_LABELS[f] for f in changed if f in FIELD_LABELS))
     extra = [f"Berubah: {', '.join(labels)}"] if labels else []
     if booking["status"] == "pending":
@@ -104,10 +121,14 @@ def summary(booking):
 def group_text(kind, booking):
     """Pesan bot di grup: jawaban driver (ADR-010). Nama driver tanpa mention, karena grup tidak perlu memanggilnya."""
     who = escape(booking["driver_name"])
+    if kind == "booking_created":
+        return _booking_notice("Konfirmasi Booking", booking)
+    if kind == "booking_completed_by_admin":
+        return _booking_notice("Booking Selesai", booking)
     if kind == "booking_confirmed":
-        return f"Driver {who} sudah konfirmasi: {summary(booking)}."
+        return _booking_notice("Jadwal Diterima", booking)
     if kind == "booking_completed_by_driver":
-        return f"Driver {who} sudah selesai: {summary(booking)}."
+        return _booking_notice("Booking Selesai", booking)
     if kind == "booking_cancelled_by_driver":
         return f"Driver {who} membatalkan: {summary(booking)}. Alasan: {escape(booking['cancel_reason'] or '-')}"
     raise ValueError(f"bukan pesan grup: {kind}")

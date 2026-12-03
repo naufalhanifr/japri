@@ -26,7 +26,7 @@ def test_catalog_is_scoped_to_division_and_location_name_is_authoritative(sessio
     option(session, "category", other, "Kreden")
     assert [r["name"] for r in client.get(
         "/api/admin/destination-options/category", params={"division_id": division_id}
-    ).json()["items"]] == ["Kreden"]
+    ).json()["items"]] == ["Kreden", "Umum"]
     assert client.post(
         "/api/admin/destination-options/category",
         json={"division_id": division_id, "name": "kreden"}, headers=hdr(csrf),
@@ -40,7 +40,8 @@ def test_catalog_is_scoped_to_division_and_location_name_is_authoritative(sessio
     body = booking_body(driver["id"], division_id, category_id=category, location_id=location, destination="Palsu")
     created = client.post("/api/admin/bookings", json=body, headers=hdr(csrf))
     assert created.status_code == 201 and created.json()["booking"]["destination"] == "RS Hermina"
-    cross = client.post("/api/admin/bookings", json={**body, "division_id": other}, headers=hdr(csrf))
+    other_category = option(session, "category", other, "Lain")
+    cross = client.post("/api/admin/bookings", json={**body, "category_id": other_category}, headers=hdr(csrf))
     assert cross.status_code == 422 and cross.json()["error"]["code"] == "destination_option_invalid"
 
 
@@ -52,14 +53,17 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
     other_category = option(session, "category", division_id, "Rapat")
     second_division = conn.execute("INSERT INTO division (name) VALUES ('Divisi B')").lastrowid
     second_category = option(session, "category", second_division, "Kreden")
+    second_employee = conn.execute("INSERT INTO admin (email, password_hash, display_name, role, division_id, created_at) "
+                                   "VALUES ('other@example.test', 'h', 'Lain', 'employee', ?, 'x')", (second_division,)).lastrowid
 
     def make(day, cat=category, div=division_id, start="14:00", end="15:00"):
-        response = client.post(
-            "/api/admin/bookings", json=booking_body(
+        payload = booking_body(
                 driver["id"], div, start_date=day, end_date=day, category_id=cat,
                 start_time=start, end_time=end
-            ), headers=hdr(csrf),
-        )
+            )
+        if div == second_division:
+            payload["requester_employee_id"] = second_employee
+        response = client.post("/api/admin/bookings", json=payload, headers=hdr(csrf))
         assert response.status_code == 201, response.text
         booking_id = response.json()["booking"]["id"]
         return booking_id
@@ -85,6 +89,7 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
 
 
 def test_catalog_migration_rollback_preserves_options(conn):
+    assert migrate.down(conn, steps=2) == [12, 11]
     division = conn.execute("INSERT INTO division (name) VALUES ('Uji')").lastrowid
     conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Kreden')", (division,))
     with pytest.raises(Exception, match="down_ditolak_katalog_tujuan_terpakai"):
@@ -92,6 +97,31 @@ def test_catalog_migration_rollback_preserves_options(conn):
     assert migrate.current_version(conn) == 10
     conn.execute("DELETE FROM destination_category")
     assert migrate.down(conn) == [10]
+
+
+def test_admin_manages_options_without_changing_booking_history(session, conn, division_id):
+    client, csrf = session
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    category = option(session, "category", division_id, "Urusan")
+    location = option(session, "location", division_id, "Tempat Lama")
+    response = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(
+        driver["id"], division_id, category_id=category, location_id=location))
+    assert response.status_code == 201
+    booking_id = response.json()["booking"]["id"]
+    changed = client.patch(f"/api/admin/destination-options/location/{location}", headers=hdr(csrf),
+                           json={"name": "Tempat Baru", "is_active": False})
+    assert changed.status_code == 200 and not changed.json()["is_active"]
+    assert all(item["id"] != location for item in client.get("/api/admin/destination-options/location",
+                                                              params={"division_id": division_id}).json()["items"])
+    edited = client.patch(f"/api/admin/bookings/{booking_id}", headers=hdr(csrf), json={"notes": "Tetap"})
+    assert edited.status_code == 200 and edited.json()["booking"]["destination"] == "Tempat Lama"
+    denied = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(
+        driver["id"], division_id, category_id=category, location_id=location, start_time="17:00", end_time="18:00"))
+    assert denied.status_code == 422 and denied.json()["error"]["code"] == "destination_option_invalid"
+    conn.execute("UPDATE booking SET requester_employee_id = NULL WHERE id = ?", (booking_id,))
+    with pytest.raises(Exception, match="down_ditolak_pilihan_nonaktif"):
+        migrate.down(conn)
 
 
 def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, clock, notifier, division_id):

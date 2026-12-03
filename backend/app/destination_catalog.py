@@ -10,7 +10,7 @@ TABLES = {"category": "destination_category", "location": "destination_location"
 def list_items(conn, kind, division_id):
     divisions.require_active(conn, division_id)
     rows = conn.execute(
-        f"SELECT id, name FROM {TABLES[kind]} WHERE division_id = ? ORDER BY name, id", (division_id,)
+        f"SELECT id, name FROM {TABLES[kind]} WHERE division_id = ? AND is_active = 1 ORDER BY name, id", (division_id,)
     ).fetchall()
     return {"items": [{"id": row["id"], "name": row["name"]} for row in rows]}
 
@@ -29,10 +29,28 @@ def create(conn, kind, division_id, name):
     return {"id": cursor.lastrowid, "name": name, "division_id": division_id}
 
 
-def require_same_division(conn, kind, option_id, division_id):
+def update(conn, kind, option_id, changes):
+    table = TABLES[kind]
+    row = conn.execute(f"SELECT * FROM {table} WHERE id = ?", (option_id,)).fetchone()
+    if row is None:
+        raise AppError(404, "not_found", "Pilihan tujuan tidak ditemukan.")
+    name = changes.get("name", row["name"])
+    name = name.strip()
+    if not 1 <= len(name) <= (100 if kind == "category" else 200):
+        raise AppError(422, "destination_option_invalid", "Nama pilihan tujuan tidak valid.")
+    active = changes.get("is_active", bool(row["is_active"]))
+    try:
+        conn.execute(f"UPDATE {table} SET name = ?, is_active = ? WHERE id = ?", (name, int(active), option_id))
+    except sqlite3.IntegrityError:
+        raise AppError(409, "destination_option_exists", "Pilihan tujuan sudah ada di divisi ini.") from None
+    return {"id": option_id, "name": name, "division_id": row["division_id"], "is_active": active}
+
+
+def require_same_division(conn, kind, option_id, division_id, *, allow_inactive=False):
     if option_id is None:
         return
-    row = conn.execute(f"SELECT name FROM {TABLES[kind]} WHERE id = ? AND division_id = ?", (option_id, division_id)).fetchone()
+    row = conn.execute(f"SELECT name FROM {TABLES[kind]} WHERE id = ? AND division_id = ? AND (is_active = 1 OR ?)",
+                       (option_id, division_id, allow_inactive)).fetchone()
     if row is None:
         field = f"{kind}_id"
         raise AppError(422, "destination_option_invalid", "Pilihan tujuan tidak tersedia di divisi ini.",

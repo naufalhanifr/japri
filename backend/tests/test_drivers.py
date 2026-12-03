@@ -135,7 +135,7 @@ def test_deactivate_keeps_bookings_warns_and_blocks_new_booking(session, conn, d
     assert body["open_bookings_count"] == 1 and body["is_active"] is False and body["state"] is None
     assert client.get(f"/api/admin/bookings/{first['id']}").json()["status"] == "terjadwal"
     n = client.post("/api/admin/bookings", headers=hdr(csrf), json={
-        "driver_id": d["id"], "requester_name": "M", "division_id": division_id, "destination": "X",
+        "driver_id": d["id"], "requester_name": "M", "division_id": division_id, "destination": "X", "category_id": division_id.category_id, "requester_employee_id": division_id.employee_id,
         "schedule_type": "per_jam", "start_date": "2026-11-24", "end_date": "2026-11-24",
         "start_time": "08:00", "end_time": "09:00"})
     assert n.status_code == 422 and n.json()["error"]["code"] == "driver_inactive"

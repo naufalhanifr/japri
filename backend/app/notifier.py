@@ -8,7 +8,7 @@ _GROUP_KINDS = ("booking_confirmed", "booking_cancelled_by_driver", "booking_com
 class NullNotifier:
     """Tidak mengirim apa pun. Dipakai tes yang tidak menguji pesan; aplikasi memakai OutboxNotifier."""
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None, to_group=None):
         return None
 
 
@@ -18,7 +18,7 @@ class OutboxNotifier:
     def __init__(self, settings):
         self.group_chat_id = settings.telegram_group_chat_id
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None, to_group=None):
         """Mengembalikan {status, error_code} pesan yang dicatat, atau None bila tidak ada yang dikirim.
 
         `before`: isi booking sebelum diedit, dipakai pesan pembatalan ke driver lama agar menyebut jadwal yang dulu.
@@ -30,7 +30,7 @@ class OutboxNotifier:
         link = conn.execute(
             "SELECT telegram_chat_id, telegram_user_id FROM driver_telegram_link WHERE driver_id = ?", (driver_id,)
         ).fetchone()
-        to_group = kind in _GROUP_KINDS
+        to_group = kind in _GROUP_KINDS if to_group is None else to_group
         if to_group:
             text = messages.group_text(kind, row)
             chat_id, error = self.group_chat_id, "group_not_set"

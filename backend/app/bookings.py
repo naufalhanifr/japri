@@ -24,14 +24,14 @@ STATUS_LABELS = {
     "menunggu_konfirmasi": "Menunggu konfirmasi",
 }
 _AUDIT_FIELDS = (
-    "driver_id", "requester_name", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type", "start_at", "end_at",
+    "driver_id", "requester_name", "requester_employee_id", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type", "start_at", "end_at",
     "status", "source", "ack_at", "completed_at", "cancelled_at", "cancelled_by", "cancel_reason",
 )
 _EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type")
 
 _SELECT = (
     "SELECT b.*, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate, "
-    "d.is_active AS driver_is_active, a.display_name AS admin_name, "
+    "d.is_active AS driver_is_active, d.phone AS driver_phone, a.display_name AS admin_name, "
     "(SELECT m.status FROM telegram_message m WHERE m.booking_id = b.id ORDER BY m.id DESC LIMIT 1) AS tg_status, "
     "(SELECT m.error_code FROM telegram_message m WHERE m.booking_id = b.id ORDER BY m.id DESC LIMIT 1) AS tg_error_code "
     "FROM booking b "
@@ -70,8 +70,10 @@ def view(row, now):
             "vehicle_type": row["vehicle_type"],
             "vehicle_plate": row["vehicle_plate"],
             "is_active": bool(row["driver_is_active"]),
+            "phone": row["driver_phone"],
         },
         "requester_name": row["requester_name"],
+        "requester_employee_id": row["requester_employee_id"],
         "division": row["division_name"],
         "division_id": row["division_id"],
         "destination": row["destination"],
@@ -199,13 +201,13 @@ def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at
 
 
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None):
-    """Booking active atau pending milik driver yang beririsan (FR-4, ADR-001). Rentang [start_at, end_at).
-
-    end_at kosong (di booking lama maupun yang baru) berarti tanpa batas akhir."""
+    """Booking tanpa jam selesai tidak memblokir atau diperiksa bentroknya."""
+    if end_at is None:
+        return []
     return conn.execute(
         _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? "
-        "AND COALESCE(b.end_at, ?) > ? AND b.id IS NOT ? ORDER BY b.start_at, b.id",
-        (driver_id, end_at or MAX_END, MAX_END, start_at, exclude_id),
+        "AND b.end_at > ? AND b.id IS NOT ? ORDER BY b.start_at, b.id",
+        (driver_id, end_at, start_at, exclude_id),
     ).fetchall()
 
 
@@ -285,11 +287,11 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web", 
         _reject_overlap(conn, data["driver_id"], start_at, end_at)
         stamp = to_db(now)
         cur = conn.execute(
-            "INSERT INTO booking (driver_id, requester_name, division_id, destination, category_id, location_id, notes, schedule_type, "
+            "INSERT INTO booking (driver_id, requester_name, requester_employee_id, division_id, destination, category_id, location_id, notes, schedule_type, "
             "start_at, end_at, status, source, created_by_admin_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
-                data["driver_id"], data["requester_name"], data["division_id"], data["destination"],
+                data["driver_id"], data["requester_name"], data.get("requester_employee_id"), data["division_id"], data["destination"],
                 data.get("category_id"), data.get("location_id"),
                 data.get("notes"), data["schedule_type"], start_at, end_at, status, source, actor.admin_id, stamp,
                 stamp,
@@ -304,23 +306,33 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web", 
         telegram = notifier.enqueue(
             conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=data["driver_id"], now=now
         )
+        if source == "web":
+            notifier.enqueue(conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"],
+                             now=now, to_group=True)
         row = _get(conn, booking_id)
     return {"booking": view(row, now), "warnings": [], "telegram": telegram}
 
 
-def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
+def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS, owner_employee_id=None):
     """Edit parsial. Tidak pernah mengubah status. Tanpa perubahan nilai: tanpa audit dan tanpa pesan.
     Booking Selesai dan Dibatalkan ditolak untuk semua field."""
     with transaction(conn):
         row = _get(conn, booking_id)
+        if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
+            raise AppError(403, "forbidden", "Booking bukan milik Anda.")
         if row["status"] == "cancelled":
             raise AppError(409, "booking_cancelled", "Booking yang dibatalkan tidak bisa diubah.")
         if row["status"] == "completed":
             # Selesai tidak bisa diubah sama sekali (ARD 17, E1), bahkan tanpa perubahan nilai atau dengan body kosong.
             raise AppError(409, "booking_completed", "Booking yang sudah selesai tidak bisa diubah.")
+        if row["requester_employee_id"] is not None and "requester_employee_id" not in changes:
+            if "requester_name" in changes or "division_id" in changes:
+                raise AppError(422, "employee_invalid", "Pilih pegawai pemesan untuk mengubah divisi atau nama.")
         before = _snapshot(row)
         after = dict(before)
         after.update({k: changes[k] for k in _EDITABLE if k in changes})
+        if "requester_employee_id" in changes:
+            after["requester_employee_id"] = changes["requester_employee_id"]
         schedule_keys = ("start_date", "start_time", "end_date", "end_time")
         if any(k in changes for k in schedule_keys) or after["schedule_type"] != before["schedule_type"]:
             cur_start = from_db(row["start_at"]).astimezone(WIB)
@@ -339,10 +351,14 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
         if after != before:
             if after["division_id"] != before["division_id"]:
                 divisions.require_active(conn, after["division_id"])
-            destination_catalog.require_same_division(conn, "category", after["category_id"], after["division_id"])
-            location_name = destination_catalog.require_same_division(conn, "location", after["location_id"], after["division_id"])
-            if location_name:
+            destination_catalog.require_same_division(conn, "category", after["category_id"], after["division_id"],
+                                                      allow_inactive=after["category_id"] == before["category_id"])
+            location_name = destination_catalog.require_same_division(conn, "location", after["location_id"], after["division_id"],
+                                                                       allow_inactive=after["location_id"] == before["location_id"])
+            if location_name and (after["location_id"] != before["location_id"] or after["division_id"] != before["division_id"]):
                 after["destination"] = location_name
+            elif location_name:
+                after["destination"] = before["destination"]
             driver_changed = after["driver_id"] != before["driver_id"]
             if driver_changed:
                 _require_bookable_driver(conn, after["driver_id"])
@@ -360,10 +376,10 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
             if moved and row["status"] in ("active", "pending"):
                 _reject_overlap(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id)
             conn.execute(
-                "UPDATE booking SET driver_id = ?, requester_name = ?, division_id = ?, destination = ?, category_id = ?, location_id = ?, notes = ?, "
+                "UPDATE booking SET driver_id = ?, requester_name = ?, requester_employee_id = ?, division_id = ?, destination = ?, category_id = ?, location_id = ?, notes = ?, "
                 "schedule_type = ?, start_at = ?, end_at = ?, status = ?, ack_at = ?, updated_at = ? WHERE id = ?",
                 (
-                    after["driver_id"], after["requester_name"], after["division_id"], after["destination"],
+                    after["driver_id"], after["requester_name"], after["requester_employee_id"], after["division_id"], after["destination"],
                     after["category_id"], after["location_id"],
                     after["notes"], after["schedule_type"], after["start_at"], after["end_at"], after["status"],
                     after["ack_at"], to_db(now), booking_id,
@@ -390,12 +406,14 @@ def update(conn, actor, now, notifier, booking_id, changes, work=WORK_HOURS):
     return {"booking": result, "warnings": [], "telegram": telegram}
 
 
-def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=None):
+def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=None, owner_employee_id=None):
     """Admin membatalkan booking pending atau active. Driver (ADR-012) hanya yang pending atau Terjadwal miliknya,
     dengan alasan. Update bersyarat: pembatalan driver dan admin yang berbalapan, satu yang berhasil."""
     by_driver = actor.type == "driver"
     with transaction(conn):
         row = _get(conn, booking_id)
+        if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
+            raise AppError(403, "forbidden", "Booking bukan milik Anda.")
         if by_driver and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Booking tidak ditemukan.")
         if row["status"] == "completed":
@@ -424,13 +442,15 @@ def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=
     return view(after, now)
 
 
-def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None):
+def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None, owner_employee_id=None):
     """Hanya booking Berjalan yang bisa ditutup. Update bersyarat: dua penutup bersamaan, satu yang berhasil.
 
     Penutupan oleh admin mengirim pesan ke driver (M3). Penutupan oleh driver mengirim pesan ke grup.
     """
     with transaction(conn):
         row = _get(conn, booking_id)
+        if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
+            raise AppError(403, "forbidden", "Booking bukan milik Anda.")
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Booking tidak ditemukan.")
         if row["status"] == "active" and row["start_at"] > to_db(now):
@@ -448,10 +468,11 @@ def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None):
             conn, actor=actor, entity_type="booking", entity_id=booking_id, action="complete", now=now,
             before=_snapshot(row), after=_snapshot(after),
         )
-        notifier.enqueue(
-            conn, kind="booking_completed_by_admin" if actor.type == "admin" else "booking_completed_by_driver",
-            booking_id=booking_id, driver_id=row["driver_id"], now=now,
-        )
+        kind = "booking_completed_by_admin" if actor.type == "admin" else "booking_completed_by_driver"
+        notifier.enqueue(conn, kind=kind, booking_id=booking_id, driver_id=row["driver_id"], now=now)
+        if actor.type == "admin":
+            notifier.enqueue(conn, kind=kind, booking_id=booking_id, driver_id=row["driver_id"], now=now,
+                             to_group=True)
     return view(after, now)
 
 
