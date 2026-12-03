@@ -1,6 +1,6 @@
 import type { AdminBooking, TelegramMessage } from '../api/types'
-import { formatClock, formatShortDate, inclusiveDays, wibParts } from './date'
-import { OPEN_END_ADMIN } from './format'
+import { inclusiveDays, wibParts } from './date'
+import { bookingTimeLabel } from './format'
 
 export type BookingAction = 'edit' | 'cancel' | 'complete'
 
@@ -19,11 +19,7 @@ export function bookingActions(booking: AdminBooking): BookingAction[] {
 
 // Jam di tabel admin. Booking lama yang lintas hari tetap tampil dengan kedua tanggalnya (D1).
 export function bookingTimeRange(booking: AdminBooking): string {
-  if (booking.end_at === null) return `${formatClock(booking.start_at)}-${OPEN_END_ADMIN}`
-  const start = wibParts(booking.start_at).date
-  const end = wibParts(booking.end_at).date
-  if (start === end) return `${formatClock(booking.start_at)}-${formatClock(booking.end_at)}`
-  return `${formatShortDate(start)} ${formatClock(booking.start_at)} s.d. ${formatShortDate(end)} ${formatClock(booking.end_at)}`
+  return bookingTimeLabel(booking)
 }
 
 // Keterangan kecil di bawah lencana status (S5).

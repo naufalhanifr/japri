@@ -36,7 +36,7 @@ describe('DriverDetailDialog', () => {
     expect(within(items[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('Catatan: Bawa berkas')
     expect(items[0]).toHaveTextContent('Catatan: -')
-    expect(items[2]).toHaveTextContent('Jam: 22:00 sampai selesai')
+    expect(items[2]).toHaveTextContent('Jam: 22:00 - selesai')
     // Pemesan hanya sebagai judul, tidak diulang sebagai baris.
     expect(within(dialog).queryByText(/^Pemesan:/)).not.toBeInTheDocument()
     expect(dialog).not.toHaveTextContent(/telepon|whatsapp|\+62|08\d{6,}/i)

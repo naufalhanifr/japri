@@ -62,7 +62,9 @@ function LiveBody({ card }: { card: DriverCardData }) {
       )}
       {state === 'sedang_jalan' && current && (
         <span className="driver-card__facts">
+          <span className="driver-card__line">{current.requester_name}</span>
           {bookingFacts(current, {
+            withRequester: false,
             hours: current.overdue && current.end_at ? `${bookingTimeLabel(current)} · Seharusnya selesai ${formatClock(current.end_at)}` : undefined,
           }).map((fact) => (
             <span

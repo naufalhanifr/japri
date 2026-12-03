@@ -43,7 +43,7 @@ export function Dashboard() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__head">
-        {admin && <h1 className="page__title">Hai, {admin.display_name}</h1>}
+        {admin && <h1 className="page__title">Hai,<br />Admin</h1>}
         <div className={admin ? 'page__when' : undefined}>
           {!admin && <h1 className="page__title">{today ? formatLongDate(today) : 'Dashboard'}</h1>}
           {admin && today && <p className="page__date">{formatLongDate(today)}</p>}

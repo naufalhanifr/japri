@@ -87,7 +87,7 @@ describe('Riwayat Booking', () => {
     const rows = screen.getAllByRole('row').slice(1)
     expect(within(rows[0]).getByText('Booking')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Belum diketahui', { exact: false })).toBeInTheDocument()
+    expect(within(rows[1]).getByText('09:00 - selesai')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Alasan: Ban bocor')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
     expect(within(rows[3]).getByText('Menunggu Konfirmasi')).toBeInTheDocument()

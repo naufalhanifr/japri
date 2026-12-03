@@ -18,11 +18,11 @@ describe('bookingActions', () => {
 
 describe('bookingTimeRange', () => {
   it('shows dates only for multi-day bookings', () => {
-    expect(bookingTimeRange(b({}))).toBe('08:00-09:30')
-    expect(bookingTimeRange(b({ start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }))).toBe('22 Nov 08:00 s.d. 24 Nov 17:00')
+    expect(bookingTimeRange(b({}))).toBe('08:00 - 09:30')
+    expect(bookingTimeRange(b({ start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }))).toBe('22 Nov 08:00 - 24 Nov 17:00')
   })
   it('says the end is unknown when there is none', () => {
-    expect(bookingTimeRange(b({ end_at: null }))).toBe('08:00-Belum diketahui')
+    expect(bookingTimeRange(b({ end_at: null }))).toBe('08:00 - selesai')
   })
 })
 
@@ -67,7 +67,7 @@ describe('Telegram log rows', () => {
 describe('overlapLine', () => {
   it('marks bookings still waiting for the driver', () => {
     const base = b({ destination: 'Kantor Wilayah Bogor', start_at: '2026-11-23T12:30:00+07:00', end_at: '2026-11-23T14:00:00+07:00' })
-    expect(overlapLine({ ...base, status: 'terjadwal' })).toBe('12:30-14:00 · Kantor Wilayah Bogor')
-    expect(overlapLine({ ...base, status: 'menunggu_konfirmasi' })).toBe('12:30-14:00 · Kantor Wilayah Bogor · Menunggu konfirmasi')
+    expect(overlapLine({ ...base, status: 'terjadwal' })).toBe('12:30 - 14:00 · Kantor Wilayah Bogor')
+    expect(overlapLine({ ...base, status: 'menunggu_konfirmasi' })).toBe('12:30 - 14:00 · Kantor Wilayah Bogor · Menunggu konfirmasi')
   })
 })
