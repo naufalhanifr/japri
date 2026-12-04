@@ -47,6 +47,7 @@ Skill berikut ada di `.Codex/skills/`. Sebelum mulai bekerja, muat skill yang se
 
 - `caveman-explore` untuk orientasi awal atau pencarian lintas banyak file.
 - `cavecrew` untuk memutuskan delegasi ke agent `cavecrew-investigator`, `cavecrew-builder`, atau `cavecrew-reviewer`.
+- Delegasi dan kerja paralel boleh dilakukan selama semua agent memakai workspace yang sama; jangan membuat atau memakai worktree terpisah.
 
 ### Fitur baru
 
