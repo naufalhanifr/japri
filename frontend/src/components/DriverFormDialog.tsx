@@ -42,6 +42,7 @@ export function DriverFormDialog({
       : EMPTY,
   )
   const [aliasTouched, setAliasTouched] = useState(editing)
+  const [earliestStart, setEarliestStart] = useState(driver?.earliest_start_time ?? '')
   const [errors, setErrors] = useState<DriverFormErrors>({})
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -85,14 +86,15 @@ export function DriverFormDialog({
     setFailed(false)
     try {
       if (driver) {
-        const changes = changedFields(values, driver)
+        const changes: Parameters<typeof updateAdminDriver>[1] = changedFields(values, driver)
+        if (earliestStart !== (driver.earliest_start_time ?? '')) changes.earliest_start_time = earliestStart || null
         onSaved(Object.keys(changes).length > 0 ? await updateAdminDriver(driver.id, changes) : driver, false)
       } else {
         const { command_alias, ...rest } = values
         const trimmed = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v.trim()])) as typeof rest
         // Kode saran tidak dikirim: server membuat kode yang sama, dan tetap unik bila driver lain baru ditambahkan.
         const body = aliasTouched && command_alias ? { ...trimmed, command_alias } : trimmed
-        onSaved(await createAdminDriver(body), true)
+        onSaved(await createAdminDriver({ ...body, ...(earliestStart ? { earliest_start_time: earliestStart } : {}) }), true)
       }
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code, values.command_alias) : null
@@ -204,6 +206,11 @@ export function DriverFormDialog({
               Hanya terlihat oleh admin. Tidak pernah tampil di halaman pengunjung.
             </p>
           )}
+        </div>
+
+        <div className="field">
+          <label className="field__label" htmlFor={`${idBase}-earliest`}>Jam mulai dapat dibooking</label>
+          <input id={`${idBase}-earliest`} className="field__input" type="time" value={earliestStart} onChange={(event) => setEarliestStart(event.target.value)} />
         </div>
 
         <div className="field">

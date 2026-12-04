@@ -32,6 +32,19 @@ afterEach(() => {
 })
 
 describe('Dashboard (S1)', () => {
+  it('loads driver phone numbers only for a signed-in admin', async () => {
+    const api = stubApi((url) => url === '/api/admin/drivers'
+      ? json({ items: [{ id: 1, phone: '081234567890' }], summary: {} })
+      : json(dashboard({ drivers: [card(1)] })))
+    const view = renderAt()
+    await screen.findAllByText('Driver 1')
+    expect(api.mock.calls.some(([url]) => String(url) === '/api/admin/drivers')).toBe(false)
+    expect(screen.queryByText('081234567890')).not.toBeInTheDocument()
+    view.unmount()
+    authState = { status: 'admin', admin: { display_name: 'Admin' } }
+    renderAt()
+    expect(await screen.findByText('081234567890')).toBeInTheDocument()
+  })
   it('renders the four numbers, cards, and timeline for today, without history or a date picker', async () => {
     const overdue = booking({ id: 1, status: 'berjalan', overdue: true, destination: 'Bandara' })
     const api = stubApi(() =>
@@ -67,6 +80,7 @@ describe('Dashboard (S1)', () => {
     expect(screen.getAllByText('Melewati Jam Selesai').length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Jadwal driver per jam' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sari, 09:00 - 11:00, Tujuan Bandara/ })).toHaveTextContent('Sari')
     // Bagian Driver: judul, lalu jumlah driver aktif sebagai deskripsi.
     expect(screen.getByRole('heading', { name: 'Driver', level: 2 })).toBeInTheDocument()
     expect(screen.getByText('3 Driver Aktif')).toBeInTheDocument()

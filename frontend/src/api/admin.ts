@@ -1,6 +1,6 @@
 import { ApiError, requestJson } from './client'
 import { bookingPayload } from '../lib/bookingForm'
-import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, TelegramMessagesPage } from './types'
+import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, EmployeeProfile, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
@@ -66,19 +66,40 @@ export async function logoutAdmin(): Promise<void> {
   setCsrfToken(null)
 }
 
+interface EmployeeSessionBody { employee: EmployeeProfile; csrf_token: string }
+export async function loginEmployee(email: string, password: string): Promise<EmployeeProfile> {
+  const result = await adminRequest<EmployeeSessionBody>('/api/employee/login', { method: 'POST', body: { email, password }, sessionRequired: false })
+  setCsrfToken(result.csrf_token)
+  return result.employee
+}
+export async function fetchEmployeeMe(signal: AbortSignal): Promise<EmployeeProfile> {
+  const result = await adminRequest<EmployeeSessionBody>('/api/employee/me', { signal, sessionRequired: false })
+  if (!result.employee || typeof result.csrf_token !== 'string') throw new ApiError('server', 'Balasan sesi tidak valid.')
+  setCsrfToken(result.csrf_token)
+  return result.employee
+}
+export async function logoutEmployee(): Promise<void> {
+  await adminRequest('/api/employee/logout', { method: 'POST', sessionRequired: false })
+  setCsrfToken(null)
+}
+export async function changeEmployeePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await adminRequest('/api/employee/change-password', { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } })
+  setCsrfToken(null)
+}
+
 export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversData> {
   return adminRequest<AdminDriversData>('/api/admin/drivers', { signal })
 }
 
 export type DriverChanges = Partial<
   Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate' | 'command_alias' | 'is_active' | 'is_on_leave'>
->
+> & { earliest_start_time?: string | null }
 
 export function updateAdminDriver(id: number, changes: DriverChanges): Promise<AdminDriver & { warnings: string[] }> {
   return adminRequest(`/api/admin/drivers/${id}`, { method: 'PATCH', body: changes })
 }
 
-export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate'> & { command_alias?: string }
+export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate'> & { command_alias?: string; earliest_start_time?: string | null }
 
 export function createAdminDriver(driver: NewDriver): Promise<AdminDriver & { warnings: string[] }> {
   return adminRequest('/api/admin/drivers', { method: 'POST', body: driver })
@@ -127,6 +148,34 @@ export function fetchTelegramMessages(
 
 export function fetchDivisions(signal?: AbortSignal): Promise<{ items: { id: number; name: string }[] }> {
   return adminRequest('/api/admin/divisions', { signal })
+}
+
+export function fetchEmployees(signal?: AbortSignal): Promise<{ items: EmployeeProfile[] }> {
+  return adminRequest('/api/admin/employees', { signal })
+}
+
+export function createEmployee(body: { email: string; display_name: string; division_id: number; temporary_password: string }): Promise<EmployeeProfile> {
+  return adminRequest('/api/admin/employees', { method: 'POST', body })
+}
+
+export function importEmployees(file: File): Promise<{ created: number }> {
+  return requestJson('/api/admin/employees/import', { method: 'POST', rawBody: file, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) } })
+}
+
+export type DestinationKind = 'category' | 'location'
+export interface DestinationOption { id: number; name: string }
+export function fetchDestinationOptions(kind: DestinationKind, divisionId: string, signal?: AbortSignal): Promise<{ items: DestinationOption[] }> {
+  return adminRequest(`/api/admin/destination-options/${kind}`, { params: { division_id: divisionId }, signal })
+}
+export function createDestinationOption(kind: DestinationKind, divisionId: string, name: string): Promise<DestinationOption> {
+  return adminRequest(`/api/admin/destination-options/${kind}`, { method: 'POST', body: { division_id: Number(divisionId), name } })
+}
+export function updateDestinationOption(kind: DestinationKind, id: number, changes: { name?: string; is_active?: boolean }): Promise<DestinationOption> {
+  return adminRequest(`/api/admin/destination-options/${kind}/${id}`, { method: 'PATCH', body: changes })
+}
+
+export function employeeRequest<T>(path: string, options: AdminRequestOptions = {}): Promise<T> {
+  return adminRequest(`/api/employee${path}`, options)
 }
 
 export interface ScheduleQuery {

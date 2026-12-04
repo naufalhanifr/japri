@@ -11,6 +11,8 @@ import { SummaryCard } from '../components/SummaryCard'
 import { Timeline } from '../components/Timeline'
 import { useToast } from '../components/Toast'
 import { useDashboard } from '../hooks/useDashboard'
+import { useResource } from '../hooks/useResource'
+import { employeeRequest, fetchAdminDrivers } from '../api/admin'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { formatClock, formatLongDate, wibParts } from '../lib/date'
 
@@ -21,6 +23,12 @@ export function Dashboard() {
   const toast = useToast()
   const { state: auth } = useAuth()
   const admin = auth.status === 'admin' ? auth.admin : null
+  const privateDrivers = useResource(`private-drivers:${auth.status}`, async (signal) => {
+    if (auth.status === 'admin') return fetchAdminDrivers(signal)
+    if (auth.status === 'employee' && !auth.employee.must_change_password) return employeeRequest<{ items: { id: number; phone: string }[] }>('/drivers', { signal })
+    return { items: [] }
+  })
+  const phones = privateDrivers.state.status === 'ready' && (auth.status === 'admin' || (auth.status === 'employee' && !auth.employee.must_change_password)) ? privateDrivers.state.data.items : []
   const [opened, setOpened] = useState<{ driverId: number; trigger: HTMLElement | null } | null>(null)
 
   const data = state.status === 'ready' ? state.data : null
@@ -43,7 +51,7 @@ export function Dashboard() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__head">
-        {admin && <h1 className="page__title">Hai, {admin.display_name}</h1>}
+        {admin && <h1 className="page__title">Hai,<br />Admin</h1>}
         <div className={admin ? 'page__when' : undefined}>
           {!admin && <h1 className="page__title">{today ? formatLongDate(today) : 'Dashboard'}</h1>}
           {admin && today && <p className="page__date">{formatLongDate(today)}</p>}
@@ -83,7 +91,7 @@ export function Dashboard() {
         </section>
       )}
 
-      {data && today && <DashboardBody data={data} today={today} onOpen={openDriver} />}
+      {data && today && <DashboardBody data={data} today={today} phones={phones} onOpen={openDriver} />}
 
       {data && today && opened && openedCard && (
         <DriverDetailDialog key={opened.driverId} card={openedCard} onClose={closeDriver} />
@@ -95,10 +103,12 @@ export function Dashboard() {
 function DashboardBody({
   data,
   today,
+  phones,
   onOpen,
 }: {
   data: DashboardData
   today: string
+  phones: { id: number; phone: string }[]
   onOpen: (driverId: number, trigger: HTMLElement) => void
 }) {
   const drivers = useMemo(() => data.drivers.map((c) => c.driver), [data.drivers])
@@ -127,7 +137,7 @@ function DashboardBody({
         ) : (
           <ul className="driver-grid">
             {data.drivers.map((card) => (
-              <DriverCard key={card.driver.id} card={card} today={today} onOpen={openCard} />
+              <DriverCard key={card.driver.id} card={card} today={today} phone={phones.find((item) => item.id === card.driver.id)?.phone} onOpen={openCard} />
             ))}
           </ul>
         )}

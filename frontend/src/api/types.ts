@@ -58,8 +58,18 @@ export interface AdminProfile {
   display_name: string
 }
 
+export interface EmployeeProfile {
+  id: number
+  email: string
+  display_name: string
+  division_id: number
+  is_active: boolean
+  must_change_password: boolean
+}
+
 export interface AdminDriver {
   id: number
+  earliest_start_time?: string | null
   name: string
   phone: string
   vehicle_type: string
@@ -82,7 +92,10 @@ export interface AdminDriversData {
 export type AdminBookingStatus = BookingStatus | 'menunggu_konfirmasi'
 
 export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
-  driver: PublicDriver & { is_active: boolean }
+  requester_employee_id?: number | null
+  category_id?: number | null
+  location_id?: number | null
+  driver: PublicDriver & { is_active: boolean; phone?: string }
   division_id: number
   status: AdminBookingStatus
   status_label: string

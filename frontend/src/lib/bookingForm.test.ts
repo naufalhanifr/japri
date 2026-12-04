@@ -20,6 +20,9 @@ const filled: BookingFormValues = {
   ...emptyBooking('2026-11-23'),
   driver_id: '3',
   requester_name: 'Sari ',
+  requester_employee_id: '1',
+  category_id: '1',
+  location_id: '1',
   division_id: '2',
   start_time: '13:00',
   end_time: '16:00',
@@ -30,7 +33,8 @@ describe('validateBooking', () => {
   it('uses the S5 messages for empty fields, and the end time is optional', () => {
     expect(validateBooking(emptyBooking('2026-11-23'), '2026-11-23')).toEqual({
       driver_id: 'Pilih driver.',
-      requester_name: 'Nama pemesan wajib diisi.',
+      requester_employee_id: 'Pilih pegawai pemesan.',
+      category_id: 'Pilih kategori tujuan.',
       division_id: 'Pilih divisi.',
       start_time: 'Isi jam mulai.',
       destination: 'Tujuan wajib diisi.',
@@ -62,6 +66,9 @@ describe('bookingPayload', () => {
     expect(payload).toEqual({
       driver_id: 3,
       requester_name: 'Sari',
+      requester_employee_id: 1,
+      category_id: 1,
+      location_id: 1,
       division_id: 2,
       destination: 'Bandara Soekarno-Hatta',
       notes: '',

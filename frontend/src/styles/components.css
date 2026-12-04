@@ -110,7 +110,7 @@
   font-weight: var(--jp-weight-medium);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-header__bar {
     padding: 0 var(--jp-space-6);
   }
@@ -276,7 +276,7 @@
 .badge--standby { background: var(--jp-standby-bg); color: var(--jp-standby-fg); }
 .badge--cuti { background: var(--jp-cuti-bg); color: var(--jp-cuti-fg); }
 /* Terjadwal: garis dan teks primary di atas putih (05 Design System 2.1). */
-.badge--terjadwal { background: var(--jp-running-bg) var(--jp-dots); color: var(--jp-running-fg); }
+.badge--terjadwal { background: var(--jp-card); color: var(--jp-running-fg); box-shadow: inset 0 0 0 1px var(--jp-running-fg); }
 .badge--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
 .badge--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 .badge--overdue { background: var(--jp-overdue-bg); color: var(--jp-overdue-fg); }

@@ -25,7 +25,7 @@ export function TimelineBar({
   const dayText = bar.dayInfo ? `Hari ke-${bar.dayInfo.day} dari ${bar.dayInfo.of}` : null
   const overdueLabel = booking.overdue ? ', melewati jam selesai' : ''
   const accessibleName = [
-    `${booking.destination}, ${timeLabel}, ${booking.requester_name}`,
+    `${booking.requester_name}, ${timeLabel}, Tujuan ${booking.destination}`,
     dayText,
     `${STATUS_TEXT[status]}${overdueLabel}`,
   ].filter(Boolean).join(', ')
@@ -52,10 +52,10 @@ export function TimelineBar({
         onClick={(event) => onOpen(booking.driver.id, event.currentTarget)}
       >
         <span className="tl-bar__title">
-          <span>{booking.destination}</span>
+          <span>{booking.requester_name}</span>
         </span>
         <span className="tl-bar__meta">
-          {dayText ?? `${timeLabel} · ${booking.requester_name}`}
+          {dayText ? `${dayText} · Tujuan ${booking.destination}` : `${timeLabel} · Tujuan ${booking.destination}`}
         </span>
       </button>
       {overrunPct > 0 && (

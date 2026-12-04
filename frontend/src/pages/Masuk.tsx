@@ -21,6 +21,7 @@ export function Masuk() {
   const returnTo = safeReturnPath(locationState.from)
 
   const [email, setEmail] = useState('')
+  const [role, setRole] = useState<'admin' | 'employee'>('admin')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<LoginErrors>({})
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -45,6 +46,7 @@ export function Masuk() {
   }, [locked])
 
   if (state.status === 'admin') return <Navigate to={returnTo} replace />
+  if (state.status === 'employee') return <Navigate to={state.employee.must_change_password ? '/ganti-sandi' : '/pegawai/booking'} replace />
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -59,7 +61,7 @@ export function Masuk() {
     setFailure(null)
     setSubmitting(true)
     try {
-      await login(email.trim(), password)
+      await login(email.trim(), password, role)
     } catch (error) {
       setPassword('')
       const at = Date.now()
@@ -81,9 +83,11 @@ export function Masuk() {
     <main id="main" className="page page--auth" tabIndex={-1}>
       <form className="auth-card" onSubmit={onSubmit} noValidate>
         <div>
-          <h1 className="auth-card__title">Login Admin</h1>
-          <p className="auth-card__lead">Khusus admin. Pegawai tidak perlu login untuk melihat jadwal.</p>
+          <h1 className="auth-card__title">Login {role === 'admin' ? 'Admin' : 'Pegawai'}</h1>
+          <p className="auth-card__lead">Masuk menggunakan akun Anda.</p>
         </div>
+
+        <label className="field">Jenis akun<select aria-label="Jenis akun" className="field__input" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'employee')}><option value="admin">Admin</option><option value="employee">Pegawai</option></select></label>
 
         {locationState.expired === true && !failure && (
           <Banner tone="warning" icon="scheduled" title="Sesi berakhir">

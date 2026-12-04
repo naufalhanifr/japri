@@ -9,11 +9,17 @@ const ADMIN_LINKS = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/admin/booking', label: 'Booking', end: false },
   { to: '/admin/driver', label: 'Kelola Driver', end: false },
+  { to: '/admin/pegawai', label: 'Kelola Pegawai', end: false },
   { to: '/riwayat', label: 'Riwayat', end: false },
 ]
 
 // Pengunjung tidak punya menu: Dashboard adalah halaman utamanya dan Riwayat hanya untuk admin (ARD bagian 17, butir 3).
 const PUBLIC_LINKS: typeof ADMIN_LINKS = []
+const EMPLOYEE_LINKS = [
+  { to: '/pegawai/booking', label: 'Booking', end: false },
+  { to: '/pegawai/jadwal', label: 'Jadwal Hari Ini', end: false },
+  { to: '/pegawai/riwayat', label: 'Riwayat Booking', end: false },
+]
 
 export function Header() {
   const [open, setOpen] = useState(false)
@@ -25,7 +31,8 @@ export function Header() {
   const { state, logout } = useAuth()
   const [leaving, setLeaving] = useState(false)
   const admin = state.status === 'admin' ? state.admin : null
-  const links = admin ? ADMIN_LINKS : PUBLIC_LINKS
+  const employee = state.status === 'employee' ? state.employee : null
+  const links = admin ? ADMIN_LINKS : employee && !employee.must_change_password ? EMPLOYEE_LINKS : PUBLIC_LINKS
   const showLogin = state.status === 'anonymous' && location.pathname !== '/login'
   const [lastPath, setLastPath] = useState(location.pathname)
 
@@ -59,7 +66,7 @@ export function Header() {
   }
 
   return (
-    <header className={admin ? 'site-header site-header--admin' : 'site-header'}>
+    <header className={admin || employee ? 'site-header site-header--admin' : 'site-header'}>
       <div className="site-header__bar">
         <NavLink to="/" className="site-header__brand">
           <img className="site-header__logo" src="/favicon.svg" alt="" width="36" height="36" />
@@ -89,7 +96,7 @@ export function Header() {
               ))}
             </div>
           )}
-          {admin && (
+          {(admin || employee) && (
             <Button className="site-header__logout" onClick={onLogout} disabled={leaving}>
               Keluar
             </Button>
