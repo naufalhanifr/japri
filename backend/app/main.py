@@ -55,6 +55,14 @@ def create_app(settings=None, clock=utcnow, notifier=None, telegram=None):
 
     docs = {} if settings.enable_docs else {"docs_url": None, "redoc_url": None, "openapi_url": None}
     app = FastAPI(title="Japri API", lifespan=lifespan, **docs)
+
+    @app.middleware("http")
+    async def private_api_no_store(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith(("/api/admin/", "/api/employee/")):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     app.state.settings = settings
     app.state.clock = clock
     app.state.notifier = notifier or OutboxNotifier(settings)

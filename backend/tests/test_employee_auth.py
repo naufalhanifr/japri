@@ -21,7 +21,8 @@ def test_manual_employee_password_change_and_role_guards(session, conn, division
     assert created.json() == {"id": 3, "email": "pegawai@example.test", "display_name": "Maya",
                               "division_id": division_id, "must_change_password": True}
     assert "sementara-aman-1234" not in str(created.json())
-    assert employee.get("/api/employee/drivers").status_code == 401
+    unauthenticated = employee.get("/api/employee/drivers")
+    assert unauthenticated.status_code == 401 and unauthenticated.headers["cache-control"] == "no-store"
     assert admin_client.get("/api/employee/drivers").status_code == 403
     assert employee.post("/api/admin/login", json={"email": "pegawai@example.test",
                                                        "password": "sementara-aman-1234"}).status_code == 401
@@ -106,8 +107,12 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
     assert booked["requester_name"] == "Maya" and booked["division_id"] == division_id
     assert booked["requester_employee_id"] == 3
     booking_id = booked["id"]
-    assert bima.get(f"/api/employee/bookings/{booking_id}").status_code == 200
-    assert bima.get("/api/employee/bookings").json()["total"] == 1
+    employee_detail = bima.get(f"/api/employee/bookings/{booking_id}")
+    assert employee_detail.status_code == 200 and employee_detail.headers["cache-control"] == "no-store"
+    employee_list = bima.get("/api/employee/bookings")
+    assert employee_list.json()["total"] == 1 and employee_list.headers["cache-control"] == "no-store"
+    assert admin.get(f"/api/admin/bookings/{booking_id}").headers["cache-control"] == "no-store"
+    assert admin.get("/api/admin/bookings").headers["cache-control"] == "no-store"
     assert bima.patch(f"/api/employee/bookings/{booking_id}", headers=hdr(bima.csrf),
                       json={"notes": "lain"}).status_code == 403
     assert bima.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(bima.csrf)).status_code == 403
