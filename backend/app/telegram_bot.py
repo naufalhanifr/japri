@@ -183,7 +183,7 @@ def _group(ctx, msg, chat_id, user_id):
     if cmd in _RESERVED:
         return
     admin = ctx.conn.execute(
-        "SELECT id, email FROM admin WHERE telegram_user_id = ? AND is_active = 1", (user_id,)
+        "SELECT id, email FROM admin WHERE telegram_user_id = ? AND is_active = 1 AND role = 'admin'", (user_id,)
     ).fetchone()
     if admin is None:
         return

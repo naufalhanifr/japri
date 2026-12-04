@@ -52,7 +52,7 @@ def get_public_conn(request: Request):
         conn.close()
 
 
-def require_admin(
+def _require_session(
     request: Request,
     conn=Depends(get_conn),
     settings=Depends(get_settings),
@@ -66,5 +66,36 @@ def require_admin(
         sent = request.headers.get("x-csrf-token", "")
         if not hmac.compare_digest(sent.encode(), session.csrf_token.encode()):
             raise AppError(403, "csrf_invalid", "Permintaan ditolak karena token keamanan tidak valid.")
+    return session
+
+
+def require_admin(
+    request: Request,
+    conn=Depends(get_conn),
+    settings=Depends(get_settings),
+    now=Depends(get_now),
+):
+    session = _require_session(request, conn, settings, now)
+    if session.admin.role != "admin":
+        raise AppError(403, "forbidden", "Hanya admin yang dapat mengakses halaman ini.")
     auth.touch_session(conn, session.token_hash, now)
+    return session
+
+
+def require_employee(
+    request: Request,
+    conn=Depends(get_conn),
+    settings=Depends(get_settings),
+    now=Depends(get_now),
+):
+    session = _require_session(request, conn, settings, now)
+    if session.admin.role != "employee":
+        raise AppError(403, "forbidden", "Hanya pegawai yang dapat mengakses halaman ini.")
+    auth.touch_session(conn, session.token_hash, now)
+    return session
+
+
+def require_employee_ready(session=Depends(require_employee)):
+    if session.admin.must_change_password:
+        raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")
     return session

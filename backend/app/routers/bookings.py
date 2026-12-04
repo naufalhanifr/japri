@@ -30,9 +30,12 @@ ScheduleType = Literal["per_jam", "full_day"]
 class BookingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     driver_id: int
-    requester_name: Requester
-    division_id: int
+    requester_employee_id: int
+    requester_name: Optional[Requester] = None
+    division_id: Optional[int] = None
     destination: Destination
+    category_id: int
+    location_id: Optional[int] = None
     notes: Notes = None
     schedule_type: ScheduleType
     start_date: date
@@ -46,9 +49,12 @@ class BookingPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     driver_id: int = None
+    requester_employee_id: Optional[int] = None
     requester_name: Requester = None
     division_id: int = None
     destination: Destination = None
+    category_id: int = None
+    location_id: Optional[int] = None
     notes: Notes = None
     schedule_type: ScheduleType = None
     start_date: date = None
@@ -59,6 +65,22 @@ class BookingPatch(BaseModel):
 
 def _actor(session):
     return Actor.admin(session.admin.id, session.admin.email)
+
+
+def _resolve_requester(conn, data, *, creating=False):
+    employee_id = data.get("requester_employee_id")
+    if employee_id is None:
+        if creating and (data.get("requester_name") is None or data.get("division_id") is None):
+            raise AppError(422, "validation_error", "Pemesan dan divisi wajib diisi.")
+        return data
+    row = conn.execute(
+        "SELECT display_name, division_id FROM admin WHERE id = ? AND role = 'employee' AND is_active = 1",
+        (employee_id,),
+    ).fetchone()
+    if row is None:
+        raise AppError(422, "employee_invalid", "Pegawai pemesan tidak tersedia.",
+                       [{"field": "requester_employee_id", "reason": "employee_invalid"}])
+    return {**data, "requester_name": row["display_name"], "division_id": row["division_id"]}
 
 
 @router.get("/divisions")
@@ -127,7 +149,8 @@ def create_booking(
     settings=Depends(get_settings),
 ):
     return bookings.create(
-        conn, _actor(session), now, notifier, body.model_dump(), work=bookings.work_hours(settings)
+        conn, _actor(session), now, notifier, _resolve_requester(conn, body.model_dump(), creating=True),
+        work=bookings.work_hours(settings)
     )
 
 
@@ -141,8 +164,12 @@ def update_booking(
     session=Depends(require_admin),
     settings=Depends(get_settings),
 ):
+    changes = body.model_dump(exclude_unset=True)
+    if "requester_employee_id" in changes and changes["requester_employee_id"] is None:
+        raise AppError(422, "employee_invalid", "Pegawai pemesan wajib diisi.")
     return bookings.update(
-        conn, _actor(session), now, notifier, booking_id, body.model_dump(exclude_unset=True),
+        conn, _actor(session), now, notifier, booking_id,
+        _resolve_requester(conn, changes),
         work=bookings.work_hours(settings),
     )
 

@@ -18,20 +18,20 @@ def rows(conn, **where):
     return conn.execute(sql + " ORDER BY id", tuple(where.values())).fetchall()
 
 
-def test_create_sends_one_private_message_without_phone(setup, tapp, tg, conn):
+def test_create_sends_private_and_group_message_without_phone(setup, tapp, tg, conn):
     session, driver, division_id = setup
     body = make_booking(session, driver["id"], division_id, confirm=False, notes="Bawa dokumen")
     assert body["telegram"] == {"status": "pending", "error_code": None}
     assert (rows(conn)[0]["status"], rows(conn)[0]["kind"], rows(conn)[0]["to_group"]) == ("pending", "booking_confirm_request", 0)
-    assert flush(tapp) == 1
+    assert flush(tapp) == 2
     [msg] = tg.to(DRIVER_CHAT)
-    for needle in ("Jadwal baru, mohon konfirmasi", "Senin, 23 Nov", "14:00–16:00", "Bandara Halim", "Maya", "Operasional",
+    for needle in ("Konfirmasi Booking", "Senin, 23 November 2026", "14:00 sampai 16:00", "Bandara Halim", "Maya", "Operasional",
                    "Bawa dokumen", "Balas /oke untuk menerima jadwal ini."):
         assert needle in msg["text"]
     assert "0812" not in msg["text"]
     assert rows(conn)[0]["status"] == "sent" and rows(conn)[0]["attempts"] == 1
     assert flush(tapp) == 0
-    assert len(tg.sent) == 1
+    assert len(tg.sent) == 2
 
 
 def test_edit_sends_update_and_no_change_edit_sends_nothing(setup, tapp, tg, conn):
@@ -41,7 +41,7 @@ def test_edit_sends_update_and_no_change_edit_sends_nothing(setup, tapp, tg, con
     url = f"/api/admin/bookings/{booking['id']}"
     same = client.patch(url, json={"destination": "Bandara Halim"}, headers=hdr(csrf))
     assert same.status_code == 200 and same.json()["telegram"] is None
-    assert len(rows(conn)) == 1
+    assert len(rows(conn)) == 2
     r = client.patch(url, json={"destination": "Kantor Pusat", "start_time": "15:00", "end_time": "17:00"}, headers=hdr(csrf))
     assert r.json()["telegram"]["status"] == "pending"
     flush(tapp)
@@ -67,7 +67,7 @@ def test_admin_complete_sends_message_to_driver(setup, tapp, tg):
     booking = make_booking((client, csrf), driver["id"], division_id, start_time="09:00", end_time="11:00")["booking"]
     client.post(f"/api/admin/bookings/{booking['id']}/complete", headers=hdr(csrf))
     flush(tapp)
-    assert "ditandai selesai oleh admin" in tg.sent[-1]["text"]
+    assert all("Booking Selesai" in message["text"] for message in tg.sent[-2:])
 
 
 def test_driver_change_cancels_old_and_notifies_new(setup, tapp, tg, conn):
@@ -80,7 +80,7 @@ def test_driver_change_cancels_old_and_notifies_new(setup, tapp, tg, conn):
     assert r.status_code == 200
     flush(tapp)
     assert "Jadwal dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"] and "Bandara Halim" in tg.to(DRIVER_CHAT)[-1]["text"]
-    assert "Jadwal baru" in tg.to(5002)[-1]["text"]
+    assert "Konfirmasi Booking" in tg.to(5002)[-1]["text"]
 
 
 def test_cancel_sends_cancel_message(setup, tapp, tg):
@@ -97,7 +97,7 @@ def test_cancel_before_sending_skips_stale_message_but_sends_cancel(setup, tapp,
     booking = make_booking((client, csrf), driver["id"], division_id)["booking"]
     client.post(f"/api/admin/bookings/{booking['id']}/cancel", headers=hdr(csrf))
     flush(tapp)
-    assert [r["status"] for r in rows(conn)] == ["skipped", "sent"]
+    assert [r["status"] for r in rows(conn)] == ["skipped", "skipped", "sent"]
     assert len(tg.sent) == 1 and "dibatalkan" in tg.sent[0]["text"]
 
 
@@ -115,8 +115,9 @@ def test_confirm_request_is_skipped_when_booking_is_no_longer_pending(setup, tap
     (client, csrf), driver, division_id = setup
     make_booking((client, csrf), driver["id"], division_id)  # dikonfirmasi lewat DB sebelum worker mengirim
     flush(tapp)
-    assert [(r["kind"], r["status"]) for r in rows(conn)] == [("booking_confirm_request", "skipped")]
-    assert tg.sent == []
+    assert [(r["kind"], r["status"]) for r in rows(conn)] == [
+        ("booking_confirm_request", "skipped"), ("booking_created", "sent")]
+    assert len(tg.sent) == 1
 
 
 def test_failed_private_message_is_logged_with_not_linked_when_link_is_gone(setup, tapp, tg, conn):
@@ -142,12 +143,12 @@ def test_telegram_failure_never_blocks_saving_and_is_not_retried(setup, tapp, tg
     tg.fail.clear()
     flush(tapp)
     flush(tapp)
-    assert tg.sent == [] and rows(conn)[0]["attempts"] == 1
-    item = client.get("/api/admin/telegram-messages").json()["items"][0]
+    assert len(tg.sent) == 1 and rows(conn)[0]["attempts"] == 1
+    item = client.get("/api/admin/telegram-messages", params={"status": "failed"}).json()["items"][0]
     assert item["error_detail"] == "Forbidden: bot was blocked by the user"
     assert item["driver"]["name"] == "Budi Santoso" and item["booking"]["destination"] == "Bandara Halim"
     detail = client.get(f"/api/admin/bookings/{r.json()['booking']['id']}").json()
-    assert detail["telegram"] == {"status": "failed", "error_code": "forbidden"}
+    assert detail["telegram"] == {"status": "sent", "error_code": None}
 
 
 def test_messages_sent_in_order_per_driver(setup, tapp, tg):
@@ -155,8 +156,8 @@ def test_messages_sent_in_order_per_driver(setup, tapp, tg):
     booking = make_booking((client, csrf), driver["id"], division_id, confirm=False)["booking"]
     client.patch(f"/api/admin/bookings/{booking['id']}", json={"destination": "X"}, headers=hdr(csrf))
     flush(tapp)
-    assert "Jadwal baru, mohon konfirmasi" in tg.sent[0]["text"]
-    changed = tg.sent[1]["text"]
+    assert "Konfirmasi Booking" in tg.sent[0]["text"]
+    changed = tg.sent[2]["text"]
     assert changed.startswith("<b>Jadwal diubah, mohon konfirmasi</b>\nBerubah: Tujuan\n")
     assert changed.endswith("Balas /oke untuk menerima jadwal ini.")
 
@@ -167,10 +168,10 @@ def test_message_log_filters_and_paginates(setup, tapp, tg, conn):
     make_booking((client, csrf), driver["id"], division_id, confirm=False, start_time="17:00", end_time="18:00")
     flush(tapp)
     all_items = client.get("/api/admin/telegram-messages").json()
-    assert all_items["total"] == 2 and all_items["items"][0]["id"] > all_items["items"][1]["id"]
+    assert all_items["total"] == 4 and all_items["items"][0]["id"] > all_items["items"][1]["id"]
     one = client.get("/api/admin/telegram-messages", params={"booking_id": b1["id"]}).json()
-    assert one["total"] == 1
-    assert client.get("/api/admin/telegram-messages", params={"status": "sent"}).json()["total"] == 2
+    assert one["total"] == 2
+    assert client.get("/api/admin/telegram-messages", params={"status": "sent"}).json()["total"] == 4
     assert client.get("/api/admin/telegram-messages", params={"status": "pending"}).json()["total"] == 0
     assert client.get("/api/admin/telegram-messages", params={"status": "oops"}).status_code == 422
 
@@ -193,6 +194,6 @@ def test_message_log_is_newest_first_with_total(setup, tapp):
     for h in (11, 13, 15):
         make_booking((client, csrf), driver["id"], division_id, confirm=False, start_time=f"{h:02}:00", end_time=f"{h + 1:02}:00")
     page = client.get("/api/admin/telegram-messages", params={"page": 1, "page_size": 2}).json()
-    assert (page["total"], page["page"], page["page_size"]) == (3, 1, 2)
-    assert [i["id"] for i in page["items"]] == [3, 2]
-    assert [i["id"] for i in client.get("/api/admin/telegram-messages", params={"page": 2, "page_size": 2}).json()["items"]] == [1]
+    assert (page["total"], page["page"], page["page_size"]) == (6, 1, 2)
+    assert [i["id"] for i in page["items"]] == [6, 5]
+    assert [i["id"] for i in client.get("/api/admin/telegram-messages", params={"page": 2, "page_size": 2}).json()["items"]] == [4, 3]

@@ -1,0 +1,91 @@
+from io import BytesIO
+from zipfile import BadZipFile, ZipFile
+
+from openpyxl import Workbook, load_workbook
+
+from . import auth
+from .db import transaction
+from .errors import AppError
+from .timeutil import to_db
+
+HEADERS = ("email", "nama", "divisi", "kata sandi sementara")
+MAX_BYTES = 2_000_000
+MAX_ROWS = 1000
+MAX_UNCOMPRESSED = 10_000_000
+
+
+def template():
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Pegawai"
+    sheet.append(HEADERS)
+    output = BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+def _invalid(row, code, message):
+    raise AppError(422, code, message, [{"row": row, "reason": code}])
+
+
+def parse(data, divisions):
+    if not data or len(data) > MAX_BYTES:
+        _invalid(0, "import_file_invalid", "File Excel kosong atau terlalu besar.")
+    try:
+        with ZipFile(BytesIO(data)) as archive:
+            if sum(item.file_size for item in archive.infolist()) > MAX_UNCOMPRESSED:
+                _invalid(0, "import_file_invalid", "File Excel terlalu besar.")
+        workbook = load_workbook(BytesIO(data), read_only=True, data_only=True)
+    except (BadZipFile, ValueError, KeyError, OSError):
+        _invalid(0, "import_file_invalid", "File Excel tidak valid.")
+    try:
+        if len(workbook.worksheets) != 1:
+            _invalid(1, "import_header_invalid", "Template harus berisi satu sheet Pegawai.")
+        sheet = workbook.active
+        if sheet.max_column != 4 or sheet.max_row > MAX_ROWS + 1:
+            _invalid(1, "import_header_invalid", "Template harus memiliki empat kolom dan maksimal 1000 pegawai.")
+        rows = sheet.iter_rows(values_only=True)
+        header = tuple(value.strip().casefold() if isinstance(value, str) else value for value in next(rows, ()))
+        if header != HEADERS:
+            _invalid(1, "import_header_invalid", "Kolom template tidak sesuai.")
+        result, seen = [], set()
+        for number, values in enumerate(rows, start=2):
+            if all(value is None for value in values):
+                continue
+            if any(not isinstance(value, str) or not value.strip() for value in values):
+                _invalid(number, "import_row_invalid", "Semua kolom pegawai wajib diisi sebagai teks.")
+            email, name, division_name = (value.strip() for value in values[:3])
+            password = values[3]
+            division_id = divisions.get(division_name.casefold())
+            if division_id is None:
+                _invalid(number, "division_invalid", "Divisi tidak ditemukan atau tidak aktif.")
+            try:
+                email, name, password_hash = auth.prepare_employee(email, name, password)
+            except AppError as exc:
+                _invalid(number, exc.code, exc.message)
+            if email in seen:
+                _invalid(number, "email_exists", "Email duplikat dalam file.")
+            seen.add(email)
+            result.append((number, email, name, division_id, password_hash))
+        if not result:
+            _invalid(2, "import_row_invalid", "File tidak berisi pegawai.")
+        return result
+    finally:
+        workbook.close()
+
+
+def import_file(conn, data, now):
+    divisions = {row["name"].casefold(): row["id"] for row in conn.execute(
+        "SELECT id, name FROM division WHERE is_active = 1"
+    )}
+    rows = parse(data, divisions)
+    with transaction(conn):
+        for number, email, name, division_id, password_hash in rows:
+            if conn.execute("SELECT 1 FROM admin WHERE email = ?", (email,)).fetchone():
+                _invalid(number, "email_exists", "Email sudah terdaftar.")
+            conn.execute(
+                "INSERT INTO admin (email, password_hash, display_name, role, division_id, must_change_password, created_at) "
+                "VALUES (?, ?, ?, 'employee', ?, 1, ?)",
+                (email, password_hash, name, division_id, to_db(now)),
+            )
+    return {"created": len(rows)}

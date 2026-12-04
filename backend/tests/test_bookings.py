@@ -44,18 +44,19 @@ def test_create_success_audit_and_hook(session, conn, admin_id, driver, division
     (row,) = audit_rows(conn)
     assert (row["action"], row["entity_id"], row["actor_admin_id"]) == ("create", b["id"], admin_id)
     assert row["before_json"] is None and json.loads(row["after_json"])["status"] == "pending"
-    assert notifier.calls == [("booking_confirm_request", b["id"], driver["id"])]
+    assert notifier.calls == [("booking_confirm_request", b["id"], driver["id"]),
+                              ("booking_created", b["id"], driver["id"])]
     assert session[0].get(f"/api/admin/bookings/{b['id']}").json() == b
 
 
 def test_division_required_and_valid(session, driver, division_id, conn):
     body = booking_body(driver["id"], division_id)
     del body["division_id"]
-    assert post(session, body).status_code == 422
-    assert error(post(session, {**body, "division_id": None})) == (422, "validation_error")
-    assert error(post(session, {**body, "division_id": 999})) == (422, "division_invalid")
+    assert error(post(session, {**body, "requester_employee_id": 999})) == (422, "employee_invalid")
+    without_employee = {key: value for key, value in body.items() if key != "requester_employee_id"}
+    assert post(session, without_employee).status_code == 422
     conn.execute("UPDATE division SET is_active = 0")
-    assert error(post(session, {**body, "division_id": division_id})) == (422, "division_invalid")
+    assert error(post(session, body)) == (422, "division_invalid")
     assert conn.execute("SELECT COUNT(*) FROM booking").fetchone()[0] == 0
 
 
@@ -296,7 +297,7 @@ def test_end_is_optional_and_never_overdue(session, conn, clock, driver, divisio
     assert got["status"] == "berjalan" and got["overdue"] is False
     clock.advance(days=-3)
     done = client.post(f"/api/admin/bookings/{r['id']}/complete", headers=hdr(csrf))
-    assert done.status_code == 200 and done.json()["end_at"] is None
+    assert done.status_code == 200 and done.json()["end_at"] == "2026-11-23T10:00:00+07:00"
 
 
 @pytest.mark.parametrize("body", [{"end_time": None}, {"end_date": None}])
@@ -322,23 +323,23 @@ def test_patch_can_clear_and_fill_end(session, driver, division_id):
     assert r.json()["booking"]["end_at"] == "2026-11-23T18:30:00+07:00"
 
 
-def test_open_ended_booking_blocks_everything_after_its_start(session, driver, division_id):
+def test_open_ended_booking_does_not_block_other_times(session, driver, division_id):
     client, _ = session
     open_ = make_booking(session, driver["id"], division_id, start_time="14:00", end_date=None, end_time=None)["booking"]
     ok = make_booking(session, driver["id"], division_id, start_time="12:00", end_time="14:00")["booking"]
     assert ok["id"] != open_["id"]
-    for window in (("14:30", "15:00"), ("13:00", "15:00"), ("20:00", "21:00")):
+    for window in (("14:30", "15:00"), ("15:00", "16:00"), ("20:00", "21:00")):
         r = post(session, booking_body(driver["id"], division_id, start_time=window[0], end_time=window[1]))
-        assert error(r) == (409, "booking_overlap"), window
+        assert r.status_code == 201, window
     r = post(session, booking_body(driver["id"], division_id, start_date="2026-11-25", end_date="2026-11-25"))
-    assert error(r) == (409, "booking_overlap")
+    assert r.status_code == 201
     other = make_driver(session, name="Lain", vehicle_plate="B 8 Z")
     make_booking(session, other["id"], division_id, start_time="14:00", end_time="15:00")
     q = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "13:00"}
     check = client.get("/api/admin/bookings/overlap-check", params=q).json()
-    assert check["count"] == 1 and check["bookings"][0]["id"] == open_["id"] or check["count"] == 2
+    assert check["count"] == 0
     q = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "15:00"}
-    assert client.get("/api/admin/bookings/overlap-check", params=q).json()["count"] == 1
+    assert client.get("/api/admin/bookings/overlap-check", params=q).json()["count"] == 0
     half = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "15:00", "end_time": "16:00"}
     assert client.get("/api/admin/bookings/overlap-check", params=half).status_code == 422
     # Booking yang mulai sebelum booking tanpa akhir, tetapi berakhir tepat di jam mulainya, tidak bentrok.
@@ -480,10 +481,12 @@ def test_edit_past_date_rejected_but_unchanged_start_date_allowed(session, conn,
 def test_edit_validates_division_and_driver_only_when_changed(session, conn, driver, division_id, notifier):
     client, csrf = session
     b = make_booking(session, driver["id"], division_id)["booking"]
+    conn.execute("UPDATE booking SET requester_employee_id = NULL WHERE id = ?", (b["id"],))
     conn.execute("UPDATE division SET is_active = 0")
     assert client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
     other_div = conn.execute("INSERT INTO division (name) VALUES ('Divisi Uji')").lastrowid
-    assert client.patch(f"/api/admin/bookings/{b['id']}", json={"division_id": other_div}, headers=hdr(csrf)).status_code == 200
+    other_category = conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Lain')", (other_div,)).lastrowid
+    assert client.patch(f"/api/admin/bookings/{b['id']}", json={"division_id": other_div, "category_id": other_category}, headers=hdr(csrf)).status_code == 200
     assert error(client.patch(f"/api/admin/bookings/{b['id']}", json={"division_id": 999}, headers=hdr(csrf))) == (422, "division_invalid")
     off = make_driver(session, name="Off", vehicle_plate="B 3 A")
     client.patch(f"/api/admin/drivers/{off['id']}", json={"is_active": False}, headers=hdr(csrf))
@@ -542,7 +545,7 @@ def test_complete_rules(session, conn, driver, division_id, notifier):
     notifier.calls.clear()
     r = client.post(f"/api/admin/bookings/{run['id']}/complete", headers=hdr(csrf))
     assert r.status_code == 200 and (r.json()["status"], r.json()["completed_at"]) == ("selesai", "2026-11-23T10:00:00+07:00")
-    assert notifier.calls == [("booking_completed_by_admin", run["id"], driver["id"])]
+    assert notifier.calls == [("booking_completed_by_admin", run["id"], driver["id"])] * 2
     row = audit_rows(conn)[-1]
     assert (row["action"], row["actor_type"], row["entity_id"]) == ("complete", "admin", run["id"])
     assert json.loads(row["changed_fields"]) == ["completed_at", "status"]

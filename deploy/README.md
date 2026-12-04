@@ -17,7 +17,7 @@ Server tujuan belum ditentukan. Panduan ini memakai asumsi ARD:
 
 | File | Pasang di | Isi |
 |---|---|---|
-| `nginx/japri.conf` | `/etc/nginx/sites-available/zz-japri` (symlink ke `sites-enabled/`) | HTTPS, HSTS, CSP dan header lain, `limit_req` publik (10/detik, burst 20) dan login (5/menit, burst 5), body maksimal 64 KB, frontend statis, proksi `/api` |
+| `nginx/japri.conf` | `/etc/nginx/sites-available/zz-japri` (symlink ke `sites-enabled/`) | HTTPS, HSTS, CSP dan header lain, `limit_req` publik (10/detik, burst 20) dan login (5/menit, burst 5), body maksimal 64 KB (impor pegawai 2.000.000 byte), frontend statis, proksi `/api` |
 | `nginx/japri-office.conf` | `/etc/nginx/japri-office.conf` | Daftar IP kantor dan VPN, hanya untuk opsi B atau C di bagian 6 |
 | `japri.env.example` | `/etc/japri/japri.env` (root, 0600) | Environment produksi tanpa rahasia |
 | `systemd/japri.service` | `/etc/systemd/system/` | Proses aplikasi dengan hak minimal |

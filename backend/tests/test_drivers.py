@@ -2,7 +2,7 @@ import pytest
 
 from app import cli, drivers
 from app.audit import Actor
-from conftest import driver_body, hdr, make_booking, make_driver
+from conftest import booking_body, driver_body, hdr, make_booking, make_driver
 
 
 def audit_rows(conn, entity_type=None):
@@ -21,6 +21,50 @@ def test_create_normalizes_and_audits(session, conn, admin_id):
         "create", d["id"], admin_id, "admin@example.test",
     )
     assert row["before_json"] is None and '"phone": "081234567890"' in row["after_json"]
+
+
+def test_earliest_start_is_enforced_on_create_and_reschedule(session, conn, division_id):
+    client, csrf = session
+    driver_id = make_driver(session)["id"]
+    conn.execute(
+        "INSERT INTO driver_telegram_link (driver_id, telegram_chat_id, telegram_user_id, telegram_name, linked_at) "
+        "VALUES (?, 111, 111, 'Driver', '2026-11-22T01:00:00Z')", (driver_id,)
+    )
+    response = client.patch(
+        f"/api/admin/drivers/{driver_id}", json={"earliest_start_time": "12:00"}, headers=hdr(csrf)
+    )
+    assert response.status_code == 200 and response.json()["earliest_start_time"] == "12:00"
+    early = make_booking(session, driver_id, division_id, start_time="12:00", end_time="13:00")["booking"]
+    response = client.patch(
+        f"/api/admin/bookings/{early['id']}", json={"start_time": "11:00"}, headers=hdr(csrf)
+    )
+    assert response.status_code == 422 and response.json()["error"]["code"] == "driver_start_too_early"
+    response = client.post(
+        "/api/admin/bookings",
+        json={**booking_body(driver_id, division_id), "schedule_type": "full_day", "start_time": None, "end_time": None},
+        headers=hdr(csrf),
+    )
+    assert response.status_code == 422 and response.json()["error"]["code"] == "driver_start_too_early"
+    response = client.post(
+        "/api/admin/bookings", json=booking_body(driver_id, division_id, start_time="11:00", end_time="11:30"),
+        headers=hdr(csrf),
+    )
+    assert response.status_code == 422 and response.json()["error"]["code"] == "driver_start_too_early"
+    assert client.patch(
+        f"/api/admin/drivers/{driver_id}", json={"earliest_start_time": None}, headers=hdr(csrf)
+    ).status_code == 200
+    assert client.post(
+        "/api/admin/bookings", json=booking_body(driver_id, division_id, start_time="11:00", end_time="11:30"),
+        headers=hdr(csrf),
+    ).status_code == 201
+
+
+def test_earliest_start_rejects_invalid_clock(session):
+    client, csrf = session
+    response = client.post(
+        "/api/admin/drivers", json=driver_body(earliest_start_time="24:00"), headers=hdr(csrf)
+    )
+    assert response.status_code == 422
 
 
 def test_alias_auto_suffix_and_explicit_conflict(session):
@@ -91,7 +135,7 @@ def test_deactivate_keeps_bookings_warns_and_blocks_new_booking(session, conn, d
     assert body["open_bookings_count"] == 1 and body["is_active"] is False and body["state"] is None
     assert client.get(f"/api/admin/bookings/{first['id']}").json()["status"] == "terjadwal"
     n = client.post("/api/admin/bookings", headers=hdr(csrf), json={
-        "driver_id": d["id"], "requester_name": "M", "division_id": division_id, "destination": "X",
+        "driver_id": d["id"], "requester_name": "M", "division_id": division_id, "destination": "X", "category_id": division_id.category_id, "requester_employee_id": division_id.employee_id,
         "schedule_type": "per_jam", "start_date": "2026-11-24", "end_date": "2026-11-24",
         "start_time": "08:00", "end_time": "09:00"})
     assert n.status_code == 422 and n.json()["error"]["code"] == "driver_inactive"
