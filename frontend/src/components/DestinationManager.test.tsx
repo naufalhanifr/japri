@@ -18,3 +18,13 @@ it('renames a category in the selected division', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Simpan' }))
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/destination-options/category/2', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ name: 'Rapat baru' }) })))
 })
+
+it('creates an option in the selected division', async () => {
+  const fetcher = vi.fn(async () => new Response(JSON.stringify({ items: [] })))
+  vi.stubGlobal('fetch', fetcher)
+  render(<DestinationManager divisions={[{ id: 5, name: 'Keuangan' }]} />)
+  await userEvent.selectOptions(screen.getByLabelText('Divisi pilihan'), '5')
+  await userEvent.type(screen.getByLabelText('Nama pilihan baru'), 'Kunjungan')
+  await userEvent.click(screen.getByRole('button', { name: 'Tambah pilihan' }))
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/admin/destination-options/category', expect.objectContaining({ method: 'POST', body: JSON.stringify({ division_id: 5, name: 'Kunjungan' }) })))
+})

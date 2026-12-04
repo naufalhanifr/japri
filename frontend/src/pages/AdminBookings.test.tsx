@@ -225,7 +225,7 @@ describe('Form booking (S5)', () => {
     renderAt()
     await fillForm()
     await screen.findByText('Driver sudah punya booking pada waktu ini.')
-    await choose('Jam selesai (opsional)', 'Belum diketahui')
+    await choose('Jam selesai (opsional)', 'Sampai Selesai')
     expect(screen.queryByText('Driver sudah punya booking pada waktu ini.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled()
   })

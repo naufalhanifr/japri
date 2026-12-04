@@ -103,6 +103,7 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
       <label className="field">Tipe jadwal<select aria-label="Tipe jadwal" className="field__input" value={scheduleType} onChange={(e) => setScheduleType(e.target.value as 'per_jam' | 'full_day')}><option value="per_jam">Per jam</option><option value="full_day">Full day</option></select></label>
       {scheduleType === 'per_jam' && <><label className="field">Jam mulai<input className="field__input" type="time" required value={start} onChange={(e) => setStart(e.target.value)} /></label>
       <label className="field">Jam selesai (opsional)<input className="field__input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></label></>}
+      {scheduleType === 'per_jam' && <p className="field__hint">Kosongkan jam selesai untuk Sampai Selesai.</p>}
       <label className="field">Catatan<textarea className="field__input" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       <Button type="submit" variant="primary" disabled={busy}>Simpan booking</Button>{editing && <Button onClick={clearForm}>Batal ubah</Button>}
     </form>}

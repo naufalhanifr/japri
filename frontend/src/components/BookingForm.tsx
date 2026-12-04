@@ -347,14 +347,14 @@ export function BookingForm({
                 <SelectField
                   {...customProps('end_time')}
                   value={values.end_time}
-                  options={[{ value: '', label: 'Belum diketahui' }, ...timeChoices(END_TIMES, values.end_time).map((t) => ({ value: t, label: t }))]}
-                  placeholder="Belum diketahui"
+                  options={[{ value: '', label: 'Sampai Selesai' }, ...timeChoices(END_TIMES, values.end_time).map((t) => ({ value: t, label: t }))]}
+                  placeholder="Sampai Selesai"
                   onChange={(v) => set('end_time', v)}
                 />
                 {error('end_time')}
               </Field>
             </div>
-            <p className="field__hint">Kosongkan jam selesai bila belum diketahui. Booking tetap Berjalan sampai driver mengirim Selesai.</p>
+            <p className="field__hint">Pilih Sampai Selesai jika jam selesai belum diketahui.</p>
           </>
         )}
 
