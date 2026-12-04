@@ -20,8 +20,8 @@ export function DestinationManager({ divisions }: { divisions: { id: number; nam
   function submit(event: FormEvent) { event.preventDefault(); if (editing !== null && name.trim()) void change(editing, { name: name.trim() }) }
   return <section className="panel">
     <h2 className="panel__title">Kelola pilihan tujuan</h2>
-    <label className="field">Divisi pilihan<select className="field__input" value={division} onChange={(e) => { setDivision(e.target.value); setEditing(null) }}><option value="">Pilih divisi</option>{divisions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-    <label className="field">Jenis pilihan<select className="field__input" value={kind} onChange={(e) => { setKind(e.target.value as DestinationKind); setEditing(null) }}><option value="category">Kategori</option><option value="location">Lokasi</option></select></label>
+    <label className="field">Divisi pilihan<select aria-label="Divisi pilihan" className="field__input" value={division} onChange={(e) => { setDivision(e.target.value); setEditing(null) }}><option value="">Pilih divisi</option>{divisions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label className="field">Jenis pilihan<select aria-label="Jenis pilihan" className="field__input" value={kind} onChange={(e) => { setKind(e.target.value as DestinationKind); setEditing(null) }}><option value="category">Kategori</option><option value="location">Lokasi</option></select></label>
     {error && <Banner tone="danger" title="Belum tersimpan">Periksa pilihan dan coba lagi.</Banner>}
     {options.state.status === 'error' && <Button onClick={options.reload}>Muat ulang pilihan</Button>}
     {division && options.state.status === 'ready' && (options.state.data.items.length === 0 ? <p>Belum ada pilihan aktif.</p> : <ul>{options.state.data.items.map((item) => <li key={item.id}>

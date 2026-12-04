@@ -53,7 +53,7 @@ export function AdminEmployees() {
       <form className="booking-form__fields" onSubmit={submit}>
         <label className="field">Nama<input className="field__input" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} /></label>
         <label className="field">Email<input className="field__input" type="email" value={email} maxLength={254} required onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="field">Divisi<select className="field__input" value={division} required onChange={(e) => setDivision(e.target.value)}><option value="">Pilih divisi</option>{divisions.state.status === 'ready' && divisions.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className="field">Divisi<select aria-label="Divisi" className="field__input" value={division} required onChange={(e) => setDivision(e.target.value)}><option value="">Pilih divisi</option>{divisions.state.status === 'ready' && divisions.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {divisions.state.status === 'error' && <Button onClick={divisions.reload}>Muat ulang divisi</Button>}
         <label className="field">Kata sandi sementara<input className="field__input" type="password" autoComplete="new-password" minLength={12} maxLength={1024} value={password} required onChange={(e) => setPassword(e.target.value)} /></label>
         <Button type="submit" variant="primary" disabled={busy}>Tambah pegawai</Button>

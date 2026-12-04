@@ -87,7 +87,7 @@ export function Masuk() {
           <p className="auth-card__lead">Masuk menggunakan akun Anda.</p>
         </div>
 
-        <label className="field">Jenis akun<select className="field__input" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'employee')}><option value="admin">Admin</option><option value="employee">Pegawai</option></select></label>
+        <label className="field">Jenis akun<select aria-label="Jenis akun" className="field__input" value={role} onChange={(event) => setRole(event.target.value as 'admin' | 'employee')}><option value="admin">Admin</option><option value="employee">Pegawai</option></select></label>
 
         {locationState.expired === true && !failure && (
           <Banner tone="warning" icon="scheduled" title="Sesi berakhir">
