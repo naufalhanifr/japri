@@ -80,6 +80,7 @@ describe('Dashboard (S1)', () => {
     expect(screen.getAllByText('Melewati Jam Selesai').length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Jadwal driver per jam' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Sari, 09:00 - 11:00, Tujuan Bandara/ })).toHaveTextContent('Sari')
     // Bagian Driver: judul, lalu jumlah driver aktif sebagai deskripsi.
     expect(screen.getByRole('heading', { name: 'Driver', level: 2 })).toBeInTheDocument()
     expect(screen.getByText('3 Driver Aktif')).toBeInTheDocument()
