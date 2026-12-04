@@ -27,6 +27,7 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
   const [page, setPage] = useState(1)
   const [from, setFrom] = useState(() => defaultWindow(today).from)
   const [to, setTo] = useState(() => defaultWindow(today).to)
+  const [status, setStatus] = useState('')
   const [driver, setDriver] = useState('')
   const [category, setCategory] = useState('')
   const [location, setLocation] = useState('')
@@ -46,7 +47,21 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
   const division = useResource('employee-division', (signal) => employeeRequest<{ items: { id: number; name: string }[] }>('/divisions', { signal }))
   const categories = useResource('employee-categories', (signal) => employeeRequest<{ items: DestinationOption[] }>('/destination-options/category', { signal }))
   const locations = useResource('employee-locations', (signal) => employeeRequest<{ items: DestinationOption[] }>('/destination-options/location', { signal }))
-  const bookings = useResource(`employee-bookings:${history}:${page}:${from}:${to}`, (signal) => employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(page), page_size: '10', ...(history ? { from, to } : {}) } }))
+  const bookings = useResource(`employee-bookings:${history}:${page}:${from}:${to}:${status}`, async (signal) => {
+    if (!history || !status) return employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(page), page_size: '10', ...(history ? { from, to } : {}) } })
+    const all: AdminBooking[] = []
+    let cursor = 1
+    let total: number
+    do {
+      const result = await employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(cursor), page_size: '100', from, to } })
+      all.push(...result.items)
+      total = result.total
+      if (result.items.length === 0) break
+      cursor += 1
+    } while (all.length < total)
+    const filtered = all.filter((item) => item.status === status)
+    return { items: filtered.slice((page - 1) * 10, page * 10), page, page_size: 10, total: filtered.length }
+  })
 
   async function addOption(kind: 'category' | 'location') {
     const name = (kind === 'category' ? newCategory : newLocation).trim()
@@ -107,7 +122,7 @@ function EmployeeContent({ employeeId, employeeName, history, schedule }: { empl
       <label className="field">Catatan<textarea className="field__input" maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       <Button type="submit" variant="primary" disabled={busy}>Simpan booking</Button>{editing && <Button onClick={clearForm}>Batal ubah</Button>}
     </form>}
-    {history && <div className="field-row"><label className="field">Dari<input className="field__input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} /></label><label className="field">Sampai<input className="field__input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} /></label></div>}
+    {history && <><div className="field-row"><label className="field">Dari<input className="field__input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1) }} /></label><label className="field">Sampai<input className="field__input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1) }} /></label></div><label className="field">Status<select aria-label="Status" className="field__input" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }}><option value="">Semua</option><option value="menunggu_konfirmasi">Menunggu Konfirmasi</option><option value="terjadwal">Terjadwal</option><option value="berjalan">Sedang Jalan</option><option value="selesai">Selesai</option><option value="dibatalkan">Dibatalkan</option></select></label></>}
     <section className="panel"><h2 className="panel__title">{history ? 'Riwayat' : 'Jadwal Hari Ini'}</h2>
       {bookings.state.status === 'loading' && <p>Memuat booking...</p>}
       {bookings.state.status === 'error' && <Button onClick={bookings.reload}>Muat ulang booking</Button>}

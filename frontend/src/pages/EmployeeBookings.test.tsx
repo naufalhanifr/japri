@@ -72,3 +72,22 @@ it('submits a booking without letting the client choose the requester or divisio
   expect(body).not.toHaveProperty('division_id')
   expect(body).not.toHaveProperty('requester_employee_id')
 })
+
+it('filters history across all server pages', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = new URL(String(input), 'http://localhost')
+    if (url.pathname === '/api/admin/me') return new Response('{}', { status: 401 })
+    if (url.pathname === '/api/employee/me') return new Response(JSON.stringify({ employee: { id: 1, display_name: 'Sari', email: 'sari@example.test', division_id: 1, must_change_password: false }, csrf_token: 'csrf' }))
+    if (url.pathname === '/api/employee/bookings') {
+      const paged = url.searchParams.get('page_size') === '100'
+      const items = !paged ? [] : url.searchParams.get('page') === '1'
+        ? Array.from({ length: 100 }, (_, index) => adminBooking(index + 1))
+        : [adminBooking(101, { status: 'selesai', status_label: 'Selesai', requester_name: 'Nadia' })]
+      return new Response(JSON.stringify({ items, page: Number(url.searchParams.get('page')), page_size: paged ? 100 : 10, total: paged ? 101 : 0 }))
+    }
+    return new Response(JSON.stringify({ items: [] }))
+  }))
+  render(<MemoryRouter initialEntries={['/pegawai/riwayat']}><AuthProvider><Routes><Route path="/pegawai/riwayat" element={<EmployeeBookings history />} /></Routes></AuthProvider></MemoryRouter>)
+  await userEvent.selectOptions(await screen.findByLabelText('Status'), 'selesai')
+  expect(await screen.findByText('Nadia · Budi Santoso')).toBeInTheDocument()
+})
