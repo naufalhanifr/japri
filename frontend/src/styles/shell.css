@@ -313,3 +313,26 @@
 .profile-form .btn {
   align-self: flex-start;
 }
+
+/* Halaman tabel admin (Kelola Pegawai, Kelola Kategori Tujuan) */
+.page__head {
+  flex-wrap: wrap;
+}
+
+.page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jp-space-2);
+}
+
+.filters--table {
+  display: grid;
+  gap: var(--jp-space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .filters--table {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
