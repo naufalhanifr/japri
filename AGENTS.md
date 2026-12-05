@@ -17,7 +17,7 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 ## Acuan dokumen
 
 - Semua dokumen proyek ada di vault Obsidian `/Users/admin/Work/Evora Studio/Knowledge/Projects/Japri/`, bukan di repo. Jangan membuat folder `docs/` atau dokumen proyek baru di repo. Indeksnya `Japri.md`.
-- Baca hanya dokumen dan bagian vault yang relevan dengan tugas. Untuk perubahan kode, bandingkan bagian terkait dengan implementasi; jangan membaca seluruh dokumen tanpa kebutuhan. Jika ditemukan konflik, laporkan dan minta konfirmasi sebelum mengubah dokumen.
+- Mulai dari indeks `Japri.md` di vault untuk menemukan dokumen yang relevan. Baca hanya dokumen dan bagian yang diperlukan untuk tugas, lalu cocokkan dengan implementasi saat mengubah kode. Jangan membaca seluruh vault. Jika ada konflik, laporkan dan minta konfirmasi sebelum mengubah dokumen.
 - `01. PRD.md` adalah dokumen sumber. Istilah peran, ID G, FR, dan NFR di dokumen lain harus sama dengan PRD. `02. ARD.md`, `03. API Documentation.md`, `04. Database Schema.md`, `05. Design System.md`, dan `07. Sistem Visual MVP.md` mengikuti PRD. Dokumen pendukung (UX, copy, analisis, security, debug, rilis) disimpan di `Lampiran/`.
 - `templates/` hanya berisi kerangka dokumen. `templates/commit.md` adalah panduan format commit.
 
