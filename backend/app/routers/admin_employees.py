@@ -15,7 +15,7 @@ class EmployeeIn(BaseModel):
     npp: str = Field(min_length=3, max_length=20)
     display_name: str = Field(min_length=1, max_length=100)
     division_id: int
-    temporary_password: str = Field(min_length=12, max_length=1024)
+    temporary_password: str = Field(min_length=8, max_length=1024)
 
 
 class EmployeePatch(BaseModel):
@@ -35,7 +35,7 @@ class EmployeePatch(BaseModel):
 
 class EmployeeResetPassword(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    temporary_password: str = Field(min_length=12, max_length=1024)
+    temporary_password: str = Field(min_length=8, max_length=1024)
 
 
 @admin_router.post("/employees", status_code=201)

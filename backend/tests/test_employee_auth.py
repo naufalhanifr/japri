@@ -211,3 +211,55 @@ def test_employee_import_is_atomic_and_hides_password(session, conn, division_id
     assert conflict.status_code == 422 and conflict.json()["error"]["details"][0]["row"] == 3
     assert conn.execute("SELECT COUNT(*) FROM admin WHERE npp = 'BARU-1'").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'account'").fetchone()[0] == 2
+
+
+def test_employee_password_minimum_is_eight(session, division_id):
+    admin, csrf = session
+    body = {"npp": "MAYA-1", "display_name": "Maya", "division_id": division_id}
+    assert admin.post("/api/admin/employees", headers=hdr(csrf),
+                      json={**body, "temporary_password": "tujuh77"}).status_code == 422
+    assert admin.post("/api/admin/employees", headers=hdr(csrf),
+                      json={**body, "temporary_password": "delapan8"}).status_code == 201
+    employee = TestClient(admin.app, base_url="https://testserver")
+    login = employee.post("/api/employee/login", json={"identifier": "maya-1", "password": "delapan8"})
+    assert login.status_code == 200
+    token = hdr(login.json()["csrf_token"])
+    assert employee.post("/api/employee/change-password", headers=token, json={
+        "current_password": "delapan8", "new_password": "tujuh77"}).status_code == 422
+    assert employee.post("/api/employee/change-password", headers=token, json={
+        "current_password": "delapan8", "new_password": "sembilan9"}).status_code == 204
+
+
+def test_employee_cannot_book_unlinked_driver_and_list_shows_linked(session, conn, division_id):
+    admin, csrf = session
+    linked = make_driver(session, name="Tertaut", vehicle_plate="B 1 L")
+    unlinked = make_driver(session, name="Belum", vehicle_plate="B 2 U")
+    link_driver(conn, linked["id"])
+    admin.post("/api/admin/employees", headers=hdr(csrf), json={
+        "npp": "MAYA-1", "display_name": "Maya", "division_id": division_id, "temporary_password": "delapan8"})
+    category = admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
+                          json={"division_id": division_id, "name": "Kreden"}).json()["id"]
+    maya = TestClient(admin.app, base_url="https://testserver")
+    login = maya.post("/api/employee/login", json={"identifier": "maya-1", "password": "delapan8"})
+    token = hdr(login.json()["csrf_token"])
+    maya.post("/api/employee/change-password", headers=token, json={
+        "current_password": "delapan8", "new_password": "sandi-baru-aman-1234"})
+    token = hdr(maya.post("/api/employee/login", json={
+        "identifier": "maya-1", "password": "sandi-baru-aman-1234"}).json()["csrf_token"])
+    flags = {i["name"]: i["linked"] for i in maya.get("/api/employee/drivers").json()["items"]}
+    assert flags == {"Tertaut": True, "Belum": False}
+
+    def body(driver_id):
+        b = booking_body(driver_id, division_id, category_id=category)
+        for field in ("requester_name", "division_id", "requester_employee_id"):
+            b.pop(field)
+        return b
+
+    rejected = maya.post("/api/employee/bookings", headers=token, json=body(unlinked["id"]))
+    assert rejected.status_code == 422 and rejected.json()["error"]["code"] == "driver_not_linked"
+    assert conn.execute("SELECT COUNT(*) FROM booking").fetchone()[0] == 0
+    created = maya.post("/api/employee/bookings", headers=token, json=body(linked["id"]))
+    assert created.status_code == 201, created.text
+    swap = maya.patch(f"/api/employee/bookings/{created.json()['booking']['id']}", headers=token,
+                      json={"driver_id": unlinked["id"]})
+    assert swap.status_code == 422 and swap.json()["error"]["code"] == "driver_not_linked"

@@ -36,7 +36,7 @@ def test_short_password_rejected(monkeypatch, env, capsys):
     run(monkeypatch, env, ["migrate"])
     argv = ["create-admin", "--email", EMAIL, "--display-name", "Admin", "--password-stdin"]
     assert run(monkeypatch, env, argv, "pendek") == 1
-    assert "minimal 12" in capsys.readouterr().err
+    assert "minimal 8" in capsys.readouterr().err
     assert connect(env["JAPRI_DB_PATH"]).execute("SELECT COUNT(*) FROM admin").fetchone()[0] == 0
 
 
