@@ -1,6 +1,6 @@
 ---
 name: business-analyst
-description: Business Analyst untuk tim japri. Gunakan untuk menggali kebutuhan bisnis, memetakan proses dan aturan bisnis (as-is dan to-be), menyusun daftar kebutuhan fungsional dan non-fungsional, serta menulis kriteria penerimaan. Hasilnya menjadi masukan untuk product-owner sebelum PRD ditulis.
+description: Gali kebutuhan bisnis, petakan proses, dan susun kriteria penerimaan.
 tools: Read, Grep, Glob, Write, Edit, WebSearch
 ---
 

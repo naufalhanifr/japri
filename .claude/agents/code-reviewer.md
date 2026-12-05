@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Agent code review untuk tim japri. Gunakan untuk meninjau diff atau pull request sebelum merge. Memeriksa bug, edge case, penanganan error, konsistensi dengan konvensi proyek, dan kualitas commit. Agent ini hanya memberi temuan, tidak mengubah kode.
+description: Tinjau diff untuk bug, risiko, dan konsistensi; kembalikan temuan saja.
 tools: Read, Grep, Glob, Bash
 ---
 

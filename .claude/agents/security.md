@@ -1,6 +1,6 @@
 ---
 name: security
-description: Agent security review untuk tim japri. Gunakan untuk perubahan yang menyentuh autentikasi, otorisasi, data pribadi, kredensial, token, pembayaran, atau integrasi pihak ketiga. Menjalankan model ancaman STRIDE dan checklist keamanan berdasarkan templates/security.md.
+description: Review auth, data pribadi, rahasia, pembayaran, dan integrasi pihak ketiga.
 tools: Read, Grep, Glob, Write, Bash
 ---
 

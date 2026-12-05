@@ -1,6 +1,6 @@
 ---
 name: ux-designer
-description: UX Designer untuk tim japri. Gunakan untuk merancang alur pengguna, arsitektur informasi, wireframe, dan design brief berdasarkan templates/design-brief.md. Juga untuk merencanakan dan merangkum riset pengguna, serta mengaudit kegunaan (usability) sebuah alur.
+description: Rancang alur, arsitektur informasi, wireframe, riset, dan audit usability.
 tools: Read, Grep, Glob, Write, Edit, WebSearch
 ---
 

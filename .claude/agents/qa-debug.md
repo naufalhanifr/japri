@@ -1,6 +1,6 @@
 ---
 name: qa-debug
-description: Agent QA dan debugging untuk tim japri. Gunakan saat ada bug, error, atau perilaku yang tidak sesuai harapan. Mereproduksi masalah, mengisolasi penyebab, dan menulis laporan debug berdasarkan templates/debug-error.md. Juga untuk menulis rencana uji dan tes regresi.
+description: Reproduksi dan diagnosis bug; siapkan perbaikan, regresi, dan rencana uji.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

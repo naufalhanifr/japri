@@ -1,6 +1,6 @@
 ---
 name: ux-writer
-description: UX Writer untuk tim japri. Gunakan untuk menulis atau meninjau teks antarmuka: label tombol, judul, pesan error, empty state, konfirmasi, onboarding, notifikasi, dan microcopy lain dalam Bahasa Indonesia. Juga untuk memastikan istilah dan nada bahasa konsisten di seluruh produk.
+description: Tulis dan review microcopy Indonesia serta jaga konsistensi istilah.
 tools: Read, Grep, Glob, Write, Edit
 ---
 

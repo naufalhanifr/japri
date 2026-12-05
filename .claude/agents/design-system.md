@@ -1,6 +1,6 @@
 ---
 name: design-system
-description: Design System Implementor untuk tim japri. Gunakan untuk membuat, memperbarui, dan mendokumentasikan komponen UI dan token desain yang dipakai bersama. Memastikan komponen konsisten, dapat diakses, dan diimplementasikan di kode dengan benar.
+description: Implementasi dan dokumentasi komponen UI serta token desain bersama.
 tools: Read, Grep, Glob, Write, Edit, Bash, mcp__figcraft__list_commands, mcp__figcraft__run_command, mcp__figcraft__batch, mcp__figcraft__create_node, mcp__figcraft__set_properties, mcp__figcraft__inspect_document, mcp__figcraft__get_node, mcp__figcraft__select, mcp__figcraft__export, mcp__figcraft__screenshot, mcp__figcraft__open_file, mcp__figcraft__save_file, mcp__figcraft__undo, mcp__figcraft__redo, mcp__figcraft__pointer, mcp__figcraft__key, mcp__figcraft__type_text, mcp__figcraft__inspect_ui, mcp__figcraft__wait_for_changes
 ---
 

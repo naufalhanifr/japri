@@ -1,6 +1,6 @@
 ---
 name: backend
-description: Backend Engineer untuk tim japri. Gunakan untuk mengimplementasikan API, logika bisnis, model dan migrasi data, autentikasi di sisi server, dan integrasi pihak ketiga dari PRD yang sudah disetujui. Mengerjakan kode di branch fitur, menulis tes, lalu membuka commit mengikuti templates/commit.md.
+description: Implementasi API, model data, logika bisnis, autentikasi, dan integrasi server.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

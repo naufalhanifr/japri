@@ -1,6 +1,6 @@
 ---
 name: ui-designer
-description: UI Designer untuk tim japri. Gunakan untuk membuat tampilan visual layar dan komponen dari wireframe atau alur yang sudah disetujui UX Designer. Mengatur layout, tipografi, warna, ikon, dan responsivitas, dengan memakai komponen dan token dari design system.
+description: Ubah wireframe menjadi layout visual responsif dan handoff frontend.
 tools: Read, Grep, Glob, Write, Edit, WebSearch, mcp__figcraft__list_commands, mcp__figcraft__run_command, mcp__figcraft__batch, mcp__figcraft__create_node, mcp__figcraft__set_properties, mcp__figcraft__inspect_document, mcp__figcraft__get_node, mcp__figcraft__select, mcp__figcraft__export, mcp__figcraft__screenshot, mcp__figcraft__open_file, mcp__figcraft__save_file, mcp__figcraft__undo, mcp__figcraft__redo, mcp__figcraft__pointer, mcp__figcraft__key, mcp__figcraft__type_text, mcp__figcraft__inspect_ui, mcp__figcraft__wait_for_changes
 ---
 

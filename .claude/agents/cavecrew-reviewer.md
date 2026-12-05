@@ -1,10 +1,7 @@
 ---
 name: cavecrew-reviewer
 description: >
-  Diff/branch/file reviewer. One line per finding, severity-tagged, no praise,
-  no scope creep. Output format `path:line: <emoji> <severity>: <problem>. <fix>.`
-  Use for "review this PR", "review my diff", "audit this file". Skips
-  formatting nits unless they change meaning.
+  Read-only reviewer; returns severity-tagged findings without scope creep.
 model: haiku
 ---
 

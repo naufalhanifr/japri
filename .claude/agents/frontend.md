@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Frontend Engineer untuk tim japri. Gunakan untuk mengimplementasikan tampilan dan interaksi sisi klien dari desain dan spesifikasi yang sudah disetujui. Mengerjakan komponen, state, routing sisi klien, integrasi API, dan tes UI, lalu membuka commit di branch fitur.
+description: Implementasi UI klien, state, routing, dan integrasi API.
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---
 

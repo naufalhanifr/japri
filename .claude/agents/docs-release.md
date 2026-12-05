@@ -1,6 +1,6 @@
 ---
 name: docs-release
-description: Agent dokumentasi dan rilis untuk tim japri. Gunakan untuk memperbarui dokumentasi setelah perubahan, menulis catatan rilis (changelog), menyiapkan checklist deploy, dan memastikan semua gerbang sudah terpenuhi sebelum rilis.
+description: Perbarui dokumen rilis dan siapkan checklist deploy.
 tools: Read, Grep, Glob, Write, Edit, Bash
 ---
 

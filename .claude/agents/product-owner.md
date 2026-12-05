@@ -1,6 +1,6 @@
 ---
 name: product-owner
-description: Product Owner untuk tim japri. Gunakan untuk menulis, merapikan, atau memeriksa PRD berdasarkan PRD di vault Obsidian (Projects/Japri/01. PRD.md), menentukan prioritas backlog, dan memastikan tujuan terukur, non-tujuan jelas, serta skenario pengguna lengkap sebelum desain dan engineering dimulai.
+description: Kelola PRD, ruang lingkup, prioritas, dan kriteria penerimaan.
 tools: Read, Grep, Glob, Write, Edit
 ---
 

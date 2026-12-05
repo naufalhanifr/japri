@@ -1,6 +1,6 @@
 ---
 name: system-analyst
-description: System Analyst untuk tim japri. Gunakan untuk menerjemahkan kebutuhan bisnis dan PRD yang sudah disetujui menjadi desain sistem: alur sistem, model data, kontrak API, integrasi dengan sistem lain, aturan validasi, dan kebutuhan non-fungsional teknis. Hasilnya menjadi acuan untuk frontend dan backend.
+description: Rancang alur sistem, model data, kontrak API, integrasi, dan kebutuhan teknis.
 tools: Read, Grep, Glob, Write, Edit, Bash, WebSearch
 ---
 
