@@ -27,6 +27,8 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 
 ## Skill sesuai kebutuhan
 
+Sumber skill bersama untuk Codex dan Claude Code ada di `skill/`. `.agents/skills/` dan `.claude/skills/` hanya berisi symlink per skill ke folder tersebut; edit sumber di `skill/`, bukan lewat symlink.
+
 Selain `ponytail` ultra dan `ultracave`, skill bersifat opsional kecuali untuk tugas UI. Pilih skill tambahan hanya jika panduannya dibutuhkan untuk menyelesaikan tugas; jangan memuat beberapa skill yang mengulang aturan sama. Ikuti pilihan pengguna bila berbeda.
 
 ### Selalu, pada setiap session

@@ -29,7 +29,7 @@ Product Owner (PO) mengelola prioritas, ruang lingkup, dependensi, gerbang proye
 
 ## Skill per kasus
 
-Skill berikut ada di `.claude/skills/`. Sebelum mulai bekerja, muat skill yang sesuai dengan kasusnya lewat tool Skill, jangan menunggu pemilihan otomatis. Satu tugas bisa masuk beberapa kasus sekaligus; muat skill dari semua kasus yang berlaku. Kalau pengguna meminta lain di session itu, ikuti permintaan pengguna. Sumber dan prasyarat tiap skill ada di `.claude/skills/SOURCES.md`.
+Sumber skill bersama Codex dan Claude Code ada di `skill/`. `.claude/skills/` dan `.agents/skills/` hanya jalur discovery lewat symlink per skill. Baca sumber dari `skill/`, jangan edit melalui symlink. Sebelum mulai bekerja, muat skill relevan lewat tool Skill. Ikuti permintaan pengguna jika berbeda. Sumber dan prasyarat tiap skill ada di `skill/SOURCES.md`.
 
 ### Selalu, untuk setiap tugas kode
 
