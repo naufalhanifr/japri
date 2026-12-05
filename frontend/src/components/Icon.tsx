@@ -4,7 +4,7 @@ export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
   | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
-  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search'
+  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -109,6 +109,15 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <path d="M10.2 10.2l3.4 3.4" {...LINE} strokeWidth={1.6} />
     </>
   ),
+  edit: <path d="M3 13l.8-3.2L10.6 3a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L6.2 12.2zM9.4 4.2l2.4 2.4" {...LINE} strokeWidth={1.5} />,
+  trash: <path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" {...LINE} strokeWidth={1.5} />,
+  key: (
+    <>
+      <circle cx="5" cy="8" r="2.5" {...LINE} strokeWidth={1.5} />
+      <path d="M7.5 8H14M12 8v2.5M10 8v1.5" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  check: <path d="M3 8.5l3.2 3.2L13 5" {...LINE} strokeWidth={1.6} />,
   trip: (
     <>
       <circle cx="4" cy="12" r="1.6" {...LINE} strokeWidth={1.4} />

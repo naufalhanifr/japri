@@ -8,7 +8,7 @@ import { Field, FieldError } from './Fields'
 import { PasswordField } from './PasswordField'
 import { useToast } from './Toast'
 
-export const PASSWORD_MIN = 12
+export const PASSWORD_MIN = 8
 
 type Errors = Partial<Record<'current' | 'next' | 'confirm', string>>
 

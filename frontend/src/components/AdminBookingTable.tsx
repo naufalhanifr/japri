@@ -2,10 +2,12 @@ import type { AdminBooking } from '../api/types'
 import { bookingActions, bookingStatusNote, bookingTimeRange, cancelNote, type BookingAction } from '../lib/bookings'
 import { formatClock, formatShortDate, wibParts } from '../lib/date'
 import { HISTORY_STATUS_LABEL } from '../lib/historyQuery'
-import { Button } from './Button'
+import { IconButton } from './IconButton'
+import type { IconName } from './Icon'
 import { StatusBadge, type StatusKind } from './StatusBadge'
 
 const ACTION_LABELS: Record<BookingAction, string> = { edit: 'Ubah', cancel: 'Batalkan', complete: 'Tandai selesai' }
+const ACTION_ICONS: Record<BookingAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check' }
 
 function statusKinds(booking: AdminBooking): StatusKind[] {
   if (booking.status === 'berjalan' && booking.overdue) return ['berjalan', 'overdue']
@@ -32,6 +34,7 @@ export function AdminBookingTable({
       <table className="booking-table">
         <thead>
           <tr>
+            <th scope="col" className="col-no">No</th>
             {history && <th scope="col">Tanggal</th>}
             <th scope="col">Jam</th>
             {!history && <th scope="col">Driver</th>}
@@ -42,7 +45,7 @@ export function AdminBookingTable({
           </tr>
         </thead>
         <tbody>
-          {bookings.map((booking) => {
+          {bookings.map((booking, index) => {
             const note = bookingStatusNote(booking, now, today)
             const cancelled = cancelNote(booking)
             const actions = bookingActions(booking)
@@ -51,6 +54,7 @@ export function AdminBookingTable({
             const time = <td data-label="Jam" className="booking-table__time">{bookingTimeRange(booking)}</td>
             return (
               <tr key={booking.id} className={overdue ? 'is-overdue' : undefined}>
+                <td data-label="No" className="col-no">{index + 1}</td>
                 {history && <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>}
                 {time}
                 {!history && <td data-label="Driver">{booking.driver.name}</td>}
@@ -91,14 +95,13 @@ export function AdminBookingTable({
                   ) : (
                     <span className="booking-table__actions">
                       {actions.map((action) => (
-                        <Button
+                        <IconButton
                           key={action}
-                          className={`btn--small${action === 'cancel' ? ' btn--danger-line' : ''}`}
-                          aria-label={`${ACTION_LABELS[action]} booking ${booking.driver.name} ${bookingTimeRange(booking)}`}
+                          icon={ACTION_ICONS[action]}
+                          tone={action === 'cancel' ? 'danger' : 'default'}
+                          label={`${ACTION_LABELS[action]} booking ${booking.driver.name} ${bookingTimeRange(booking)}`}
                           onClick={() => onAction(action, booking)}
-                        >
-                          {ACTION_LABELS[action]}
-                        </Button>
+                        />
                       ))}
                     </span>
                   )}

@@ -19,7 +19,7 @@ function stubApi(extra: (url: URL, init?: RequestInit) => Response | null = () =
     if (custom) return custom
     if (url.pathname === '/api/admin/me') return json({}, 401)
     if (url.pathname === '/api/employee/me') return json({ employee: sari, csrf_token: 'csrf' })
-    if (url.pathname === '/api/employee/drivers') return json({ items: [{ id: 1, name: 'Budi', phone: '0812', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }] })
+    if (url.pathname === '/api/employee/drivers') return json({ items: [{ id: 1, name: 'Budi', phone: '0812', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X', linked: true }, { id: 2, name: 'Agus', phone: '0813', vehicle_type: 'Innova', vehicle_plate: 'B 2 X', linked: false }] })
     if (url.pathname === '/api/employee/destination-options/category') return json({ items: [{ id: 2, name: 'Rapat' }] })
     if (url.pathname === '/api/employee/divisions') return json({ items: [{ id: 1, name: 'SDM' }] })
     if (url.pathname === '/api/employee/bookings' && init?.method === 'POST') return json({ booking: adminBooking(9), warnings: [], telegram: null }, 201)
@@ -51,6 +51,14 @@ async function choose(label: string, option: string) {
   await userEvent.click(await screen.findByRole('combobox', { name: label }))
   await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${option}`) }))
 }
+
+it('shows a driver without Telegram as disabled', async () => {
+  stubApi()
+  renderAt('/pegawai/booking')
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Driver' }))
+  expect(await screen.findByRole('option', { name: /^Agus/ })).toHaveAttribute('aria-disabled', 'true')
+  expect(screen.getByRole('option', { name: /^Budi/ })).not.toHaveAttribute('aria-disabled', 'true')
+})
 
 it('sends anonymous visitors to login', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => json({}, 401)))
@@ -129,7 +137,7 @@ it('shows only own bookings in history with change and cancel on open ones', asy
   }) : null)
   renderAt('/pegawai/riwayat')
   const rows = (await screen.findAllByRole('row')).slice(1)
-  expect(within(rows[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Batalkan'])
+  expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan'])
   expect(within(rows[1]).getByText('Tidak ada aksi')).toBeInTheDocument()
 })
 
