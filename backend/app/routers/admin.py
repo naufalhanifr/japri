@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .. import auth
 from ..deps import client_ip, get_conn, get_now, get_settings, require_admin
@@ -11,6 +11,7 @@ from .telegram import admin_router as telegram_admin_router
 
 # Satu-satunya endpoint admin tanpa sesi. Jangan menaruh route lain di router ini.
 login_router = APIRouter(prefix="/api/admin")
+unified_login_router = APIRouter(prefix="/api")
 
 # Default tolak: semua route di router ini wajib sesi admin, dan request ubah data wajib CSRF.
 admin_router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_admin)])
@@ -26,8 +27,40 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class UnifiedLoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    identifier: str = Field(min_length=1, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class ProfilePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    display_name: str = Field(default=None, min_length=1, max_length=100)
+    email: str = Field(default=None, min_length=3, max_length=254)
+
+
+class PasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
 def _admin_body(identity):
     return {"id": identity.id, "email": identity.email, "display_name": identity.display_name}
+
+
+@unified_login_router.post("/login")
+def unified_login(body: UnifiedLoginIn, request: Request, response: Response, conn=Depends(get_conn),
+                  settings=Depends(get_settings), now=Depends(get_now)):
+    identity, token, csrf = auth.login(conn, settings, body.identifier, body.password,
+                                       client_ip(request, settings), request.headers.get("user-agent"), now)
+    response.set_cookie(auth.COOKIE_NAME, token, max_age=settings.session_ttl_minutes * 60, path="/",
+                        httponly=True, secure=settings.cookie_secure, samesite="lax")
+    response.headers["Cache-Control"] = "no-store"
+    account = (_admin_body(identity) if identity.role == "admin" else
+               {"id": identity.id, "npp": identity.npp, "display_name": identity.display_name,
+                "division_id": identity.division_id, "must_change_password": identity.must_change_password})
+    return {"role": identity.role, "account": account, "csrf_token": csrf}
 
 
 @login_router.post("/login")
@@ -40,7 +73,8 @@ def login(
     now=Depends(get_now),
 ):
     identity, token, csrf = auth.login(
-        conn, settings, body.email, body.password, client_ip(request, settings), request.headers.get("user-agent"), now
+        conn, settings, body.email, body.password, client_ip(request, settings), request.headers.get("user-agent"), now,
+        role="admin",
     )
     response.set_cookie(
         auth.COOKIE_NAME,
@@ -59,6 +93,18 @@ def login(
 def me(response: Response, session=Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
     return {"admin": _admin_body(session.admin), "csrf_token": session.csrf_token}
+
+
+@admin_router.patch("/profile")
+def update_profile(body: ProfilePatch, conn=Depends(get_conn), session=Depends(require_admin)):
+    return {"admin": auth.update_admin_profile(conn, session.admin.id, body.model_dump(exclude_unset=True))}
+
+
+@admin_router.post("/change-password", status_code=204)
+def change_password(body: PasswordIn, response: Response, conn=Depends(get_conn), settings=Depends(get_settings),
+                    session=Depends(require_admin)):
+    auth.change_admin_password(conn, session.admin.id, body.current_password, body.new_password)
+    response.delete_cookie(auth.COOKIE_NAME, path="/", httponly=True, secure=settings.cookie_secure, samesite="lax")
 
 
 @admin_router.post("/logout", status_code=204, response_class=Response)

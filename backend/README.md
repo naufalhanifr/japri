@@ -58,6 +58,8 @@ Batas laju akses tanpa login (SA 4.4, D10) dipasang di nginx oleh DevOps (`limit
 | `GET /api/admin/me` | sesi | 200 `{admin, csrf_token}`; 401 `unauthenticated` atau `session_expired` |
 | `POST /api/admin/logout` | sesi + `X-CSRF-Token` | 204; 403 `csrf_invalid` |
 
+Login baru memakai `POST /api/login` dengan `{identifier, password}`. `identifier` adalah email untuk admin atau NPP untuk pegawai; respons `{role, account, csrf_token}` dan cookie sesi. Route login lama tetap tersedia selama transisi. Pegawai baru tidak mempunyai email login; akun lama masih bisa memakai email melalui `/api/employee/login`. Profil: `PATCH /api/admin/profile`, `POST /api/admin/change-password`, `PATCH /api/employee/profile`, dan `POST /api/employee/change-password`. Semua perubahan bersesi wajib `X-CSRF-Token`.
+
 Semua route berikut juga wajib sesi, dan yang mengubah data wajib CSRF.
 
 | | Hasil |

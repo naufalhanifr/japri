@@ -129,8 +129,8 @@ def division_id(conn):
         "INSERT INTO destination_category (division_id, name) VALUES (?, 'Umum')", (division,)
     ).lastrowid
     employee = conn.execute(
-        "INSERT INTO admin (email, password_hash, display_name, role, division_id, created_at) "
-        "VALUES ('fixture@example.test', 'h', 'Maya', 'employee', ?, 'x')", (division,)
+        "INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
+        "VALUES ('fixture@example.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'Maya', 'employee', ?, 'x')", (division,)
     ).lastrowid
     return DivisionWithCategory(division, category, employee)
 

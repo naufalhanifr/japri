@@ -23,7 +23,7 @@ def verify_password(password_hash, password):
 
 
 def verify_dummy(password):
-    """Biaya hash yang sama untuk email tak dikenal, supaya waktu respons tidak membocorkan akun."""
+    """Biaya hash yang sama untuk identifier tak dikenal, supaya waktu respons tidak membocorkan akun."""
     global _dummy_hash
     if _dummy_hash is None:
         _dummy_hash = _hasher.hash(secrets.token_urlsafe(16))

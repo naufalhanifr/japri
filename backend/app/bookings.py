@@ -245,7 +245,8 @@ def get(conn, now, booking_id):
     return view(_get(conn, booking_id), now)
 
 
-def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size, newest_first=False):
+def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size, newest_first=False,
+              owner_employee_id=None):
     if day_to < day_from:
         raise _bad_request("invalid_range", "Tanggal akhir tidak boleh sebelum tanggal awal.", "to")
     if (day_to - day_from).days >= 366:
@@ -257,6 +258,9 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size,
     if driver_id is not None:
         where.append("b.driver_id = :driver_id")
         params["driver_id"] = driver_id
+    if owner_employee_id is not None:
+        where.append("b.requester_employee_id = :owner_employee_id")
+        params["owner_employee_id"] = owner_employee_id
     if statuses:
         where.append("(" + " OR ".join(_STATUS_SQL[s] for s in statuses) + ")")
     where_sql = " WHERE " + " AND ".join(where)

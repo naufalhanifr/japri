@@ -16,7 +16,8 @@ employee_router = APIRouter(prefix="/api/employee")
 
 class LoginIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    email: str = Field(min_length=1, max_length=254)
+    identifier: Optional[str] = Field(default=None, min_length=1, max_length=254)
+    email: Optional[str] = Field(default=None, min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=1024)
 
 
@@ -24,6 +25,12 @@ class PasswordIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str = Field(min_length=12, max_length=1024)
+
+
+class ProfilePatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    display_name: str = Field(default=None, min_length=1, max_length=100)
+    npp: str = Field(default=None, min_length=3, max_length=20)
 
 
 class EmployeeBookingIn(BaseModel):
@@ -55,15 +62,17 @@ class EmployeeBookingPatch(BaseModel):
 
 
 def _body(identity):
-    return {"id": identity.id, "email": identity.email, "display_name": identity.display_name,
+    return {"id": identity.id, "npp": identity.npp, "display_name": identity.display_name,
             "division_id": identity.division_id, "must_change_password": identity.must_change_password}
 
 
 @employee_router.post("/login")
 def login(body: LoginIn, request: Request, response: Response, conn=Depends(get_conn),
           settings=Depends(get_settings), now=Depends(get_now)):
+    if bool(body.identifier) == bool(body.email):
+        raise AppError(422, "validation_error", "Isi identifier atau email.")
     identity, token, csrf = auth.login(
-        conn, settings, body.email, body.password, client_ip(request, settings), request.headers.get("user-agent"),
+        conn, settings, body.identifier or body.email, body.password, client_ip(request, settings), request.headers.get("user-agent"),
         now, role="employee",
     )
     response.set_cookie(auth.COOKIE_NAME, token, max_age=settings.session_ttl_minutes * 60, path="/",
@@ -76,6 +85,11 @@ def login(body: LoginIn, request: Request, response: Response, conn=Depends(get_
 def me(response: Response, session=Depends(require_employee_ready)):
     response.headers["Cache-Control"] = "no-store"
     return {"employee": _body(session.admin), "csrf_token": session.csrf_token}
+
+
+@employee_router.patch("/profile")
+def update_profile(body: ProfilePatch, conn=Depends(get_conn), session=Depends(require_employee_ready)):
+    return {"employee": auth.update_employee(conn, session.admin.id, body.model_dump(exclude_unset=True))}
 
 
 @employee_router.post("/change-password", status_code=204)
@@ -103,7 +117,7 @@ def drivers(response: Response, conn=Depends(get_conn), session=Depends(require_
 
 
 def _employee_actor(session):
-    return Actor.admin(session.admin.id, f"pegawai:{session.admin.email}")
+    return Actor.admin(session.admin.id, f"pegawai:{session.admin.npp}")
 
 
 def _booking_view(data):
@@ -123,14 +137,6 @@ def list_options(kind: Literal["category", "location"], conn=Depends(get_conn),
     return destination_catalog.list_items(conn, kind, session.admin.division_id)
 
 
-@employee_router.post("/destination-options/{kind}", status_code=201)
-def create_option(kind: Literal["category", "location"], body: dict, conn=Depends(get_conn),
-                  session=Depends(require_employee_ready)):
-    if set(body) != {"name"} or not isinstance(body["name"], str):
-        raise AppError(422, "validation_error", "Nama pilihan tujuan wajib diisi.")
-    return destination_catalog.create(conn, kind, session.admin.division_id, body["name"])
-
-
 @employee_router.get("/bookings")
 def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optional[date] = None,
                   page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
@@ -140,7 +146,8 @@ def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optiona
     day = wib_date(now)
     bookings.check_date(from_ or day, "from")
     bookings.check_date(to or day, "to")
-    result = bookings.list_page(conn, now, from_ or day, to or day, None, None, page, page_size)
+    result = bookings.list_page(conn, now, from_ or day, to or day, None, None, page, page_size,
+                                owner_employee_id=session.admin.id)
     result["items"] = [_booking_view(item) for item in result["items"]]
     return result
 
@@ -148,7 +155,10 @@ def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optiona
 @employee_router.get("/bookings/{booking_id}")
 def get_booking(booking_id: int, conn=Depends(get_conn), now=Depends(get_now),
                 session=Depends(require_employee_ready)):
-    return _booking_view(bookings.get(conn, now, booking_id))
+    booking = bookings.get(conn, now, booking_id)
+    if booking["requester_employee_id"] != session.admin.id:
+        raise AppError(404, "not_found", "Booking tidak ditemukan.")
+    return _booking_view(booking)
 
 
 @employee_router.post("/bookings", status_code=201)

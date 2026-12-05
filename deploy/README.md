@@ -134,6 +134,8 @@ sudo ss -ltnp | grep 8010                                                       
 
 Apa pun pilihannya, `/api/telegram/webhook` tetap terbuka ke internet, karena Telegram yang memanggilnya. Pengamannya secret header.
 
+Sejak login gabungan `/api/login`, nginx tidak dapat mengetahui peran dari URL sebelum autentikasi. Opsi B tetap membatasi route admin lama, tetapi `/api/login` terbuka dengan batas 5 percobaan per menit per IP. Jika pembatasan IP untuk login admin wajib, gunakan opsi C; opsi B tidak memberi pembatasan itu pada login gabungan.
+
 | Opsi | Yang dibatasi ke IP kantor/VPN | Untung | Rugi |
 |---|---|---|---|
 | **A. Terbuka** | Tidak ada | Pegawai dan admin bisa akses dari mana saja, termasuk HP dengan data seluler. Tanpa setup tambahan | Halaman login admin bisa dicoba dari internet (dibatasi rate limit, kunci login, dan password ≥ 12 karakter). Nama pemesan, divisi, tujuan, dan catatan bisa dibaca siapa saja yang tahu alamatnya (`noindex` hanya mencegah mesin pencari) |
@@ -141,7 +143,7 @@ Apa pun pilihannya, `/api/telegram/webhook` tetap terbuka ke internet, karena Te
 | **C. Seluruh situs** | Semua kecuali webhook | Data booking tidak terlihat dari internet sama sekali | Pegawai di luar kantor atau di jaringan seluler tidak bisa melihat dashboard tanpa VPN. Kantor perlu IP tetap dan VPN untuk yang bekerja di luar |
 | **D. Server hanya di jaringan internal** | Server tidak punya alamat publik | Paling tertutup | Webhook Telegram tidak bisa masuk. Perlu ganti ke mode polling `getUpdates` (perubahan kode backend, task BE terpisah) atau tunnel. Tidak disarankan untuk MVP |
 
-**Rekomendasi: B**, jika kantor punya IP publik tetap. Pengguna utama dashboard adalah pegawai yang sering di luar kantor, jadi menutup dashboard (C) mengorbankan tujuan FR-6. Sebaliknya, admin hanya satu orang yang bekerja dari kantor. Jika kantor tidak punya IP tetap, pakai **A** dan dahulukan perbaikan SEC-1 (JAPRI-98). Pengguna juga perlu memastikan bahwa keputusan "boleh publik" (NFR-2, 2026-12-01) berlaku juga untuk orang di luar kantor, bukan hanya pegawai. Jika tidak, pilih C.
+Dengan login gabungan, **B tidak lagi membatasi percobaan login admin berdasarkan IP**. Pilih A bila akses seluler pegawai diperlukan, atau C bila semua login harus lewat kantor/VPN. Keputusan akses produksi harus ditetapkan sebelum rilis; batas laju dan penguncian login aplikasi tetap berlaku pada keduanya.
 
 Cara menerapkan B atau C: isi `/etc/nginx/japri-office.conf` dari `nginx/japri-office.conf`, lalu hapus tanda `#` di baris `include /etc/nginx/japri-office.conf;` pada location yang ditandai "pilihan B" atau "pilihan C" di `japri.conf`. Setelah itu jalankan `nginx -t && systemctl reload nginx`.
 

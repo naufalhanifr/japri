@@ -4,7 +4,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 # Satu-satunya route admin tanpa sesi, dan webhook yang dijaga secret header sendiri (langkah berikutnya).
-SESSION_EXEMPT = {("POST", "/api/admin/login"), ("POST", "/api/employee/login")}
+SESSION_EXEMPT = {("POST", "/api/login"), ("POST", "/api/admin/login"), ("POST", "/api/employee/login")}
 WEBHOOK_PATH = "/api/telegram/webhook"
 
 
@@ -34,6 +34,8 @@ def find_route_violations(client, csrf_token):
             extra = methods - {"GET"}
             if extra:
                 problems.append(f"route publik menerima metode selain GET: {sorted(extra)} {path}")
+            continue
+        if path == "/api/login":
             continue
         if not path.startswith(("/api/admin/", "/api/employee/")):
             problems.append(f"route di luar /api/public, /api/admin, /api/employee, dan webhook: {path}")

@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from io import BytesIO
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from app import migrate
 from conftest import booking_body, hdr, link_driver, make_driver
@@ -13,20 +13,20 @@ def test_manual_employee_password_change_and_role_guards(session, conn, division
     employee = TestClient(admin_client.app, base_url="https://testserver")
     created = admin_client.post(
         "/api/admin/employees", headers=hdr(admin_csrf), json={
-            "email": "  PEGAWAI@example.test ", "display_name": "Maya", "division_id": division_id,
+            "npp": "  MAYA-1 ", "display_name": "Maya", "division_id": division_id,
             "temporary_password": "sementara-aman-1234",
         },
     )
     assert created.status_code == 201
-    assert created.json() == {"id": 3, "email": "pegawai@example.test", "display_name": "Maya",
+    assert created.json() == {"id": 3, "npp": "MAYA-1", "display_name": "Maya",
                               "division_id": division_id, "must_change_password": True}
     assert "sementara-aman-1234" not in str(created.json())
     unauthenticated = employee.get("/api/employee/drivers")
     assert unauthenticated.status_code == 401 and unauthenticated.headers["cache-control"] == "no-store"
     assert admin_client.get("/api/employee/drivers").status_code == 403
-    assert employee.post("/api/admin/login", json={"email": "pegawai@example.test",
+    assert employee.post("/api/admin/login", json={"email": "maya-1",
                                                        "password": "sementara-aman-1234"}).status_code == 401
-    logged_in = employee.post("/api/employee/login", json={"email": "pegawai@example.test",
+    logged_in = employee.post("/api/employee/login", json={"identifier": "maya-1",
                                                             "password": "sementara-aman-1234"})
     assert logged_in.status_code == 200 and logged_in.json()["employee"]["must_change_password"] is True
     csrf = logged_in.json()["csrf_token"]
@@ -40,9 +40,9 @@ def test_manual_employee_password_change_and_role_guards(session, conn, division
     })
     assert changed.status_code == 204
     assert employee.get("/api/employee/me").status_code == 401
-    assert employee.post("/api/employee/login", json={"email": "pegawai@example.test",
+    assert employee.post("/api/employee/login", json={"identifier": "maya-1",
                                                           "password": "sementara-aman-1234"}).status_code == 401
-    logged_in = employee.post("/api/employee/login", json={"email": "pegawai@example.test",
+    logged_in = employee.post("/api/employee/login", json={"identifier": "maya-1",
                                                             "password": "sandi-baru-aman-1234"})
     assert logged_in.status_code == 200 and logged_in.json()["employee"]["must_change_password"] is False
     phones = employee.get("/api/employee/drivers")
@@ -51,21 +51,21 @@ def test_manual_employee_password_change_and_role_guards(session, conn, division
     assert "phone" not in str(employee.get("/api/public/drivers").json())
 
 
-def test_employee_creation_validates_division_and_duplicate_email(session, division_id):
+def test_employee_creation_validates_division_and_duplicate_npp(session, division_id):
     client, csrf = session
-    body = {"email": "maya@example.test", "display_name": "Maya", "division_id": division_id,
+    body = {"npp": "MAYA-1", "display_name": "Maya", "division_id": division_id,
             "temporary_password": "sementara-aman-1234"}
     assert client.post("/api/admin/employees", headers=hdr(csrf), json=body).status_code == 201
     duplicate = client.post("/api/admin/employees", headers=hdr(csrf), json=body)
-    assert duplicate.status_code == 409 and duplicate.json()["error"]["code"] == "email_exists"
+    assert duplicate.status_code == 409 and duplicate.json()["error"]["code"] == "npp_exists"
     invalid = client.post("/api/admin/employees", headers=hdr(csrf), json={**body, "division_id": 999})
     assert invalid.status_code == 422
 
 
 def test_employee_migration_down_blocks_account_loss(conn, division_id):
-    conn.execute("INSERT INTO admin (email, password_hash, display_name, role, division_id, created_at) "
-                 "VALUES ('e@x.test', 'h', 'E', 'employee', ?, 'x')", (division_id,))
-    assert migrate.down(conn) == [12]
+    conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
+                 "VALUES ('e@x.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'E', 'employee', ?, 'x')", (division_id,))
+    assert migrate.down(conn, steps=2) == [13, 12]
     with pytest.raises(Exception, match="down_ditolak_akun_pegawai_tersimpan"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 11
@@ -76,9 +76,9 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
     driver = make_driver(session)
     link_driver(conn, driver["id"])
     other_division = conn.execute("INSERT INTO division (name) VALUES ('Lain')").lastrowid
-    for email, div in (("maya@example.test", division_id), ("bima@example.test", other_division)):
+    for npp, div in (("MAYA-1", division_id), ("BIMA-1", other_division)):
         created = admin.post("/api/admin/employees", headers=hdr(admin_csrf), json={
-            "email": email, "display_name": email.split("@")[0].title(), "division_id": div,
+            "npp": npp, "display_name": npp.split("-")[0].title(), "division_id": div,
             "temporary_password": "sementara-aman-1234",
         })
         assert created.status_code == 201, created.text
@@ -86,14 +86,14 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
                           json={"division_id": division_id, "name": "Kreden"}).json()["id"]
     maya = TestClient(admin.app, base_url="https://testserver")
     bima = TestClient(admin.app, base_url="https://testserver")
-    for client, email in ((maya, "maya@example.test"), (bima, "bima@example.test")):
-        login = client.post("/api/employee/login", json={"email": email, "password": "sementara-aman-1234"})
+    for client, npp in ((maya, "MAYA-1"), (bima, "BIMA-1")):
+        login = client.post("/api/employee/login", json={"identifier": npp, "password": "sementara-aman-1234"})
         assert login.status_code == 200
         changed = client.post("/api/employee/change-password", headers=hdr(login.json()["csrf_token"]), json={
             "current_password": "sementara-aman-1234", "new_password": "sandi-baru-aman-1234",
         })
         assert changed.status_code == 204
-        relogin = client.post("/api/employee/login", json={"email": email, "password": "sandi-baru-aman-1234"})
+        relogin = client.post("/api/employee/login", json={"identifier": npp, "password": "sandi-baru-aman-1234"})
         assert relogin.status_code == 200
         client.csrf = relogin.json()["csrf_token"]
     assert maya.get("/api/employee/destination-options/category").json()["items"][0]["id"] == category
@@ -108,9 +108,9 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
     assert booked["requester_employee_id"] == 3
     booking_id = booked["id"]
     employee_detail = bima.get(f"/api/employee/bookings/{booking_id}")
-    assert employee_detail.status_code == 200 and employee_detail.headers["cache-control"] == "no-store"
+    assert employee_detail.status_code == 404 and employee_detail.headers["cache-control"] == "no-store"
     employee_list = bima.get("/api/employee/bookings")
-    assert employee_list.json()["total"] == 1 and employee_list.headers["cache-control"] == "no-store"
+    assert employee_list.json()["total"] == 0 and employee_list.headers["cache-control"] == "no-store"
     assert admin.get(f"/api/admin/bookings/{booking_id}").headers["cache-control"] == "no-store"
     assert admin.get("/api/admin/bookings").headers["cache-control"] == "no-store"
     assert bima.patch(f"/api/employee/bookings/{booking_id}", headers=hdr(bima.csrf),
@@ -120,7 +120,7 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
     assert maya.patch(f"/api/employee/bookings/{booking_id}", headers=hdr(maya.csrf),
                       json={"notes": "Milik sendiri"}).status_code == 200
     assert maya.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(maya.csrf)).status_code == 200
-    assert bima.get(f"/api/employee/bookings/{booking_id}").json()["status"] == "dibatalkan"
+    assert maya.get(f"/api/employee/bookings/{booking_id}").json()["status"] == "dibatalkan"
     body.update(start_time="09:00", end_time="11:00")
     running = maya.post("/api/employee/bookings", headers=hdr(maya.csrf), json=body)
     assert running.status_code == 201
@@ -149,8 +149,8 @@ def test_admin_booking_requires_employee_and_uses_employee_division(session, con
 
 
 def test_employee_booking_migration_down_preserves_requester(conn, division_id):
-    conn.execute("INSERT INTO admin (email, password_hash, display_name, role, division_id, created_at) "
-                 "VALUES ('e@x.test', 'h', 'E', 'employee', ?, 'x')", (division_id,))
+    conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
+                 "VALUES ('e@x.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'E', 'employee', ?, 'x')", (division_id,))
     employee_id = conn.execute("SELECT id FROM admin WHERE email = 'e@x.test'").fetchone()[0]
     assert "requester_employee_id" in [r[1] for r in conn.execute("PRAGMA table_info(booking)")]
     driver_id = conn.execute(
@@ -162,14 +162,14 @@ def test_employee_booking_migration_down_preserves_requester(conn, division_id):
                  "VALUES (?, 'E', ?, 'Tujuan', 'per_jam', '2026-12-03T00:00:00Z', 'pending', ?, 'x', 'x', ?)",
                  (driver_id, division_id, employee_id, employee_id))
     with pytest.raises(Exception, match="down_ditolak_pemesan_pegawai_tersimpan"):
-        migrate.down(conn)
+        migrate.down(conn, steps=2)
     assert migrate.current_version(conn) == 12
 
 
 def _xlsx(*rows):
     workbook = Workbook()
     sheet = workbook.active
-    sheet.append(("email", "nama", "divisi", "kata sandi sementara"))
+    sheet.append(("npp", "nama", "divisi", "kata sandi sementara"))
     for row in rows:
         sheet.append(row)
     output = BytesIO()
@@ -181,25 +181,27 @@ def test_employee_import_is_atomic_and_hides_password(session, conn, division_id
     client, csrf = session
     template = client.get("/api/admin/employees/import-template")
     assert template.status_code == 200 and template.content.startswith(b"PK")
+    sheet = load_workbook(BytesIO(template.content), read_only=True).active
+    assert tuple(cell.value for cell in sheet[1]) == ("npp", "nama", "divisi", "kata sandi sementara")
     password = "sementara-rahasia-1234"
     bad = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
-        ("maya@example.test", "Maya", "Operasional", password),
-        ("maya@example.test", "Maya Dua", "Operasional", password),
+        ("MAYA-1", "Maya", "Operasional", password),
+        ("maya-1", "Maya Dua", "Operasional", password),
     ))
     assert bad.status_code == 422 and bad.json()["error"]["details"][0]["row"] == 3
     assert password not in bad.text
-    assert conn.execute("SELECT COUNT(*) FROM admin WHERE email = 'maya@example.test'").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM admin WHERE npp = 'MAYA-1'").fetchone()[0] == 0
     good = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
-        ("maya@example.test", "Maya", "Operasional", password),
-        ("bima@example.test", "Bima", "Operasional", "sementara-lain-1234"),
+        ("MAYA-1", "Maya", "Operasional", password),
+        ("BIMA-1", "Bima", "Operasional", "sementara-lain-1234"),
     ))
     assert good.status_code == 200 and good.json() == {"created": 2}
     assert password not in good.text
-    rows = conn.execute("SELECT password_hash, must_change_password FROM admin WHERE email IN ('maya@example.test', 'bima@example.test')").fetchall()
+    rows = conn.execute("SELECT password_hash, must_change_password FROM admin WHERE npp IN ('MAYA-1', 'BIMA-1')").fetchall()
     assert len(rows) == 2 and all(password not in row["password_hash"] and row["must_change_password"] for row in rows)
     conflict = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
-        ("baru@example.test", "Baru", "Operasional", password),
-        ("maya@example.test", "Maya", "Operasional", password),
+        ("BARU-1", "Baru", "Operasional", password),
+        ("MAYA-1", "Maya", "Operasional", password),
     ))
     assert conflict.status_code == 422 and conflict.json()["error"]["details"][0]["row"] == 3
-    assert conn.execute("SELECT COUNT(*) FROM admin WHERE email = 'baru@example.test'").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM admin WHERE npp = 'BARU-1'").fetchone()[0] == 0

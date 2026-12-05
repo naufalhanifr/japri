@@ -53,8 +53,8 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
     other_category = option(session, "category", division_id, "Rapat")
     second_division = conn.execute("INSERT INTO division (name) VALUES ('Divisi B')").lastrowid
     second_category = option(session, "category", second_division, "Kreden")
-    second_employee = conn.execute("INSERT INTO admin (email, password_hash, display_name, role, division_id, created_at) "
-                                   "VALUES ('other@example.test', 'h', 'Lain', 'employee', ?, 'x')", (second_division,)).lastrowid
+    second_employee = conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
+                                   "VALUES ('other@example.test', 'OTHER-1', 'h', 'Lain', 'employee', ?, 'x')", (second_division,)).lastrowid
 
     def make(day, cat=category, div=division_id, start="14:00", end="15:00"):
         payload = booking_body(
@@ -89,7 +89,7 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
 
 
 def test_catalog_migration_rollback_preserves_options(conn):
-    assert migrate.down(conn, steps=2) == [12, 11]
+    assert migrate.down(conn, steps=3) == [13, 12, 11]
     division = conn.execute("INSERT INTO division (name) VALUES ('Uji')").lastrowid
     conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Kreden')", (division,))
     with pytest.raises(Exception, match="down_ditolak_katalog_tujuan_terpakai"):
@@ -121,7 +121,7 @@ def test_admin_manages_options_without_changing_booking_history(session, conn, d
     assert denied.status_code == 422 and denied.json()["error"]["code"] == "destination_option_invalid"
     conn.execute("UPDATE booking SET requester_employee_id = NULL WHERE id = ?", (booking_id,))
     with pytest.raises(Exception, match="down_ditolak_pilihan_nonaktif"):
-        migrate.down(conn)
+        migrate.down(conn, steps=2)
 
 
 def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, clock, notifier, division_id):
