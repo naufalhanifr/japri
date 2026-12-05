@@ -3,12 +3,12 @@ from zipfile import BadZipFile, ZipFile
 
 from openpyxl import Workbook, load_workbook
 
-from . import auth
+from . import audit, auth
 from .db import transaction
 from .errors import AppError
 from .timeutil import to_db
 
-HEADERS = ("email", "nama", "divisi", "kata sandi sementara")
+HEADERS = ("npp", "nama", "divisi", "kata sandi sementara")
 MAX_BYTES = 2_000_000
 MAX_ROWS = 1000
 MAX_UNCOMPRESSED = 10_000_000
@@ -54,19 +54,19 @@ def parse(data, divisions):
                 continue
             if any(not isinstance(value, str) or not value.strip() for value in values):
                 _invalid(number, "import_row_invalid", "Semua kolom pegawai wajib diisi sebagai teks.")
-            email, name, division_name = (value.strip() for value in values[:3])
+            npp, name, division_name = (value.strip() for value in values[:3])
             password = values[3]
             division_id = divisions.get(division_name.casefold())
             if division_id is None:
                 _invalid(number, "division_invalid", "Divisi tidak ditemukan atau tidak aktif.")
             try:
-                email, name, password_hash = auth.prepare_employee(email, name, password)
+                npp, name, password_hash = auth.prepare_employee(npp, name, password)
             except AppError as exc:
                 _invalid(number, exc.code, exc.message)
-            if email in seen:
-                _invalid(number, "email_exists", "Email duplikat dalam file.")
-            seen.add(email)
-            result.append((number, email, name, division_id, password_hash))
+            if npp in seen:
+                _invalid(number, "npp_exists", "NPP duplikat dalam file.")
+            seen.add(npp)
+            result.append((number, npp, name, division_id, password_hash))
         if not result:
             _invalid(2, "import_row_invalid", "File tidak berisi pegawai.")
         return result
@@ -74,18 +74,20 @@ def parse(data, divisions):
         workbook.close()
 
 
-def import_file(conn, data, now):
+def import_file(conn, data, now, actor):
     divisions = {row["name"].casefold(): row["id"] for row in conn.execute(
         "SELECT id, name FROM division WHERE is_active = 1"
     )}
     rows = parse(data, divisions)
     with transaction(conn):
-        for number, email, name, division_id, password_hash in rows:
-            if conn.execute("SELECT 1 FROM admin WHERE email = ?", (email,)).fetchone():
-                _invalid(number, "email_exists", "Email sudah terdaftar.")
-            conn.execute(
-                "INSERT INTO admin (email, password_hash, display_name, role, division_id, must_change_password, created_at) "
-                "VALUES (?, ?, ?, 'employee', ?, 1, ?)",
-                (email, password_hash, name, division_id, to_db(now)),
+        for number, npp, name, division_id, password_hash in rows:
+            if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE", (npp,)).fetchone():
+                _invalid(number, "npp_exists", "NPP sudah terdaftar.")
+            cur = conn.execute(
+                "INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, must_change_password, created_at) "
+                "VALUES (?, ?, ?, ?, 'employee', ?, 1, ?)",
+                (auth.employee_internal_email(), npp, password_hash, name, division_id, to_db(now)),
             )
+            audit.write(conn, actor=actor, entity_type="account", entity_id=cur.lastrowid, action="create", now=now,
+                        after={"npp": npp, "display_name": name, "division_id": division_id, "is_active": True})
     return {"created": len(rows)}

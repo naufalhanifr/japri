@@ -7,12 +7,13 @@ from .errors import AppError
 TABLES = {"category": "destination_category", "location": "destination_location"}
 
 
-def list_items(conn, kind, division_id):
+def list_items(conn, kind, division_id, include_inactive=False):
     divisions.require_active(conn, division_id)
     rows = conn.execute(
-        f"SELECT id, name FROM {TABLES[kind]} WHERE division_id = ? AND is_active = 1 ORDER BY name, id", (division_id,)
+        f"SELECT id, name, is_active FROM {TABLES[kind]} WHERE division_id = ? AND (is_active = 1 OR ?) ORDER BY name, id",
+        (division_id, int(include_inactive))
     ).fetchall()
-    return {"items": [{"id": row["id"], "name": row["name"]} for row in rows]}
+    return {"items": [{"id": row["id"], "name": row["name"], "is_active": bool(row["is_active"])} for row in rows]}
 
 
 def create(conn, kind, division_id, name):
@@ -44,6 +45,13 @@ def update(conn, kind, option_id, changes):
     except sqlite3.IntegrityError:
         raise AppError(409, "destination_option_exists", "Pilihan tujuan sudah ada di divisi ini.") from None
     return {"id": option_id, "name": name, "division_id": row["division_id"], "is_active": active}
+
+
+def delete_category(conn, option_id):
+    row = conn.execute("SELECT id FROM destination_category WHERE id = ?", (option_id,)).fetchone()
+    if row is None:
+        raise AppError(404, "not_found", "Kategori tujuan tidak ditemukan.")
+    conn.execute("UPDATE destination_category SET is_active = 0 WHERE id = ?", (option_id,))
 
 
 def require_same_division(conn, kind, option_id, division_id, *, allow_inactive=False):

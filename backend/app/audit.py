@@ -23,6 +23,10 @@ class Actor:
         return cls("admin", label, admin_id=admin_id)
 
     @classmethod
+    def employee(cls, employee_id, label):
+        return cls("employee", label, admin_id=employee_id)
+
+    @classmethod
     def driver(cls, driver_id, label):
         return cls("driver", label, driver_id=driver_id)
 
