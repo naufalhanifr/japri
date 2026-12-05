@@ -17,36 +17,28 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 ## Acuan dokumen
 
 - Semua dokumen proyek ada di vault Obsidian `/Users/admin/Work/Evora Studio/Knowledge/Projects/Japri/`, bukan di repo. Jangan membuat folder `docs/` atau dokumen proyek baru di repo. Indeksnya `Japri.md`.
-- Setiap session diawali dengan membaca dokumen vault yang relevan dan membandingkannya dengan kode. Jika ada yang tidak sesuai, laporkan dan minta konfirmasi pengguna dulu, baru ubah dokumennya.
+- Baca hanya dokumen dan bagian vault yang relevan dengan tugas. Untuk perubahan kode, bandingkan bagian terkait dengan implementasi; jangan membaca seluruh dokumen tanpa kebutuhan. Jika ditemukan konflik, laporkan dan minta konfirmasi sebelum mengubah dokumen.
 - `01. PRD.md` adalah dokumen sumber. Istilah peran, ID G, FR, dan NFR di dokumen lain harus sama dengan PRD. `02. ARD.md`, `03. API Documentation.md`, `04. Database Schema.md`, `05. Design System.md`, dan `07. Sistem Visual MVP.md` mengikuti PRD. Dokumen pendukung (UX, copy, analisis, security, debug, rilis) disimpan di `Lampiran/`.
 - `templates/` hanya berisi kerangka dokumen. `templates/commit.md` adalah panduan format commit.
 
-## Peran Project Manager
+## Skill sesuai kebutuhan
 
-Saat session berperan sebagai Project Manager, ikuti aturan di `.Codex/agents/project-manager.md`: hanya mengelola Jira dan mendelegasikan semua pekerjaan ke agent sesuai label task, tanpa menyentuh file repo apa pun.
-
-## Skill per kasus
-
-Skill berikut ada di `.Codex/skills/`. Sebelum mulai bekerja, muat skill yang sesuai dengan kasusnya lewat tool Skill, jangan menunggu pemilihan otomatis. Satu tugas bisa masuk beberapa kasus sekaligus; muat skill dari semua kasus yang berlaku. Kalau pengguna meminta lain di session itu, ikuti permintaan pengguna. Sumber dan prasyarat tiap skill ada di `.Codex/skills/SOURCES.md`.
+Selain `ponytail` ultra dan `ultracave`, skill bersifat opsional kecuali untuk tugas UI. Pilih skill tambahan hanya jika panduannya dibutuhkan untuk menyelesaikan tugas; jangan memuat beberapa skill yang mengulang aturan sama. Ikuti pilihan pengguna bila berbeda.
 
 ### Selalu, pada setiap session
 
-- Gunakan `ponytail` level `full` dan `ultracave` sejak awal session. `ultracave` menggantikan `caveman` sebagai mode ringkas default. Keduanya tetap aktif sampai pengguna mengatakan "stop ponytail", "stop caveman", atau "normal mode".
+- Gunakan hanya `ponytail` level `ultra` dan `ultracave` sejak awal session. Keduanya tetap aktif sampai pengguna mengatakan "stop ponytail", "stop caveman", atau "normal mode".
 
-### Selalu, untuk setiap tugas kode
+### Tugas yang menyentuh codebase
 
-- `karpathy-guidelines` dan `ponytail`.
-- `antislop-code` saat menulis atau mengubah komentar kode.
-
-### Graphify otomatis, setiap session
-
-- Jalankan Graphify dari root repo pada awal setiap session. Jika `graphify-out/graph.json` belum ada, jalankan `backend/.venv/bin/graphify . --code-only --no-viz`; jika sudah ada, jalankan `backend/.venv/bin/graphify update .`.
-- Gunakan graph yang ada untuk pertanyaan tentang codebase, arsitektur, relasi file, atau konten proyek. `graphify-out/` adalah artefak lokal yang tidak di-commit.
+- Saat tugas menyentuh kode, konfigurasi, atau relasi codebase, jalankan Graphify dari root repo. Jika `graphify-out/graph.json` belum ada, jalankan `backend/.venv/bin/graphify . --code-only --no-viz`; jika sudah ada, jalankan `backend/.venv/bin/graphify update .`.
+- Untuk pertanyaan codebase, arsitektur, relasi file, atau alur kode, gunakan graph yang tersedia. `graphify-out/` adalah artefak lokal yang tidak di-commit.
+- Gunakan skill lain hanya jika tugas membutuhkannya; jangan memuat skill yang tidak relevan. Tidak ada skill wajib untuk semua tugas kode.
 
 ### Memahami codebase
 
-- `caveman-explore` untuk orientasi awal atau pencarian lintas banyak file.
-- `cavecrew` untuk memutuskan delegasi ke agent `cavecrew-investigator`, `cavecrew-builder`, atau `cavecrew-reviewer`.
+- `caveman-explore` untuk orientasi awal atau pencarian lintas banyak file jika membantu.
+- Kerjakan langsung secara default. Delegasikan hanya subtugas independen dengan hasil dan batas jelas, atau jika pengguna meminta. Hindari eksplorasi duplikat dan koordinasi rutin. Jika hasil sudah benar dan terverifikasi, berhenti.
 
 ### Fitur baru
 
@@ -83,12 +75,8 @@ Skill berikut ada di `.Codex/skills/`. Sebelum mulai bekerja, muat skill yang se
 
 ### UI dan frontend
 
-- `antislop`, `antislop-ui`, dan `ui-ux-pro-max`.
-  - `antislop` selalu memakai mode **during** di repo ini, sumbernya aturan di AGENTS.md ini. Jangan tanya mode lagi.
-- `antislop-layoutmobile` untuk layout yang harus responsif dari ponsel ke desktop.
-- `antislop-human` untuk kontras, keyboard, fokus, dan state interaksi.
-- `ui-styling` untuk styling Tailwind dan komponen.
-- `shadcn` jika proyek memakai shadcn/ui (ada `components.json`).
+- Untuk tugas UI (mendesain, membangun, mengubah, atau mereview antarmuka), wajib gunakan `antislop` dan `ui-ux-pro-max`. `antislop` memakai mode **during**; jangan tanya mode lagi.
+- Muat skill UI lain hanya bila kebutuhan spesifik tugas tidak tercakup oleh dua skill wajib tersebut.
 
 ### Teks antarmuka dan copywriting
 
