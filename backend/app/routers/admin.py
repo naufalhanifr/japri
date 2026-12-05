@@ -3,10 +3,10 @@ from pydantic import BaseModel, Field
 
 from .. import auth
 from ..deps import client_ip, get_conn, get_now, get_settings, require_admin
+from .admin_employees import admin_router as employees_admin_router
 from .bookings import router as bookings_router
 from .drivers import router as drivers_router
 from .destination_catalog import router as destination_catalog_router
-from .employees import admin_router as employees_admin_router
 from .telegram import admin_router as telegram_admin_router
 
 # Satu-satunya endpoint admin tanpa sesi. Jangan menaruh route lain di router ini.
