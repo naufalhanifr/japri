@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fetchAdminMe, fetchEmployeeMe, loginAdmin, loginEmployee, logoutAdmin, logoutEmployee, changeEmployeePassword, setCsrfToken, setSessionLostHandler } from '../api/admin'
+import { fetchAdminMe, loginAdmin, logoutAdmin } from '../api/admin'
+import { fetchEmployeeMe, loginEmployee, logoutEmployee, changeEmployeePassword } from '../api/employee'
+import { setCsrfToken, setSessionLostHandler } from '../api/session'
 import { isAbortError } from '../api/client'
 import type { AdminProfile, EmployeeProfile } from '../api/types'
 

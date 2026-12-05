@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, isAbortError } from '../api/client'
+import { ApiError, isAbortError, toApiError } from '../api/client'
 import { fetchDashboard } from '../api/public'
 import type { DashboardData } from '../api/types'
 import { POLL_INTERVAL_MS } from '../config'
@@ -11,10 +11,6 @@ export type DashboardState =
   | { status: 'ready'; data: DashboardData; stale: ApiError | null }
 
 const LOADING: DashboardState = { status: 'loading' }
-
-export function toApiError(error: unknown): ApiError {
-  return error instanceof ApiError ? error : new ApiError('network', 'Tidak bisa terhubung ke server.')
-}
 
 interface Options {
   intervalMs?: number

@@ -67,6 +67,7 @@ it('submits a booking without letting the client choose the requester or divisio
   await userEvent.click(screen.getByRole('button', { name: 'Simpan booking' }))
   await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/employee/bookings', expect.objectContaining({ method: 'POST', body: expect.any(String) })))
   const request = fetcher.mock.calls.find(([path, init]) => String(path) === '/api/employee/bookings' && init?.method === 'POST')!
+  expect((request[1]?.headers as Record<string, string>)['X-CSRF-Token']).toBe('csrf')
   const body = JSON.parse(String(request[1]?.body))
   expect(body).toMatchObject({ driver_id: 1, category_id: 2, location_id: 3, schedule_type: 'full_day' })
   expect(body).not.toHaveProperty('division_id')

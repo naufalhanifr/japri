@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { adminRequest, fetchAdminMe, loginAdmin, logoutAdmin, setCsrfToken, setSessionLostHandler } from './admin'
+import { fetchAdminMe, loginAdmin, logoutAdmin } from './admin'
+import { sessionRequest, setCsrfToken, setSessionLostHandler } from './session'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers })
@@ -21,20 +22,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('adminRequest', () => {
+describe('sessionRequest', () => {
   it('sends the CSRF token from login on POST and PATCH but not GET', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ admin, csrf_token: 'tok-1' })))
     await loginAdmin('admin@contoh.id', 'rahasia')
     expect(lastInit().headers['X-CSRF-Token']).toBeUndefined()
 
     vi.stubGlobal('fetch', vi.fn(async () => json({})))
-    await adminRequest('/api/admin/x', { method: 'POST', body: { a: 1 } })
+    await sessionRequest('/api/admin/x', { method: 'POST', body: { a: 1 } })
     expect(lastInit().headers['X-CSRF-Token']).toBe('tok-1')
     expect(lastInit().credentials).toBe('same-origin')
     expect(lastInit().body).toBe('{"a":1}')
-    await adminRequest('/api/admin/x', { method: 'PATCH', body: {} })
+    await sessionRequest('/api/admin/x', { method: 'PATCH', body: {} })
     expect(lastInit().headers['X-CSRF-Token']).toBe('tok-1')
-    await adminRequest('/api/admin/x')
+    await sessionRequest('/api/admin/x')
     expect(lastInit().headers['X-CSRF-Token']).toBeUndefined()
   })
 
@@ -42,19 +43,19 @@ describe('adminRequest', () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ admin, csrf_token: 'tok-me' })))
     await expect(fetchAdminMe(new AbortController().signal)).resolves.toEqual(admin)
     vi.stubGlobal('fetch', vi.fn(async () => json({})))
-    await adminRequest('/api/admin/x', { method: 'POST' })
+    await sessionRequest('/api/admin/x', { method: 'POST' })
     expect(lastInit().headers['X-CSRF-Token']).toBe('tok-me')
   })
 
   it('reports a lost session on 401 from an admin endpoint', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => err(401, 'session_expired')))
-    await expect(adminRequest('/api/admin/drivers')).rejects.toMatchObject({ kind: 'unauthenticated' })
+    await expect(sessionRequest('/api/admin/drivers')).rejects.toMatchObject({ kind: 'unauthenticated' })
     expect(lost).toHaveBeenCalledTimes(1)
   })
 
   it('maps 403 csrf_invalid without reporting a lost session', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => err(403, 'csrf_invalid')))
-    await expect(adminRequest('/api/admin/x', { method: 'POST' })).rejects.toMatchObject({ kind: 'csrf' })
+    await expect(sessionRequest('/api/admin/x', { method: 'POST' })).rejects.toMatchObject({ kind: 'csrf' })
     expect(lost).not.toHaveBeenCalled()
   })
 })
@@ -85,7 +86,7 @@ describe('login, me, logout', () => {
     expect(lastInit().method).toBe('POST')
     expect(lastInit().headers['X-CSRF-Token']).toBe('tok-2')
     vi.stubGlobal('fetch', vi.fn(async () => json({})))
-    await adminRequest('/api/admin/x', { method: 'POST' })
+    await sessionRequest('/api/admin/x', { method: 'POST' })
     expect(lastInit().headers['X-CSRF-Token']).toBeUndefined()
   })
 

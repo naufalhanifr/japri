@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { employeeRequest, type DestinationOption } from '../api/admin'
+import type { DestinationOption } from '../api/admin'
+import { employeeRequest } from '../api/employee'
 import { ApiError } from '../api/client'
 import type { AdminBooking, AdminBookingsPage } from '../api/types'
 import { useAuth } from '../auth/AuthContext'

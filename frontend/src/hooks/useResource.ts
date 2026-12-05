@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError, isAbortError } from '../api/client'
-import { toApiError } from './useDashboard'
+import { ApiError, isAbortError, toApiError } from '../api/client'
 
 export type ResourceState<T> =
   | { status: 'loading' }

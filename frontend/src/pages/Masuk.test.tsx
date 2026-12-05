@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminRequest, setCsrfToken } from '../api/admin'
+import { sessionRequest, setCsrfToken } from '../api/session'
 import { App } from '../App'
 import { dashboard } from '../test-fixtures'
 
@@ -297,7 +297,7 @@ describe('S12 Sesi berakhir', () => {
 
     server.sessionActive = false
     await act(async () => {
-      await adminRequest('/api/admin/drivers').catch(() => {})
+      await sessionRequest('/api/admin/drivers').catch(() => {})
     })
     const dialog = await screen.findByRole('dialog', { name: 'Sesi Berakhir' })
     expect(dialog).toBeInTheDocument()
@@ -319,7 +319,7 @@ describe('S12 Sesi berakhir', () => {
     renderApp('/')
     await screen.findByRole('link', { name: 'Login' })
     await act(async () => {
-      await adminRequest('/api/admin/drivers').catch(() => {})
+      await sessionRequest('/api/admin/drivers').catch(() => {})
     })
     expect(screen.queryByRole('dialog', { name: 'Sesi Berakhir' })).not.toBeInTheDocument()
   })
@@ -330,7 +330,7 @@ describe('S12 Sesi berakhir', () => {
     await screen.findByRole('heading', { name: 'Booking' })
     server.sessionActive = false
     await act(async () => {
-      await adminRequest('/api/admin/bookings').catch(() => {})
+      await sessionRequest('/api/admin/bookings').catch(() => {})
     })
     expect(await screen.findByRole('dialog', { name: 'Sesi Berakhir' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()

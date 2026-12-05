@@ -22,6 +22,10 @@ export class ApiError extends Error {
   }
 }
 
+export function toApiError(error: unknown): ApiError {
+  return error instanceof ApiError ? error : new ApiError('network', 'Tidak bisa terhubung ke server.')
+}
+
 export function isAbortError(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
 }
