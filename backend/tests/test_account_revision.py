@@ -154,13 +154,13 @@ def test_npp_migration_preserves_old_rows_and_guards_rollback(tmp_path):
                  "start_at, status, created_by_admin_id, created_at, updated_at) VALUES (?, 'Lama', ?, ?, 'Kantor', 'per_jam', "
                  "'2026-12-01T00:00:00Z', 'pending', 1, 'x', 'x')", (driver_id, employee_id, division_id))
     old_booking = tuple(conn.execute("SELECT * FROM booking").fetchone())
-    assert migrate.up(conn) == [13]
+    assert migrate.up(conn, target=13) == [13]
     assert conn.execute("SELECT npp FROM admin WHERE id = ?", (employee_id,)).fetchone()[0] == f"LEGACY-{employee_id}"
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert migrate.down(conn) == [13]
     assert tuple(conn.execute("SELECT * FROM booking").fetchone()) == old_booking
-    assert migrate.up(conn) == [13]
+    assert migrate.up(conn, target=13) == [13]
     conn.execute("UPDATE admin SET npp = 'RESMI-1' WHERE id = ?", (employee_id,))
     with pytest.raises(Exception, match="UNIQUE"):
         conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "

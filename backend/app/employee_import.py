@@ -3,7 +3,7 @@ from zipfile import BadZipFile, ZipFile
 
 from openpyxl import Workbook, load_workbook
 
-from . import auth
+from . import audit, auth
 from .db import transaction
 from .errors import AppError
 from .timeutil import to_db
@@ -74,7 +74,7 @@ def parse(data, divisions):
         workbook.close()
 
 
-def import_file(conn, data, now):
+def import_file(conn, data, now, actor):
     divisions = {row["name"].casefold(): row["id"] for row in conn.execute(
         "SELECT id, name FROM division WHERE is_active = 1"
     )}
@@ -83,9 +83,11 @@ def import_file(conn, data, now):
         for number, npp, name, division_id, password_hash in rows:
             if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE", (npp,)).fetchone():
                 _invalid(number, "npp_exists", "NPP sudah terdaftar.")
-            conn.execute(
+            cur = conn.execute(
                 "INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, must_change_password, created_at) "
                 "VALUES (?, ?, ?, ?, 'employee', ?, 1, ?)",
                 (auth.employee_internal_email(), npp, password_hash, name, division_id, to_db(now)),
             )
+            audit.write(conn, actor=actor, entity_type="account", entity_id=cur.lastrowid, action="create", now=now,
+                        after={"npp": npp, "display_name": name, "division_id": division_id, "is_active": True})
     return {"created": len(rows)}

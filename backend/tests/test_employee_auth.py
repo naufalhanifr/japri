@@ -65,7 +65,7 @@ def test_employee_creation_validates_division_and_duplicate_npp(session, divisio
 def test_employee_migration_down_blocks_account_loss(conn, division_id):
     conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
                  "VALUES ('e@x.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'E', 'employee', ?, 'x')", (division_id,))
-    assert migrate.down(conn, steps=2) == [13, 12]
+    assert migrate.down(conn, steps=3) == [14, 13, 12]
     with pytest.raises(Exception, match="down_ditolak_akun_pegawai_tersimpan"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 11
@@ -162,7 +162,7 @@ def test_employee_booking_migration_down_preserves_requester(conn, division_id):
                  "VALUES (?, 'E', ?, 'Tujuan', 'per_jam', '2026-12-03T00:00:00Z', 'pending', ?, 'x', 'x', ?)",
                  (driver_id, division_id, employee_id, employee_id))
     with pytest.raises(Exception, match="down_ditolak_pemesan_pegawai_tersimpan"):
-        migrate.down(conn, steps=2)
+        migrate.down(conn, steps=3)
     assert migrate.current_version(conn) == 12
 
 
@@ -191,6 +191,7 @@ def test_employee_import_is_atomic_and_hides_password(session, conn, division_id
     assert bad.status_code == 422 and bad.json()["error"]["details"][0]["row"] == 3
     assert password not in bad.text
     assert conn.execute("SELECT COUNT(*) FROM admin WHERE npp = 'MAYA-1'").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'account'").fetchone()[0] == 0
     good = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
         ("MAYA-1", "Maya", "Operasional", password),
         ("BIMA-1", "Bima", "Operasional", "sementara-lain-1234"),
@@ -199,9 +200,14 @@ def test_employee_import_is_atomic_and_hides_password(session, conn, division_id
     assert password not in good.text
     rows = conn.execute("SELECT password_hash, must_change_password FROM admin WHERE npp IN ('MAYA-1', 'BIMA-1')").fetchall()
     assert len(rows) == 2 and all(password not in row["password_hash"] and row["must_change_password"] for row in rows)
+    audit_rows = conn.execute("SELECT actor_admin_id, entity_id, action, after_json FROM audit_log "
+                              "WHERE entity_type = 'account' ORDER BY id").fetchall()
+    assert len(audit_rows) == 2 and all(row["actor_admin_id"] == 1 and row["action"] == "create"
+                                        and password not in row["after_json"] for row in audit_rows)
     conflict = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
         ("BARU-1", "Baru", "Operasional", password),
         ("MAYA-1", "Maya", "Operasional", password),
     ))
     assert conflict.status_code == 422 and conflict.json()["error"]["details"][0]["row"] == 3
     assert conn.execute("SELECT COUNT(*) FROM admin WHERE npp = 'BARU-1'").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE entity_type = 'account'").fetchone()[0] == 2

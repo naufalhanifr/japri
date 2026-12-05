@@ -5,7 +5,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
-from . import security
+from . import audit, security
 from .db import transaction
 from .errors import AppError
 from .timeutil import from_db, to_db
@@ -81,7 +81,7 @@ def prepare_employee(npp, display_name, password):
     return npp, display_name, password_hash
 
 
-def create_employee(conn, npp, display_name, password, division_id, now):
+def create_employee(conn, npp, display_name, password, division_id, now, actor):
     from . import divisions
 
     npp, display_name, password_hash = prepare_employee(npp, display_name, password)
@@ -94,11 +94,13 @@ def create_employee(conn, npp, display_name, password, division_id, now):
             "VALUES (?, ?, ?, ?, 'employee', ?, 1, ?)",
             (employee_internal_email(), npp, password_hash, display_name, division_id, to_db(now)),
         )
+        audit.write(conn, actor=actor, entity_type="account", entity_id=cur.lastrowid, action="create", now=now,
+                    after={"npp": npp, "display_name": display_name, "division_id": division_id, "is_active": True})
     return {"id": cur.lastrowid, "npp": npp, "display_name": display_name, "division_id": division_id,
             "must_change_password": True}
 
 
-def change_employee_password(conn, employee_id, current_password, new_password):
+def change_employee_password(conn, employee_id, current_password, new_password, actor, now):
     try:
         security.validate_new_password(new_password)
     except ValueError as exc:
@@ -113,9 +115,11 @@ def change_employee_password(conn, employee_id, current_password, new_password):
         conn.execute("UPDATE admin SET password_hash = ?, must_change_password = 0 WHERE id = ?",
                      (security.hash_password(new_password), employee_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (employee_id,))
+        audit.write(conn, actor=actor, entity_type="account", entity_id=employee_id,
+                    action="change_password", now=now, fields=[])
 
 
-def update_employee(conn, employee_id, changes):
+def update_employee(conn, employee_id, changes, actor, now):
     from . import divisions
 
     with transaction(conn):
@@ -133,15 +137,21 @@ def update_employee(conn, employee_id, changes):
         if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND id != ?", (npp, employee_id)).fetchone():
             raise AppError(409, "npp_exists", "NPP sudah terdaftar.")
         active = changes.get("is_active", bool(row["is_active"]))
+        before = {"npp": row["npp"], "display_name": row["display_name"],
+                  "division_id": row["division_id"], "is_active": bool(row["is_active"])}
+        after = {"npp": npp, "display_name": name, "division_id": division_id, "is_active": bool(active)}
         conn.execute("UPDATE admin SET npp = ?, display_name = ?, division_id = ?, is_active = ? WHERE id = ?",
                      (npp, name, division_id, int(active), employee_id))
         if not active:
             conn.execute("DELETE FROM session WHERE admin_id = ?", (employee_id,))
+        if before != after:
+            audit.write(conn, actor=actor, entity_type="account", entity_id=employee_id,
+                        action="update", now=now, before=before, after=after)
     return {"id": employee_id, "npp": npp, "display_name": name, "division_id": division_id,
             "is_active": bool(active)}
 
 
-def reset_employee_password(conn, employee_id, password):
+def reset_employee_password(conn, employee_id, password, actor, now):
     try:
         security.validate_new_password(password)
     except ValueError as exc:
@@ -153,18 +163,26 @@ def reset_employee_password(conn, employee_id, password):
         if not cur.rowcount:
             raise AppError(404, "not_found", "Pegawai tidak ditemukan.")
         conn.execute("DELETE FROM session WHERE admin_id = ?", (employee_id,))
+        audit.write(conn, actor=actor, entity_type="account", entity_id=employee_id,
+                    action="reset_password", now=now, fields=[])
 
 
-def delete_employee(conn, employee_id, now):
+def delete_employee(conn, employee_id, now, actor):
     with transaction(conn):
-        cur = conn.execute("UPDATE admin SET is_active = 0, deleted_at = ? "
-                           "WHERE id = ? AND role = 'employee' AND deleted_at IS NULL", (to_db(now), employee_id))
-        if not cur.rowcount:
+        row = conn.execute("SELECT npp, display_name, division_id, is_active FROM admin "
+                           "WHERE id = ? AND role = 'employee' AND deleted_at IS NULL", (employee_id,)).fetchone()
+        if row is None:
             raise AppError(404, "not_found", "Pegawai tidak ditemukan.")
+        before = {"npp": row["npp"], "display_name": row["display_name"],
+                  "division_id": row["division_id"], "is_active": bool(row["is_active"]), "deleted_at": None}
+        conn.execute("UPDATE admin SET is_active = 0, deleted_at = ? "
+                     "WHERE id = ? AND role = 'employee' AND deleted_at IS NULL", (to_db(now), employee_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (employee_id,))
+        audit.write(conn, actor=actor, entity_type="account", entity_id=employee_id, action="delete", now=now,
+                    before=before, after={**before, "is_active": False, "deleted_at": to_db(now)})
 
 
-def update_admin_profile(conn, admin_id, changes):
+def update_admin_profile(conn, admin_id, changes, actor, now):
     with transaction(conn):
         row = conn.execute("SELECT email, display_name FROM admin WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
         email = normalize_email(changes.get("email", row["email"]))
@@ -175,11 +193,16 @@ def update_admin_profile(conn, admin_id, changes):
             raise AppError(422, "name_invalid", "Nama harus 1 sampai 100 karakter.")
         if conn.execute("SELECT 1 FROM admin WHERE email = ? AND id != ?", (email, admin_id)).fetchone():
             raise AppError(409, "email_exists", "Email sudah terdaftar.")
+        before = {"email": row["email"], "display_name": row["display_name"]}
+        after = {"email": email, "display_name": name}
         conn.execute("UPDATE admin SET email = ?, display_name = ? WHERE id = ?", (email, name, admin_id))
+        if before != after:
+            audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id,
+                        action="update", now=now, before=before, after=after)
     return {"id": admin_id, "email": email, "display_name": name}
 
 
-def change_admin_password(conn, admin_id, current_password, new_password):
+def change_admin_password(conn, admin_id, current_password, new_password, actor, now):
     try:
         security.validate_new_password(new_password)
     except ValueError as exc:
@@ -192,6 +215,8 @@ def change_admin_password(conn, admin_id, current_password, new_password):
             raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
         conn.execute("UPDATE admin SET password_hash = ? WHERE id = ?", (security.hash_password(new_password), admin_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (admin_id,))
+        audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id,
+                    action="change_password", now=now, fields=[])
 
 
 def set_telegram_user(conn, email, telegram_user_id):

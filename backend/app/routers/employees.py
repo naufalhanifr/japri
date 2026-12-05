@@ -2,7 +2,7 @@ from datetime import date, time
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .. import auth, bookings, destination_catalog, divisions
 from ..audit import Actor
@@ -31,6 +31,13 @@ class ProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(default=None, min_length=1, max_length=100)
     npp: str = Field(default=None, min_length=3, max_length=20)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_null(cls, value):
+        if isinstance(value, dict) and any(item is None for item in value.values()):
+            raise ValueError("Field tidak boleh null.")
+        return value
 
 
 class EmployeeBookingIn(BaseModel):
@@ -88,14 +95,17 @@ def me(response: Response, session=Depends(require_employee_ready)):
 
 
 @employee_router.patch("/profile")
-def update_profile(body: ProfilePatch, conn=Depends(get_conn), session=Depends(require_employee_ready)):
-    return {"employee": auth.update_employee(conn, session.admin.id, body.model_dump(exclude_unset=True))}
+def update_profile(body: ProfilePatch, conn=Depends(get_conn), now=Depends(get_now),
+                   session=Depends(require_employee_ready)):
+    return {"employee": auth.update_employee(conn, session.admin.id, body.model_dump(exclude_unset=True),
+                                              Actor.employee(session.admin.id, f"pegawai:{session.admin.npp}"), now)}
 
 
 @employee_router.post("/change-password", status_code=204)
 def change_password(body: PasswordIn, response: Response, conn=Depends(get_conn), settings=Depends(get_settings),
-                    session=Depends(require_employee)):
-    auth.change_employee_password(conn, session.admin.id, body.current_password, body.new_password)
+                    now=Depends(get_now), session=Depends(require_employee)):
+    auth.change_employee_password(conn, session.admin.id, body.current_password, body.new_password,
+                                  Actor.employee(session.admin.id, f"pegawai:{session.admin.npp}"), now)
     response.delete_cookie(auth.COOKIE_NAME, path="/", httponly=True, secure=settings.cookie_secure, samesite="lax")
     response.headers["Cache-Control"] = "no-store"
 

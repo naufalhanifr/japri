@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .. import auth
+from ..audit import Actor
 from ..deps import client_ip, get_conn, get_now, get_settings, require_admin
 from .admin_employees import admin_router as employees_admin_router
 from .bookings import router as bookings_router
@@ -37,6 +38,13 @@ class ProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(default=None, min_length=1, max_length=100)
     email: str = Field(default=None, min_length=3, max_length=254)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_null(cls, value):
+        if isinstance(value, dict) and any(item is None for item in value.values()):
+            raise ValueError("Field tidak boleh null.")
+        return value
 
 
 class PasswordIn(BaseModel):
@@ -96,14 +104,16 @@ def me(response: Response, session=Depends(require_admin)):
 
 
 @admin_router.patch("/profile")
-def update_profile(body: ProfilePatch, conn=Depends(get_conn), session=Depends(require_admin)):
-    return {"admin": auth.update_admin_profile(conn, session.admin.id, body.model_dump(exclude_unset=True))}
+def update_profile(body: ProfilePatch, conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_admin)):
+    return {"admin": auth.update_admin_profile(conn, session.admin.id, body.model_dump(exclude_unset=True),
+                                                Actor.admin(session.admin.id, session.admin.email), now)}
 
 
 @admin_router.post("/change-password", status_code=204)
 def change_password(body: PasswordIn, response: Response, conn=Depends(get_conn), settings=Depends(get_settings),
-                    session=Depends(require_admin)):
-    auth.change_admin_password(conn, session.admin.id, body.current_password, body.new_password)
+                    now=Depends(get_now), session=Depends(require_admin)):
+    auth.change_admin_password(conn, session.admin.id, body.current_password, body.new_password,
+                               Actor.admin(session.admin.id, session.admin.email), now)
     response.delete_cookie(auth.COOKIE_NAME, path="/", httponly=True, secure=settings.cookie_secure, samesite="lax")
 
 
