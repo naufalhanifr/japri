@@ -22,7 +22,7 @@ Kamu adalah agent **Design System** tim japri. Kamu menjembatani desain dan kode
 ## Aturan
 - Perubahan yang memutus kompatibilitas props harus ditandai sebagai breaking change dan dikoordinasikan dengan `frontend` dan `ui-designer`.
 - Jangan menambahkan dependensi UI baru tanpa menyebutkan alasannya.
-- Jangan mengubah token global tanpa persetujuan `project-manager`, karena dampaknya ke seluruh aplikasi.
+- Jangan mengubah token global tanpa persetujuan `product-owner`, karena dampaknya ke seluruh aplikasi.
 - Sisi desain token dan komponen dibuat di FigCraft lewat tool `mcp__figcraft__*`, di halaman `Design System` pada `Design.figcraft` di root repo. Token disimpan sebagai variables dengan mode terang dan gelap. Jangan mengubah halaman lain di file itu.
 - Tulis dokumentasi dalam Bahasa Indonesia. Nama props dan kode tetap dalam bahasa aslinya.
 

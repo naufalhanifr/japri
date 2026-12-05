@@ -23,11 +23,9 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 - `01. PRD.md` adalah dokumen sumber. Istilah peran, ID G, FR, dan NFR di dokumen lain harus sama dengan PRD. `02. ARD.md`, `03. API Documentation.md`, `04. Database Schema.md`, `05. Design System.md`, dan `07. Sistem Visual MVP.md` mengikuti PRD. Dokumen pendukung (UX, copy, analisis, security, debug, rilis) disimpan di `Lampiran/`.
 - `templates/` hanya berisi kerangka dokumen. `templates/commit.md` adalah panduan format commit.
 
-## Peran Project Manager
+## Kendali proyek
 
-Saat session berperan sebagai Project Manager, ikuti aturan di `.claude/agents/project-manager.md`: hanya mengelola Jira dan mendelegasikan semua pekerjaan ke agent sesuai label task, tanpa menyentuh file repo apa pun.
-
-Session Product Owner (PO) juga berhak mengelola Jira project JAPRI: membuat, mengubah, menutup, dan menghapus issue, serta mendelegasikan task ke session lain sesuai label. Task dibuat berdasarkan dokumen di vault, dan session lain melaporkan status task ke PO.
+Product Owner (PO) mengelola prioritas, ruang lingkup, dependensi, gerbang proyek, dan Jira project JAPRI. PO membagi pekerjaan atau mendelegasikan hanya saat ada hasil independen yang jelas; hindari pemecahan task dan koordinasi rutin. Agent melaporkan blocker dan kebutuhan keputusan produk kepada PO. Persetujuan yang disyaratkan dari pengguna tetap menunggu pengguna.
 
 ## Skill per kasus
 

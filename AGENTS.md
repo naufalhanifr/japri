@@ -21,6 +21,10 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 - `01. PRD.md` adalah dokumen sumber. Istilah peran, ID G, FR, dan NFR di dokumen lain harus sama dengan PRD. `02. ARD.md`, `03. API Documentation.md`, `04. Database Schema.md`, `05. Design System.md`, dan `07. Sistem Visual MVP.md` mengikuti PRD. Dokumen pendukung (UX, copy, analisis, security, debug, rilis) disimpan di `Lampiran/`.
 - `templates/` hanya berisi kerangka dokumen. `templates/commit.md` adalah panduan format commit.
 
+## Kendali proyek
+
+`product-owner` (PO) mengelola prioritas, ruang lingkup, dependensi, dan gerbang proyek. Agent melaporkan blocker atau keputusan produk yang dibutuhkan kepada PO; persetujuan yang disyaratkan dari pengguna tetap menunggu pengguna.
+
 ## Skill sesuai kebutuhan
 
 Selain `ponytail` ultra dan `ultracave`, skill bersifat opsional kecuali untuk tugas UI. Pilih skill tambahan hanya jika panduannya dibutuhkan untuk menyelesaikan tugas; jangan memuat beberapa skill yang mengulang aturan sama. Ikuti pilihan pengguna bila berbeda.
