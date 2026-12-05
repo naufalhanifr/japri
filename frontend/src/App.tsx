@@ -6,6 +6,7 @@ import { AppShell } from './components/AppShell'
 import { SessionExpiredDialog } from './components/SessionExpiredDialog'
 import { ToastProvider } from './components/Toast'
 import { AdminBookings } from './pages/AdminBookings'
+import { AdminCategories } from './pages/AdminCategories'
 import { AdminDrivers } from './pages/AdminDrivers'
 import { AdminEmployees } from './pages/AdminEmployees'
 import { ChangePassword } from './pages/ChangePassword'
@@ -36,6 +37,7 @@ export function App() {
             <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminBookings /></RequireAdmin>} />
             <Route path="/admin/driver" element={<RequireAdmin><AdminDrivers /></RequireAdmin>} />
+            <Route path="/admin/kategori" element={<RequireAdmin><AdminCategories /></RequireAdmin>} />
             <Route path="/admin/pegawai" element={<RequireAdmin><AdminEmployees /></RequireAdmin>} />
             <Route path="/galat/:kode" element={<ErrorRoute />} />
             <Route path="*" element={<ErrorView kind="not_found" />} />

@@ -112,6 +112,22 @@ export function importEmployees(file: File): Promise<{ created: number }> {
   return requestJson('/api/admin/employees/import', { method: 'POST', rawBody: file, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) } })
 }
 
+export interface Category { id: number; name: string }
+
+export function fetchCategories(divisionId: number, signal?: AbortSignal): Promise<{ items: Category[] }> {
+  return sessionRequest('/api/admin/destination-options/category', { params: { division_id: String(divisionId) }, signal })
+}
+export function createCategory(divisionId: number, name: string): Promise<Category> {
+  return sessionRequest('/api/admin/destination-options/category', { method: 'POST', body: { division_id: divisionId, name } })
+}
+export function renameCategory(id: number, name: string): Promise<Category> {
+  return sessionRequest(`/api/admin/destination-options/category/${id}`, { method: 'PATCH', body: { name } })
+}
+// Server menonaktifkan kategori; booking lama tetap menyimpan kategorinya.
+export function deleteCategory(id: number): Promise<void> {
+  return sessionRequest(`/api/admin/destination-options/category/${id}`, { method: 'DELETE' })
+}
+
 export type DestinationKind = 'category' | 'location'
 export interface DestinationOption { id: number; name: string }
 export function fetchDestinationOptions(kind: DestinationKind, divisionId: string, signal?: AbortSignal): Promise<{ items: DestinationOption[] }> {
