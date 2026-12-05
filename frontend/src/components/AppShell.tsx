@@ -26,11 +26,8 @@ const EMPLOYEE_LINKS: NavItem[] = [
 function Brand() {
   return (
     <NavLink to="/" className="brand">
-      <img className="brand__logo" src="/favicon.svg" alt="" width="36" height="36" />
-      <span className="brand__text">
-        <span className="brand__name">JAPRI</span>
-        <span className="brand__tagline">Jadwal Pemakaian dan Riwayat Pengemudi</span>
-      </span>
+      <img className="brand__logo" src="/favicon.svg" alt="" width="40" height="40" />
+      <span className="brand__name">JAPRI</span>
     </NavLink>
   )
 }
@@ -69,13 +66,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="shell">
-      <aside id={drawerId} className={`sidebar${open ? ' is-open' : ''}`}>
-        <div className="sidebar__head">
-          <Brand />
-          <button type="button" className="icon-button sidebar__close" aria-label="Tutup menu" onClick={close}>
-            <Icon name="close" size={16} />
+      <header className="topbar">
+        <Brand />
+        <div className="topbar__end">
+          {state.status === 'anonymous' && <ButtonLink to="/login" className="topbar__login">Login</ButtonLink>}
+          {(state.status === 'admin' || state.status === 'employee') && <ProfileMenu />}
+          <button
+            ref={menuButton}
+            type="button"
+            className="icon-button topbar__menu"
+            aria-label="Menu"
+            aria-expanded={open}
+            aria-controls={drawerId}
+            onClick={() => (open ? close() : setOpen(true))}
+          >
+            <Icon name={open ? 'close' : 'menu'} size={20} />
           </button>
         </div>
+      </header>
+      <aside id={drawerId} className={`sidebar${open ? ' is-open' : ''}`}>
         <nav aria-label="Menu utama">
           <ul className="sidebar__list">
             {links.map((link) => (
@@ -90,27 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       {open && <div className="sidebar-scrim" aria-hidden="true" onClick={close} />}
-      <div className="shell__col">
-        <header className="topbar">
-          <button
-            ref={menuButton}
-            type="button"
-            className="icon-button topbar__menu"
-            aria-label="Menu"
-            aria-expanded={open}
-            aria-controls={drawerId}
-            onClick={() => setOpen(true)}
-          >
-            <Icon name="menu" size={20} />
-          </button>
-          <div className="topbar__brand"><Brand /></div>
-          <div className="topbar__end">
-            {state.status === 'anonymous' && <ButtonLink to="/login" className="topbar__login">Login</ButtonLink>}
-            {(state.status === 'admin' || state.status === 'employee') && <ProfileMenu />}
-          </div>
-        </header>
-        {children}
-      </div>
+      <div className="shell__col">{children}</div>
     </div>
   )
 }
@@ -176,11 +165,6 @@ function ProfileMenu() {
         onClick={() => setOpen((v) => !v)}
       >
         <span className="avatar" aria-hidden="true">{initials(name)}</span>
-        <span className="profile__text">
-          <span className="profile__name">{name}</span>
-          <span className="profile__role">{role}</span>
-        </span>
-        <Icon name="chevron" size={16} />
       </button>
       {open && (
         <div id={panelId} className="profile__menu">
