@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { changeBookingStatus } from '../api/admin'
+import { adminBookingApi, type BookingApi } from '../api/admin'
 import { ApiError } from '../api/client'
 import type { AdminBooking } from '../api/types'
 import { bookingTimeRange } from '../lib/bookings'
@@ -20,12 +20,14 @@ function conflictMessage(code: string | null): string | null {
 export function BookingStatusDialog({
   action,
   booking,
+  api = adminBookingApi,
   onDone,
   onConflict,
   onClose,
 }: {
   action: 'cancel' | 'complete'
   booking: AdminBooking
+  api?: BookingApi
   onDone: () => void
   onConflict: () => void
   onClose: () => void
@@ -40,7 +42,7 @@ export function BookingStatusDialog({
     setBusy(true)
     setError(null)
     try {
-      await changeBookingStatus(booking.id, action)
+      await api.status(booking.id, action)
       onDone()
     } catch (caught) {
       const message = caught instanceof ApiError && caught.status === 409 ? conflictMessage(caught.code) : null

@@ -128,18 +128,6 @@ export function deleteCategory(id: number): Promise<void> {
   return sessionRequest(`/api/admin/destination-options/category/${id}`, { method: 'DELETE' })
 }
 
-export type DestinationKind = 'category' | 'location'
-export interface DestinationOption { id: number; name: string }
-export function fetchDestinationOptions(kind: DestinationKind, divisionId: string, signal?: AbortSignal): Promise<{ items: DestinationOption[] }> {
-  return sessionRequest(`/api/admin/destination-options/${kind}`, { params: { division_id: divisionId }, signal })
-}
-export function createDestinationOption(kind: DestinationKind, divisionId: string, name: string): Promise<DestinationOption> {
-  return sessionRequest(`/api/admin/destination-options/${kind}`, { method: 'POST', body: { division_id: Number(divisionId), name } })
-}
-export function updateDestinationOption(kind: DestinationKind, id: number, changes: { name?: string; is_active?: boolean }): Promise<DestinationOption> {
-  return sessionRequest(`/api/admin/destination-options/${kind}/${id}`, { method: 'PATCH', body: changes })
-}
-
 export interface ScheduleQuery {
   driver_id: number
   schedule_type: 'per_jam' | 'full_day'
@@ -174,4 +162,22 @@ export function updateBooking(id: number, changes: Partial<BookingBody>): Promis
 
 export function changeBookingStatus(id: number, action: 'cancel' | 'complete'): Promise<AdminBooking> {
   return sessionRequest(`/api/admin/bookings/${id}/${action}`, { method: 'POST' })
+}
+
+// Pintu API yang dipakai BookingForm: admin dan pegawai berbagi form yang sama, tetapi endpointnya berbeda.
+export interface BookingApi {
+  categories: (divisionId: string, signal: AbortSignal) => Promise<Category[]>
+  create: (body: BookingBody) => Promise<BookingSaved>
+  update: (id: number, changes: Partial<BookingBody>) => Promise<BookingSaved>
+  status: (id: number, action: 'cancel' | 'complete') => Promise<unknown>
+  // Hanya admin: pegawai langsung memakai penolakan server (409 booking_overlap) saat simpan.
+  overlap?: (query: ScheduleQuery, signal?: AbortSignal) => Promise<{ bookings: AdminBooking[] }>
+}
+
+export const adminBookingApi: BookingApi = {
+  categories: async (divisionId, signal) => (await fetchCategories(Number(divisionId), signal)).items,
+  create: createBooking,
+  update: updateBooking,
+  status: changeBookingStatus,
+  overlap: checkOverlap,
 }

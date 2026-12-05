@@ -336,3 +336,8 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 }
+
+.select-field__empty {
+  padding: var(--jp-space-3);
+  color: var(--jp-ink2);
+}

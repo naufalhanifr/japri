@@ -163,6 +163,108 @@ export function SelectField({
   )
 }
 
+// Pilihan yang bisa dicari (combobox dengan daftar, pola WAI-ARIA): ketik untuk menyaring, panah dan Enter untuk memilih.
+export function ComboField({
+  id,
+  labelId,
+  invalid,
+  describedBy,
+  value,
+  options,
+  placeholder,
+  emptyText = 'Tidak ada hasil.',
+  onChange,
+}: FieldA11y & { value: string; options: SelectOption[]; placeholder: string; emptyText?: string; onChange: (value: string) => void }) {
+  // `typed` null: kotak menampilkan pilihan saat ini; berisi teks setelah pengguna mengetik.
+  const [typed, setTyped] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const listId = useId()
+  const selected = options.find((o) => o.value === value)
+  const needle = (typed ?? '').trim().toLowerCase()
+  const matches = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle)) : options
+
+  useEffect(() => {
+    if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [open, active, listId])
+
+  const close = () => {
+    setOpen(false)
+    setTyped(null)
+  }
+  const choose = (index: number) => {
+    const option = matches[index]
+    if (!option || option.disabled) return
+    onChange(option.value)
+    close()
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => (open ? setActive((i) => Math.min(i + 1, matches.length - 1)) : setOpen(true)),
+      ArrowUp: () => open && setActive((i) => Math.max(i - 1, 0)),
+      Enter: () => open && choose(active),
+      Escape: close,
+    }
+    const run = keys[event.key]
+    if (!run) return
+    if (event.key !== 'Escape' || open) event.preventDefault()
+    run()
+  }
+
+  return (
+    <div className="select-field">
+      <input
+        id={id}
+        type="text"
+        role="combobox"
+        className="field__input"
+        autoComplete="off"
+        aria-labelledby={labelId}
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        placeholder={placeholder}
+        value={typed ?? selected?.label ?? ''}
+        onChange={(event) => {
+          setTyped(event.target.value)
+          setActive(0)
+          setOpen(true)
+        }}
+        onClick={() => setOpen(true)}
+        onBlur={close}
+        onKeyDown={onKeyDown}
+      />
+      {open && (
+        <div className="select-field__popup">
+          <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
+            {matches.length === 0 && <li className="select-field__empty">{emptyText}</li>}
+            {matches.map((option, index) => (
+              <li
+                key={option.value}
+                id={`${listId}-${index}`}
+                role="option"
+                aria-selected={option.value === value}
+                className={`select-field__option${index === active ? ' is-active' : ''}`}
+                onPointerDown={(e) => e.preventDefault()}
+                onPointerMove={() => setActive(index)}
+                onClick={() => choose(index)}
+              >
+                <span className="select-field__text">
+                  <span>{option.label}</span>
+                  {option.detail && <span className="field__hint">{option.detail}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // 05 "Tanggal": tombol berisi tanggal terpilih, membuka Kalender satu tanggal.
 export function DateField({
   id,

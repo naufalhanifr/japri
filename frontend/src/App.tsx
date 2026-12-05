@@ -32,7 +32,6 @@ export function App() {
             <Route path="/ganti-sandi" element={<ChangePassword />} />
             <Route path="/profil" element={<Profil />} />
             <Route path="/pegawai/booking" element={<EmployeeBookings />} />
-            <Route path="/pegawai/jadwal" element={<EmployeeBookings schedule />} />
             <Route path="/pegawai/riwayat" element={<EmployeeBookings history />} />
             <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminBookings /></RequireAdmin>} />

@@ -6,7 +6,6 @@ export interface BookingFormValues {
   requester_name: string
   requester_employee_id: string
   category_id: string
-  location_id: string
   division_id: string
   schedule_type: 'per_jam' | 'full_day'
   start_date: string
@@ -48,7 +47,6 @@ export const emptyBooking = (date: string): BookingFormValues => ({
   requester_name: '',
   requester_employee_id: '',
   category_id: '',
-  location_id: '',
   division_id: '',
   schedule_type: 'per_jam',
   start_date: date,
@@ -73,7 +71,7 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
     else if (v.end_time && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
-  if (!v.destination.trim()) e.destination = 'Tujuan wajib diisi.'
+  if (!v.destination.trim()) e.destination = 'Lokasi tujuan wajib diisi.'
   if (v.notes.length > NOTES_MAX) e.notes = 'Catatan maksimal 500 karakter.'
   return e
 }
@@ -86,7 +84,6 @@ export function bookingPayload(v: BookingFormValues) {
     requester_name: v.requester_name.trim(),
     requester_employee_id: Number(v.requester_employee_id),
     category_id: Number(v.category_id),
-    location_id: v.location_id ? Number(v.location_id) : null,
     division_id: Number(v.division_id),
     destination: v.destination.trim(),
     notes: v.notes.trim(),
@@ -140,7 +137,6 @@ export interface BookingSource {
   requester_name: string
   requester_employee_id?: number | null
   category_id?: number | null
-  location_id?: number | null
   division_id: number
   destination: string
   notes: string | null
@@ -159,7 +155,6 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
     requester_name: b.requester_name,
     requester_employee_id: b.requester_employee_id ? String(b.requester_employee_id) : '',
     category_id: b.category_id ? String(b.category_id) : '',
-    location_id: b.location_id ? String(b.location_id) : '',
     division_id: String(b.division_id),
     schedule_type: b.schedule_type,
     start_date: datePart(b.start_at),

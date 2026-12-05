@@ -1,6 +1,7 @@
+import { adminBookingApi, type BookingApi } from '../api/admin'
 import type { AdminBooking, AdminDriver } from '../api/types'
 import type { BookingAction } from '../lib/bookings'
-import { BookingForm } from './BookingForm'
+import { BookingForm, type BookingDriver, type SelfRequester } from './BookingForm'
 import { BookingStatusDialog } from './BookingStatusDialog'
 import { useToast } from './Toast'
 
@@ -10,7 +11,8 @@ export interface PendingAction {
 }
 
 // Hanya driver Aktif dan tidak Cuti yang ditawarkan (FR-8); server tetap menolak yang lain.
-export const bookable = (drivers: AdminDriver[]) => drivers.filter((d) => d.is_active && !d.is_on_leave)
+export const bookable = (drivers: AdminDriver[]): BookingDriver[] =>
+  drivers.filter((d) => d.is_active && !d.is_on_leave).map((d) => ({ id: d.id, name: d.name, vehicle_type: d.vehicle_type, linked: d.telegram.linked }))
 
 // Dialog Ubah, Batalkan, dan Tandai selesai yang dipakai Jadwal Hari Ini dan Riwayat Booking.
 export function BookingActionDialogs({
@@ -18,13 +20,17 @@ export function BookingActionDialogs({
   drivers,
   divisions,
   today,
+  api = adminBookingApi,
+  requester,
   onClose,
   onChanged,
 }: {
   pending: PendingAction | null
-  drivers: AdminDriver[]
+  drivers: BookingDriver[]
   divisions: { id: number; name: string }[]
   today: string
+  api?: BookingApi
+  requester?: SelfRequester
   onClose: () => void
   onChanged: () => void
 }) {
@@ -35,9 +41,11 @@ export function BookingActionDialogs({
       <BookingForm
         key={pending.booking.id}
         booking={pending.booking}
-        drivers={bookable(drivers)}
+        drivers={drivers}
         divisions={divisions}
         today={today}
+        api={api}
+        requester={requester}
         onSaved={() => {
           onClose()
           toast('Perubahan tersimpan')
@@ -52,6 +60,7 @@ export function BookingActionDialogs({
     <BookingStatusDialog
       key={`${pending.action}-${pending.booking.id}`}
       action={pending.action}
+      api={api}
       booking={pending.booking}
       onDone={() => {
         onClose()

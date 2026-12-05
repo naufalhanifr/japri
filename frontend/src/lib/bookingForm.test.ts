@@ -22,7 +22,6 @@ const filled: BookingFormValues = {
   requester_name: 'Sari ',
   requester_employee_id: '1',
   category_id: '1',
-  location_id: '1',
   division_id: '2',
   start_time: '13:00',
   end_time: '16:00',
@@ -37,7 +36,7 @@ describe('validateBooking', () => {
       category_id: 'Pilih kategori tujuan.',
       division_id: 'Pilih divisi.',
       start_time: 'Isi jam mulai.',
-      destination: 'Tujuan wajib diisi.',
+      destination: 'Lokasi tujuan wajib diisi.',
     })
   })
   it('rejects past dates, an end before the start, and long notes', () => {
@@ -68,7 +67,6 @@ describe('bookingPayload', () => {
       requester_name: 'Sari',
       requester_employee_id: 1,
       category_id: 1,
-      location_id: 1,
       division_id: 2,
       destination: 'Bandara Soekarno-Hatta',
       notes: '',

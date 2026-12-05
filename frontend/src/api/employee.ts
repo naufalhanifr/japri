@@ -1,5 +1,6 @@
 import { ApiError } from './client'
 import { sessionRequest, setCsrfToken, type SessionRequestOptions } from './session'
+import type { BookingApi, BookingBody, Category } from './admin'
 import type { EmployeeProfile } from './types'
 
 interface EmployeeSessionBody { employee: EmployeeProfile; csrf_token: string }
@@ -18,4 +19,18 @@ export async function logoutEmployee(): Promise<void> {
 
 export function employeeRequest<T>(path: string, options: SessionRequestOptions = {}): Promise<T> {
   return sessionRequest(`/api/employee${path}`, options)
+}
+
+// Pemesan dan divisi diambil server dari sesi pegawai; mengirimnya ditolak (422).
+function ownBooking<T extends Partial<BookingBody>>(body: T) {
+  const { requester_name, requester_employee_id, division_id, ...rest } = body
+  void requester_name; void requester_employee_id; void division_id
+  return rest
+}
+
+export const employeeBookingApi: BookingApi = {
+  categories: async (_divisionId, signal) => (await employeeRequest<{ items: Category[] }>('/destination-options/category', { signal })).items,
+  create: (body) => employeeRequest('/bookings', { method: 'POST', body: ownBooking(body) }),
+  status: (id, action) => employeeRequest(`/bookings/${id}/${action}`, { method: 'POST' }),
+  update: (id, changes) => employeeRequest(`/bookings/${id}`, { method: 'PATCH', body: ownBooking(changes) }),
 }

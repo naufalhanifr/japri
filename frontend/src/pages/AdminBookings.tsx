@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
+import { adminBookingApi, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
 import { AdminBookingTable } from '../components/AdminBookingTable'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingForm, NoActiveDriver } from '../components/BookingForm'
@@ -46,6 +46,7 @@ export function AdminBookings() {
               drivers={bookable(driverList)}
               divisions={divisionList}
               today={today}
+              api={adminBookingApi}
               onSaved={({ booking }) => {
                 toast(`Booking dikirim ke ${booking.driver.name}. Menunggu konfirmasi driver.`)
                 setPage(1)
@@ -106,7 +107,7 @@ export function AdminBookings() {
       {driverList && divisionList && (
         <BookingActionDialogs
           pending={pending}
-          drivers={driverList}
+          drivers={bookable(driverList)}
           divisions={divisionList}
           today={today}
           onClose={() => setPending(null)}
