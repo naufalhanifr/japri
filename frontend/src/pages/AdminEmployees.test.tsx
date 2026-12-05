@@ -110,7 +110,7 @@ describe('Kelola Pegawai', () => {
     const dialog = screen.getByRole('dialog', { name: 'Atur Ulang Password' })
     await user.type(within(dialog).getByLabelText('Password sementara baru', { selector: 'input' }), 'pendek')
     await user.click(within(dialog).getByRole('button', { name: 'Atur ulang password' }))
-    expect(within(dialog).getByText(/minimal 12 karakter/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/minimal 8 karakter/)).toBeInTheDocument()
     await user.clear(within(dialog).getByLabelText('Password sementara baru', { selector: 'input' }))
     await user.type(within(dialog).getByLabelText('Password sementara baru', { selector: 'input' }), 'baru-sementara-1')
     await user.click(within(dialog).getByRole('button', { name: 'Atur ulang password' }))

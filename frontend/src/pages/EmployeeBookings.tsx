@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext'
 import { BookingActionDialogs, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingForm, type BookingDriver, type SelfRequester } from '../components/BookingForm'
 import { Banner } from '../components/Banner'
+import { IconButton } from '../components/IconButton'
 import { Button } from '../components/Button'
 import { DateField, Field, SelectField } from '../components/Fields'
 import { Pagination } from '../components/Pagination'
@@ -19,7 +20,7 @@ import { bookingActions, bookingTimeRange } from '../lib/bookings'
 import { todayWib, wibParts, formatClock, formatShortDate } from '../lib/date'
 import { defaultWindow, HISTORY_STATUS_LABEL, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
 
-interface EmployeeDriver { id: number; name: string; phone: string; vehicle_type: string; vehicle_plate: string }
+interface EmployeeDriver { id: number; name: string; phone: string; vehicle_type: string; vehicle_plate: string; linked: boolean }
 
 // Halaman pegawai hanya untuk pegawai yang sudah mengganti sandi sementara.
 export function EmployeeBookings({ history = false }: { history?: boolean }) {
@@ -34,9 +35,9 @@ const requesterOf = (employee: EmployeeProfile): SelfRequester => ({
   id: employee.id, name: employee.display_name, npp: employee.npp, division_id: employee.division_id,
 })
 
-// Pegawai tidak punya info Telegram atau Cuti driver; server tetap menolak yang tidak valid.
+// Driver yang belum terhubung Telegram tampil tetapi tidak bisa dipilih (server menolak 422 driver_not_linked).
 const bookingDrivers = (items: EmployeeDriver[]): BookingDriver[] =>
-  items.map((d) => ({ id: d.id, name: d.name, vehicle_type: d.vehicle_type, linked: true }))
+  items.map((d) => ({ id: d.id, name: d.name, vehicle_type: d.vehicle_type, linked: d.linked }))
 
 function useFormData() {
   const drivers = useResource('employee-drivers', (signal) => employeeRequest<{ items: EmployeeDriver[] }>('/drivers', { signal }))
@@ -98,10 +99,11 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
               <p className="field__hint">{trips.length} booking · urut jam mulai</p>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col">Jam</th><th scope="col">Driver dan pemesan</th><th scope="col">Status</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver dan pemesan</th><th scope="col">Status</th></tr></thead>
                   <tbody>
-                    {trips.map((trip) => (
+                    {trips.map((trip, index) => (
                       <tr key={trip.id}>
+                        <td data-label="No" className="col-no">{index + 1}</td>
                         <td data-label="Jam" className="booking-table__time">
                           {formatClock(trip.start_at)} - {trip.end_at ? formatClock(trip.end_at) : 'Selesai'}
                         </td>
@@ -188,25 +190,24 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
             <table className="booking-table">
               <thead>
                 <tr>
-                  <th scope="col">Tanggal dan jam</th><th scope="col">Driver</th><th scope="col">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
+                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal dan jam</th><th scope="col">Driver</th><th scope="col">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {bookings.state.data.items.map((booking) => {
+                {bookings.state.data.items.map((booking, index) => {
                   const actions = bookingActions(booking).filter((a) => a !== 'complete')
                   const date = wibParts(booking.start_at).date
                   const category = categoryName(booking.category_id)
                   return (
                     <tr key={booking.id}>
+                      <td data-label="No" className="col-no">{index + 1}</td>
                       <td data-label="Tanggal dan jam">{formatShortDate(date)} {date.slice(0, 4)}<span className="booking-table__sub">{bookingTimeRange(booking)}</span></td>
                       <td data-label="Driver">{booking.driver.name}</td>
                       <td data-label="Tujuan">{booking.destination}{category && <span className="booking-table__sub">{category}</span>}</td>
                       <td data-label="Status"><StatusBadge kind={booking.status} label={HISTORY_STATUS_LABEL[booking.status]} /></td>
                       <td data-label="Aksi">
                         {actions.length === 0 ? <span className="field__hint">Tidak ada aksi</span> : actions.map((action) => (
-                          <Button key={action} aria-label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} booking ${booking.driver.name}`} onClick={() => setPending({ action, booking })}>
-                            {action === 'edit' ? 'Ubah' : 'Batalkan'}
-                          </Button>
+<IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} booking ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
                         ))}
                       </td>
                     </tr>

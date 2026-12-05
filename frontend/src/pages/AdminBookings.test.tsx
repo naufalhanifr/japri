@@ -100,7 +100,7 @@ describe('Jadwal booking (S5)', () => {
     expect(await screen.findByText('3 booking · urut jam mulai')).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
     expect(within(rows[0]).getByText('Tidak ada aksi')).toBeInTheDocument()
-    expect(within(rows[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Ubah', 'Batalkan', 'Tandai selesai'])
+    expect(within(rows[1]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan', 'Tandai'])
     expect(within(rows[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()

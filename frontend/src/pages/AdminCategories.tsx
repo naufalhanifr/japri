@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { deleteCategory, fetchCategories, fetchDivisions } from '../api/admin'
 import { Banner } from '../components/Banner'
+import { IconButton } from '../components/IconButton'
 import { Button } from '../components/Button'
 import { CategoryFormDialog, type CategoryRow } from '../components/CategoryFormDialog'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -102,16 +103,17 @@ export function AdminCategories() {
             <>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col">Kategori tujuan</th><th scope="col">Divisi</th><th scope="col">Aksi</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Kategori tujuan</th><th scope="col">Divisi</th><th scope="col">Aksi</th></tr></thead>
                   <tbody>
-                    {pageItems.map((category) => (
+                    {pageItems.map((category, index) => (
                       <tr key={category.id}>
+                        <td data-label="No" className="col-no">{index + 1}</td>
                         <td data-label="Kategori tujuan">{category.name}</td>
                         <td data-label="Divisi">{divisionName(category.division_id)}</td>
                         <td data-label="Aksi">
                           <span className="booking-table__actions">
-                            <Button className="btn--small" aria-label={`Ubah ${category.name}`} onClick={() => setPending({ kind: 'edit', category })}>Ubah</Button>
-                            <Button className="btn--small btn--danger-line" aria-label={`Hapus ${category.name}`} onClick={() => setPending({ kind: 'delete', category })}>Hapus</Button>
+                            <IconButton icon="edit" label={`Ubah ${category.name}`} onClick={() => setPending({ kind: 'edit', category })} />
+                            <IconButton icon="trash" tone="danger" label={`Hapus ${category.name}`} onClick={() => setPending({ kind: 'delete', category })} />
                           </span>
                         </td>
                       </tr>

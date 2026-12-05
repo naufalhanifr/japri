@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { deleteEmployee, fetchDivisions, fetchEmployees } from '../api/admin'
 import type { EmployeeAccount } from '../api/types'
 import { Banner } from '../components/Banner'
+import { IconButton } from '../components/IconButton'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmployeeFormDialog, ResetPasswordDialog } from '../components/EmployeeDialogs'
@@ -107,20 +108,21 @@ export function AdminEmployees() {
               <div className="booking-table-wrap">
                 <table className="booking-table">
                   <thead>
-                    <tr><th scope="col">NPP</th><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col">Aksi</th></tr>
+                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col">Aksi</th></tr>
                   </thead>
                   <tbody>
-                    {pageItems.map((employee) => (
+                    {pageItems.map((employee, index) => (
                       <tr key={employee.id}>
+                        <td data-label="No" className="col-no">{index + 1}</td>
                         <td data-label="NPP">{employee.npp}</td>
                         <td data-label="Nama">{employee.display_name}</td>
                         <td data-label="Divisi">{divisionName(employee.division_id)}</td>
                         <td data-label="Password">{employee.must_change_password ? 'Sementara' : 'Sudah diganti'}</td>
                         <td data-label="Aksi">
                           <span className="booking-table__actions">
-                            <Button className="btn--small" aria-label={`Ubah ${employee.display_name}`} onClick={() => setPending({ kind: 'edit', employee })}>Ubah</Button>
-                            <Button className="btn--small" aria-label={`Atur ulang password ${employee.display_name}`} onClick={() => setPending({ kind: 'reset', employee })}>Atur ulang password</Button>
-                            <Button className="btn--small btn--danger-line" aria-label={`Hapus ${employee.display_name}`} onClick={() => setPending({ kind: 'delete', employee })}>Hapus</Button>
+                            <IconButton icon="edit" label={`Ubah ${employee.display_name}`} onClick={() => setPending({ kind: 'edit', employee })} />
+                            <IconButton icon="key" label={`Atur ulang password ${employee.display_name}`} onClick={() => setPending({ kind: 'reset', employee })} />
+                            <IconButton icon="trash" tone="danger" label={`Hapus ${employee.display_name}`} onClick={() => setPending({ kind: 'delete', employee })} />
                           </span>
                         </td>
                       </tr>

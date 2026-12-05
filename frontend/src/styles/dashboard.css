@@ -178,6 +178,11 @@
   box-shadow: var(--jp-shadow-card);
 }
 
+/* Cincin fokus hanya untuk keyboard; klik tidak memunculkannya. */
+button.driver-card:focus:not(:focus-visible) {
+  outline: none;
+}
+
 button.driver-card:hover {
   border-color: var(--jp-line-strong);
   background: var(--jp-hover-row);
@@ -303,6 +308,9 @@ button.driver-card:hover {
 }
 
 .tl-row--axis {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   border-top: 0;
   background: var(--jp-hover-row);
 }
@@ -322,7 +330,7 @@ button.driver-card:hover {
 
 .tl-row--axis .tl-label {
   background: var(--jp-hover-row);
-  z-index: 0;
+  z-index: 6;
 }
 
 .tl-label .avatar {

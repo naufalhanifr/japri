@@ -840,3 +840,67 @@
   padding: 0 var(--jp-space-1);
   color: var(--jp-ink2);
 }
+
+/* Kolom No dan Aksi berupa ikon (desain tabel aksi) */
+.booking-table th.col-no,
+.booking-table td.col-no {
+  width: 32px;
+  color: var(--jp-ink2);
+}
+
+@media (max-width: 639px) {
+  .booking-table td.col-no {
+    display: none;
+  }
+}
+
+.icon-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--jp-size-control);
+  height: var(--jp-size-control);
+  padding: 0;
+  border: 1px solid var(--jp-line-strong);
+  border-radius: var(--jp-radius-control);
+  background: var(--jp-card);
+  color: var(--jp-ink);
+  cursor: pointer;
+}
+
+.icon-action:hover:not(:disabled) {
+  background: var(--jp-hover-row);
+}
+
+.icon-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.icon-action--danger {
+  border-color: var(--jp-danger);
+  color: var(--jp-danger);
+}
+
+.icon-action::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + var(--jp-space-1));
+  right: 0;
+  z-index: 10;
+  padding: var(--jp-space-1) var(--jp-space-2);
+  border-radius: var(--jp-radius-small);
+  background: var(--jp-ink);
+  color: var(--jp-card);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.icon-action:hover::after,
+.icon-action:focus-visible::after {
+  opacity: 1;
+}
