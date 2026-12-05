@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { fetchAdminMe, loginAdmin, logoutAdmin } from './admin'
+import { loginAccount } from './account'
+import { fetchAdminMe, logoutAdmin } from './admin'
 import { sessionRequest, setCsrfToken, setSessionLostHandler } from './session'
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -24,8 +25,8 @@ afterEach(() => {
 
 describe('sessionRequest', () => {
   it('sends the CSRF token from login on POST and PATCH but not GET', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => json({ admin, csrf_token: 'tok-1' })))
-    await loginAdmin('admin@contoh.id', 'rahasia')
+    vi.stubGlobal('fetch', vi.fn(async () => json({ role: 'admin', account: admin, csrf_token: 'tok-1' })))
+    await loginAccount('admin@contoh.id', 'rahasia')
     expect(lastInit().headers['X-CSRF-Token']).toBeUndefined()
 
     vi.stubGlobal('fetch', vi.fn(async () => json({})))
@@ -63,13 +64,13 @@ describe('sessionRequest', () => {
 describe('login, me, logout', () => {
   it('does not treat a wrong password as an expired session', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => err(401, 'invalid_credentials')))
-    await expect(loginAdmin('a@b.id', 'x')).rejects.toMatchObject({ kind: 'unauthenticated', code: 'invalid_credentials' })
+    await expect(loginAccount('a@b.id', 'x')).rejects.toMatchObject({ kind: 'unauthenticated', code: 'invalid_credentials' })
     expect(lost).not.toHaveBeenCalled()
   })
 
   it('exposes Retry-After on 429', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ error: { code: 'too_many_attempts', message: 'm', details: null } }, 429, { 'Retry-After': '90' })))
-    await expect(loginAdmin('a@b.id', 'x')).rejects.toMatchObject({ kind: 'rate_limited', retryAfterMs: 90_000 })
+    await expect(loginAccount('a@b.id', 'x')).rejects.toMatchObject({ kind: 'rate_limited', retryAfterMs: 90_000 })
   })
 
   it('does not treat the initial /me 401 as an expired session', async () => {

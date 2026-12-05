@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { checkOverlap, createBooking, updateBooking, fetchEmployees, fetchDestinationOptions, createDestinationOption, type BookingSaved, type DestinationKind, type DestinationOption } from '../api/admin'
+import { fetchEmployees, type BookingApi, type BookingSaved, type Category } from '../api/admin'
 import { ApiError, isAbortError } from '../api/client'
-import type { AdminBooking, AdminDriver } from '../api/types'
+import type { AdminBooking, EmployeeAccount } from '../api/types'
 import { overlapLine } from '../lib/bookings'
 import {
   bookingPayload,
@@ -24,7 +24,7 @@ import {
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
-import { DateField, SelectField, type SelectOption } from './Fields'
+import { ComboField, DateField, Field, FieldError, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
@@ -32,11 +32,11 @@ import { formatLongDate } from '../lib/date'
 import { WORK_END, WORK_START } from '../config'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
-  'driver_id', 'requester_employee_id', 'category_id', 'division_id', 'start_date', 'start_time', 'end_time', 'destination', 'notes',
+  'driver_id', 'requester_employee_id', 'division_id', 'category_id', 'destination', 'start_date', 'start_time', 'end_time', 'notes',
 ]
 
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
-function serverFieldError(code: string | null, details?: unknown): BookingFormErrors | null {
+function serverFieldError(code: string | null): BookingFormErrors | null {
   if (code === 'booking_in_past') return { start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.' }
   if (code === 'driver_start_too_early') return { start_time: 'Jam mulai lebih awal dari jam tersedia driver.' }
   if (code === 'driver_on_leave') return { driver_id: 'Driver sedang Cuti. Pilih driver lain.' }
@@ -45,11 +45,24 @@ function serverFieldError(code: string | null, details?: unknown): BookingFormEr
   if (code === 'division_invalid') return { division_id: 'Pilih divisi.' }
   if (code === 'employee_invalid') return { requester_employee_id: 'Pilih pegawai aktif.' }
   if (code === 'weekly_category_limit') return { category_id: 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' }
-  if (code === 'destination_option_invalid') {
-    const location = Array.isArray(details) && details.some((item: unknown) => typeof item === 'object' && item !== null && 'field' in item && item.field === 'location_id')
-    return location ? { destination: 'Tujuan tidak tersedia untuk divisi ini.' } : { category_id: 'Kategori tidak tersedia untuk divisi ini.' }
-  }
+  if (code === 'destination_option_invalid') return { category_id: 'Kategori tidak tersedia untuk divisi ini.' }
   return null
+}
+
+export interface BookingDriver {
+  id: number
+  name: string
+  vehicle_type: string
+  // Sudah terhubung ke Telegram; yang belum tampil tetapi tidak bisa dipilih.
+  linked: boolean
+}
+
+// Pegawai yang membuat booking atas namanya sendiri: pemesan dan divisi tidak bisa diganti.
+export interface SelfRequester {
+  id: number
+  name: string
+  npp: string
+  division_id: number
 }
 
 // S5 Booking baru, atau S6 Ubah booking di dalam dialog bila `booking` diisi.
@@ -59,13 +72,17 @@ export function BookingForm({
   divisions,
   today,
   booking,
+  api,
+  requester,
   onSaved,
   onCancel,
   onConflict,
 }: {
-  drivers: AdminDriver[]
+  drivers: BookingDriver[]
   divisions: { id: number; name: string }[]
   today: string
+  api: BookingApi
+  requester?: SelfRequester
   booking?: AdminBooking
   onSaved: (saved: BookingSaved) => void
   onCancel?: () => void
@@ -75,7 +92,10 @@ export function BookingForm({
   const idBase = useId()
   const id = (field: keyof BookingFormValues) => `${idBase}-${field}`
   const [original] = useState(() => (booking ? valuesFromBooking(booking) : null))
-  const [values, setValues] = useState(() => original ?? emptyBooking(today))
+  const selfValues = (): Partial<BookingFormValues> => requester
+    ? { requester_employee_id: String(requester.id), requester_name: requester.name, division_id: String(requester.division_id) }
+    : {}
+  const [values, setValues] = useState(() => original ?? { ...emptyBooking(today), ...selfValues() })
   const [errors, setErrors] = useState<BookingFormErrors>({})
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -83,41 +103,23 @@ export function BookingForm({
   const [overlap, setOverlap] = useState<{ key: string; bookings: AdminBooking[] } | null>(null)
   // 409 booking_overlap saat simpan (admin lain lebih dulu menyimpan jadwal yang sama).
   const [saveConflict, setSaveConflict] = useState<{ key: string; message: string; bookings: AdminBooking[] } | null>(null)
-  const employees = useResource('booking-employees', fetchEmployees)
-  const [options, setOptions] = useState<{ division: string; categories: DestinationOption[]; locations: DestinationOption[] } | null>(null)
+  const employees = useResource(requester ? 'booking-employees:self' : 'booking-employees', requester ? () => Promise.resolve({ items: [] as EmployeeAccount[] }) : fetchEmployees)
+  const [options, setOptions] = useState<{ division: string; categories: Category[] } | null>(null)
   const [optionError, setOptionError] = useState(false)
   const [optionsAttempt, setOptionsAttempt] = useState(0)
-  const [newCategory, setNewCategory] = useState('')
-  const [newLocation, setNewLocation] = useState('')
-  const [adding, setAdding] = useState(false)
 
   useEffect(() => {
     if (!values.division_id) return
     const controller = new AbortController()
     const division = values.division_id
-    Promise.all([fetchDestinationOptions('category', division, controller.signal), fetchDestinationOptions('location', division, controller.signal)]).then(
-      ([categories, locations]) => { setOptions({ division, categories: categories.items, locations: locations.items }); setOptionError(false) },
+    api.categories(division, controller.signal).then(
+      (categories) => { setOptions({ division, categories }); setOptionError(false) },
       (error) => { if (!isAbortError(error)) setOptionError(true) },
     )
     return () => controller.abort()
-  }, [values.division_id, optionsAttempt])
+  }, [values.division_id, optionsAttempt, api])
 
   const currentOptions = options?.division === values.division_id ? options : null
-  const addOption = async (kind: DestinationKind) => {
-    const name = (kind === 'category' ? newCategory : newLocation).trim()
-    if (!name || !values.division_id || adding) return
-    setAdding(true)
-    setOptionError(false)
-    try {
-      const item = await createDestinationOption(kind, values.division_id, name)
-      setOptions((previous) => previous?.division === values.division_id
-        ? { ...previous, [kind === 'category' ? 'categories' : 'locations']: [...previous[kind === 'category' ? 'categories' : 'locations'], item] }
-        : previous)
-      if (kind === 'category') { set('category_id', String(item.id)); setNewCategory('') }
-      else { setValues((v) => ({ ...v, location_id: String(item.id), destination: item.name })); setNewLocation('') }
-    } catch { setOptionError(true) } finally { setAdding(false) }
-  }
-
   const division = divisions.find((d) => String(d.id) === values.division_id)
   const payload = bookingPayload(values)
   const overlapQuery = scheduleComplete(values) && (values.schedule_type === 'full_day' || values.end_time)
@@ -126,11 +128,11 @@ export function BookingForm({
   const overlapKey = overlapQuery ? JSON.stringify(overlapQuery) : null
 
   useEffect(() => {
-    if (!overlapKey) return
+    if (!overlapKey || !api.overlap) return
     const controller = new AbortController()
     // Jeda singkat agar mengetik jam tidak memicu satu permintaan per tombol.
     const timer = setTimeout(() => {
-      checkOverlap(JSON.parse(overlapKey), controller.signal).then(
+      api.overlap!(JSON.parse(overlapKey), controller.signal).then(
         (result) => setOverlap({ key: overlapKey, bookings: result.bookings }),
         (error) => {
           // Peringatan bentrok hanya bantuan; gagal memeriksa tidak menghalangi simpan.
@@ -142,7 +144,7 @@ export function BookingForm({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [overlapKey])
+  }, [overlapKey, api])
 
   const overlaps = overlap && overlap.key === overlapKey ? overlap.bookings.filter((item) => item.end_at !== null) : []
   // PATCH hanya memeriksa bentrok bila driver atau jadwal berubah (03 API bagian 6).
@@ -177,18 +179,18 @@ export function BookingForm({
       if (booking && original) {
         const changes = changedBookingFields(values, original)
         if (Object.keys(changes).length === 0) return onCancel?.()
-        return onSaved(await updateBooking(booking.id, changes))
+        return onSaved(await api.update(booking.id, changes))
       }
-      const saved = await createBooking(payload)
+      const saved = await api.create(payload)
       // Driver dan tanggal tetap, isian lain dikosongkan untuk booking berikutnya (S5 Sukses menyimpan).
-      setValues({ ...emptyBooking(values.start_date), driver_id: values.driver_id })
+      setValues({ ...emptyBooking(values.start_date), ...selfValues(), driver_id: values.driver_id })
       setErrors({})
       onSaved(saved)
     } catch (error) {
-      const fieldError = error instanceof ApiError ? serverFieldError(error.code, error.details) : null
+      const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
       if (error instanceof ApiError && error.code === 'booking_overlap' && overlapQuery && overlapKey) {
         // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check.
-        const found = await checkOverlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[])
+        const found = api.overlap ? await api.overlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[]) : []
         setSaveConflict({ key: overlapKey, message: error.message, bookings: found })
       } else if (error instanceof ApiError && error.code === 'booking_cancelled') {
         setCancelledElsewhere(true)
@@ -246,8 +248,8 @@ export function BookingForm({
     value: String(d.id),
     label: d.name,
     detail: d.vehicle_type,
-    disabled: !d.telegram.linked && d.id !== booking?.driver.id,
-    badge: d.telegram.linked ? undefined : <span className="field__hint">Belum terhubung</span>,
+    disabled: !d.linked && d.id !== booking?.driver.id,
+    badge: d.linked ? undefined : <span className="field__hint">Belum terhubung</span>,
   }))
   // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
   if (booking && !drivers.some((d) => d.id === booking.driver.id)) {
@@ -289,29 +291,39 @@ export function BookingForm({
         </Field>
 
         <Field label="Pemesan" htmlFor={id('requester_employee_id')}>
-          <SelectField {...customProps('requester_employee_id')} value={values.requester_employee_id}
-            options={employees.state.status === 'ready' ? employees.state.data.items.filter((item) => item.is_active).map((item) => ({ value: String(item.id), label: item.display_name })) : []}
-            placeholder={employees.state.status === 'error' ? 'Gagal memuat pegawai' : 'Pilih pegawai'}
-            onChange={(value) => {
-              const employee = employees.state.status === 'ready' ? employees.state.data.items.find((item) => String(item.id) === value) : undefined
-              if (employee) setValues((v) => ({ ...v, requester_employee_id: value, requester_name: employee.display_name, division_id: String(employee.division_id), category_id: '', location_id: '', destination: '' }))
-            }} />
+          {requester ? (
+            <input {...fieldProps('requester_employee_id')} className="field__input" value={`${requester.name} (${requester.npp})`} readOnly />
+          ) : (
+            <ComboField {...customProps('requester_employee_id')} value={values.requester_employee_id}
+              options={employees.state.status === 'ready' ? employees.state.data.items.filter((item) => item.is_active).map((item) => ({ value: String(item.id), label: `${item.display_name} (${item.npp})` })) : []}
+              placeholder={employees.state.status === 'error' ? 'Gagal memuat pegawai' : 'Cari nama atau NPP'}
+              emptyText="Pegawai tidak ditemukan."
+              onChange={(value) => {
+                const employee = employees.state.status === 'ready' ? employees.state.data.items.find((item) => String(item.id) === value) : undefined
+                if (employee) setValues((v) => ({ ...v, requester_employee_id: value, requester_name: employee.display_name, division_id: String(employee.division_id), category_id: '' }))
+              }} />
+          )}
           {error('requester_employee_id')}
           {employees.state.status === 'error' && <Button onClick={employees.reload}>Coba lagi</Button>}
         </Field>
 
         <Field label="Divisi" htmlFor={id('division_id')}>
-          <input {...fieldProps('division_id')} className="field__input" value={division?.name ?? ''} readOnly />
+          <input {...fieldProps('division_id', `${id('division_id')}-hint`)} className="field__input" value={division?.name ?? ''} readOnly />
+          <p id={`${id('division_id')}-hint`} className="field__hint">{requester ? 'Divisi dari profil Anda.' : 'Otomatis dari pemesan.'}</p>
           {error('division_id')}
         </Field>
 
         <Field label="Kategori tujuan" htmlFor={id('category_id')}>
           <SelectField {...customProps('category_id')} value={values.category_id} options={(currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))} placeholder="Pilih kategori" onChange={(value) => set('category_id', value)} />
           {error('category_id')}
-          <input className="field__input" aria-label="Kategori tujuan baru" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} maxLength={100} />
-          <Button disabled={!currentOptions || !newCategory.trim() || adding} onClick={() => void addOption('category')}>Tambah kategori</Button>
         </Field>
         {optionError && <Banner tone="danger" title="Pilihan tujuan belum bisa diproses" action={<Button onClick={() => setOptionsAttempt((attempt) => attempt + 1)}>Coba lagi</Button>}>Periksa divisi dan coba lagi.</Banner>}
+
+        <Field label="Lokasi tujuan" htmlFor={id('destination')}>
+          <input {...fieldProps('destination', `${id('destination')}-hint`)} className="field__input" value={values.destination} maxLength={200} placeholder="Contoh: Bandara Soekarno-Hatta" onChange={(e) => set('destination', e.target.value)} />
+          <p id={`${id('destination')}-hint`} className="field__hint">Tulis alamat atau nama tempat tujuan.</p>
+          {error('destination')}
+        </Field>
 
         <fieldset className="choice-cards booking-form__type">
           <legend className="field__label">Tipe jadwal</legend>
@@ -357,16 +369,6 @@ export function BookingForm({
             <p className="field__hint">Pilih Sampai Selesai jika jam selesai belum diketahui.</p>
           </>
         )}
-
-        <Field label="Tujuan" htmlFor={id('destination')}>
-          <SelectField {...customProps('destination')} value={values.location_id} options={(currentOptions?.locations ?? []).map((item) => ({ value: String(item.id), label: item.name }))} placeholder="Pilih tujuan" onChange={(value) => {
-            const location = currentOptions?.locations.find((item) => String(item.id) === value)
-            if (location) setValues((v) => ({ ...v, location_id: value, destination: location.name }))
-          }} />
-          {error('destination')}
-          <input className="field__input" aria-label="Tujuan baru" value={newLocation} onChange={(event) => setNewLocation(event.target.value)} maxLength={200} />
-          <Button disabled={!currentOptions || !newLocation.trim() || adding} onClick={() => void addOption('location')}>Tambah tujuan</Button>
-        </Field>
 
         <Field label="Catatan (opsional)" htmlFor={id('notes')}>
           <textarea
@@ -456,24 +458,6 @@ export function NoActiveDriver() {
         <Link className="btn btn--primary" to="/admin/driver">Ke Kelola Driver</Link>
       </div>
     </section>
-  )
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <label id={`${htmlFor}-label`} className="field__label" htmlFor={htmlFor}>{label}</label>
-      {children}
-    </div>
-  )
-}
-
-function FieldError({ id, children }: { id: string; children: string }) {
-  return (
-    <p id={id} className="form-error">
-      <Icon name="overdue" size={14} />
-      <span>{children}</span>
-    </p>
   )
 }
 

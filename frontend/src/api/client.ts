@@ -53,7 +53,7 @@ async function readErrorBody(response: Response): Promise<{ code: string | null;
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   params?: Record<string, string>
   body?: unknown
   headers?: Record<string, string>

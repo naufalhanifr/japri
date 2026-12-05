@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
 import { AdminBookingTable } from '../components/AdminBookingTable'
-import { BookingActionDialogs, type PendingAction } from '../components/BookingActionDialogs'
+import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
 import { Button } from '../components/Button'
 import { HistoryFilters } from '../components/HistoryFilters'
 import { Pagination } from '../components/Pagination'
@@ -155,7 +155,7 @@ export function Riwayat() {
           {driverList && divisionList && (
             <BookingActionDialogs
               pending={pending}
-              drivers={driverList}
+              drivers={bookable(driverList)}
               divisions={divisionList}
               today={today}
               onClose={() => setPending(null)}

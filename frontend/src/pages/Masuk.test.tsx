@@ -22,7 +22,7 @@ interface Server {
 function stubServer(overrides: Partial<Server> = {}) {
   const server: Server = {
     sessionActive: false,
-    login: () => json({ admin, csrf_token: 'csrf-abc' }),
+    login: () => json({ role: 'admin', account: admin, csrf_token: 'csrf-abc' }),
     calls: [],
     ...overrides,
   }
@@ -40,7 +40,7 @@ function stubServer(overrides: Partial<Server> = {}) {
       if (path === '/api/admin/me') {
         return server.sessionActive ? json({ admin, csrf_token: 'csrf-abc' }) : apiError(401, 'unauthenticated')
       }
-      if (path === '/api/admin/login') {
+      if (path === '/api/login') {
         const response = server.login()
         if (response.ok) server.sessionActive = true
         return response
@@ -71,10 +71,10 @@ function renderApp(url = '/login') {
   )
 }
 
-async function fillAndSubmit(email = 'admin@contoh.id', password = 'rahasia-benar') {
+async function fillAndSubmit(identifier = 'admin@contoh.id', password = 'rahasia-benar') {
   const user = userEvent.setup()
-  await user.type(await screen.findByLabelText('Email'), email)
-  await user.type(screen.getByLabelText('Password'), password)
+  await user.type(await screen.findByLabelText('NPP atau Email'), identifier)
+  await user.type(screen.getByLabelText('Password', { selector: 'input' }), password)
   await user.click(screen.getByRole('button', { name: 'Login' }))
   return user
 }
@@ -87,26 +87,26 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
-describe('S4 Login admin', () => {
-  it('focuses the email field and shows the public menu without admin items', async () => {
+describe('S4 Login', () => {
+  it('focuses the identifier field and shows the public menu without admin items', async () => {
     stubServer()
     renderApp()
-    expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Email')).toHaveFocus()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
+    expect(screen.getByLabelText('NPP atau Email')).toHaveFocus()
     expect(screen.queryByRole('link', { name: 'Booking' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Login' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
   it('blocks invalid input before calling the API', async () => {
     const server = stubServer()
     renderApp()
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Email'), 'admin@contoh')
+    await user.type(await screen.findByLabelText('NPP atau Email'), 'admin@contoh')
     await user.click(screen.getByRole('button', { name: 'Login' }))
-    expect(screen.getByText(/Format email tidak valid/)).toBeInTheDocument()
+    expect(screen.getByText(/NPP atau email tidak valid/)).toBeInTheDocument()
     expect(screen.getByText('Password wajib diisi.')).toBeInTheDocument()
-    expect(screen.getByLabelText('Email')).toBeInvalid()
-    expect(server.calls.filter((c) => c.path === '/api/admin/login')).toHaveLength(0)
+    expect(screen.getByLabelText('NPP atau Email')).toBeInvalid()
+    expect(server.calls.filter((c) => c.path === '/api/login')).toHaveLength(0)
   })
 
   it('logs in, lands in Mode Admin, and keeps the password out of storage, URL and console', async () => {
@@ -115,14 +115,15 @@ describe('S4 Login admin', () => {
     renderApp()
     await fillAndSubmit('Admin@Contoh.id', 'rahasia-benar')
 
-    expect(await screen.findByRole('button', { name: 'Keluar' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/admin/booking')
     expect(screen.getByRole('link', { name: 'Kelola Driver' })).toHaveAttribute('href', '/admin/driver')
-    expect(screen.getByRole('button', { name: 'Keluar' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Kelola Kategori Tujuan' })).toHaveAttribute('href', '/admin/kategori')
+    expect(screen.getByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
 
-    const login = server.calls.find((c) => c.path === '/api/admin/login')!
-    expect(JSON.parse(login.body!)).toEqual({ email: 'Admin@Contoh.id', password: 'rahasia-benar' })
+    const login = server.calls.find((c) => c.path === '/api/login')!
+    expect(JSON.parse(login.body!)).toEqual({ identifier: 'Admin@Contoh.id', password: 'rahasia-benar' })
 
     const dump = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + window.location.href
     expect(dump).not.toContain('rahasia-benar')
@@ -135,10 +136,10 @@ describe('S4 Login admin', () => {
     await fillAndSubmit('admin@contoh.id', 'salah-sekali')
 
     expect(await screen.findByText('Login gagal')).toBeInTheDocument()
-    expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
-    expect(screen.getByLabelText('Password')).toHaveValue('')
-    expect(screen.getByLabelText('Password')).toHaveFocus()
-    expect(screen.queryByRole('button', { name: 'Keluar' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('NPP atau Email')).toHaveValue('admin@contoh.id')
+    expect(screen.getByLabelText('Password', { selector: 'input' })).toHaveValue('')
+    expect(screen.getByLabelText('Password', { selector: 'input' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: /^Menu profil/ })).not.toBeInTheDocument()
   })
 
   it('shows the wait time from Retry-After on 429 and locks the button until it passes', async () => {
@@ -149,7 +150,7 @@ describe('S4 Login admin', () => {
     expect(await screen.findByText('Terlalu banyak percobaan')).toBeInTheDocument()
     expect(screen.getByText('Terlalu banyak percobaan. Coba lagi dalam 2 menit.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Login' })).toBeDisabled()
-    expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
+    expect(screen.getByLabelText('NPP atau Email')).toHaveValue('admin@contoh.id')
   })
 
   it('unlocks the button when the wait time is over', async () => {
@@ -170,7 +171,7 @@ describe('S4 Login admin', () => {
     await fillAndSubmit('admin@contoh.id', 'rahasia')
 
     expect(await screen.findByText('Login belum bisa diproses')).toBeInTheDocument()
-    expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
+    expect(screen.getByLabelText('NPP atau Email')).toHaveValue('admin@contoh.id')
     expect(screen.getByRole('button', { name: 'Login' })).toBeEnabled()
   })
 
@@ -178,14 +179,14 @@ describe('S4 Login admin', () => {
     const server = stubServer()
     renderApp()
     const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Email'), 'admin@contoh.id')
-    await user.type(screen.getByLabelText('Password'), 'rahasia')
+    await user.type(await screen.findByLabelText('NPP atau Email'), 'admin@contoh.id')
+    await user.type(screen.getByLabelText('Password', { selector: 'input' }), 'rahasia')
     vi.mocked(fetch).mockImplementation(async () => {
       throw new TypeError('Failed to fetch')
     })
     await user.click(screen.getByRole('button', { name: 'Login' }))
     expect(await screen.findByText('Login belum bisa diproses')).toBeInTheDocument()
-    expect(screen.getByLabelText('Email')).toHaveValue('admin@contoh.id')
+    expect(screen.getByLabelText('NPP atau Email')).toHaveValue('admin@contoh.id')
     expect(server.sessionActive).toBe(false)
   })
 
@@ -194,7 +195,7 @@ describe('S4 Login admin', () => {
     stubServer()
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation((input, init) =>
-      new URL(String(input), 'http://localhost').pathname === '/api/admin/login'
+      new URL(String(input), 'http://localhost').pathname === '/api/login'
         ? new Promise<Response>((resolve) => { release = resolve })
         : base(input, init),
     )
@@ -209,7 +210,7 @@ describe('S4 Login admin', () => {
   it('returns to the page that required admin after login', async () => {
     stubServer()
     renderApp('/admin/booking')
-    expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     await fillAndSubmit()
     expect(await screen.findByRole('heading', { name: 'Booking' })).toBeInTheDocument()
   })
@@ -217,8 +218,8 @@ describe('S4 Login admin', () => {
   it('goes straight to the page when a session already exists', async () => {
     stubServer({ sessionActive: true })
     renderApp('/login')
-    expect(await screen.findByRole('button', { name: 'Keluar' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
   })
 
   it('offers Login Admin to anonymous visitors on public pages', async () => {
@@ -239,7 +240,7 @@ describe('S4 Login admin', () => {
         <Where />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.getByTestId('where')).toHaveTextContent('/login?dari=telegram')
   })
 })
@@ -249,17 +250,18 @@ describe('Keluar', () => {
     const server = stubServer()
     renderApp()
     const user = await fillAndSubmit()
-    await screen.findByRole('button', { name: 'Keluar' })
+    await screen.findByRole('button', { name: /^Menu profil/ })
 
+    await user.click(screen.getByRole('button', { name: /^Menu profil/ }))
     await user.click(screen.getByRole('button', { name: 'Keluar' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Keluar' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Menu profil/ })).not.toBeInTheDocument())
 
     const logout = server.calls.find((c) => c.path === '/api/admin/logout')!
     expect(logout.method).toBe('POST')
     expect(logout.csrf).toBe('csrf-abc')
     expect(screen.queryByRole('link', { name: 'Booking' })).not.toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Login' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
     expect(server.sessionActive).toBe(false)
   })
 
@@ -267,9 +269,10 @@ describe('Keluar', () => {
     stubServer({ sessionActive: true })
     renderApp('/admin/booking')
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Keluar' }))
+    await user.click(await screen.findByRole('button', { name: /^Menu profil/ }))
+    await user.click(screen.getByRole('button', { name: 'Keluar' }))
     expect(await screen.findByRole('link', { name: 'Login' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Booking' })).not.toBeInTheDocument()
   })
 
@@ -277,14 +280,15 @@ describe('Keluar', () => {
     stubServer()
     renderApp()
     const user = await fillAndSubmit()
-    await screen.findByRole('button', { name: 'Keluar' })
+    await screen.findByRole('button', { name: /^Menu profil/ })
     const base = vi.mocked(fetch).getMockImplementation()!
     vi.mocked(fetch).mockImplementation(async (input, init) =>
       new URL(String(input), 'http://localhost').pathname === '/api/admin/logout' ? apiError(500, 'internal_error') : base(input, init),
     )
+    await user.click(screen.getByRole('button', { name: /^Menu profil/ }))
     await user.click(screen.getByRole('button', { name: 'Keluar' }))
     expect(await screen.findByText('Belum bisa keluar. Coba lagi.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Keluar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
   })
 })
 
@@ -293,7 +297,7 @@ describe('S12 Sesi berakhir', () => {
     const server = stubServer()
     renderApp()
     const user = await fillAndSubmit()
-    await screen.findByRole('button', { name: 'Keluar' })
+    await screen.findByRole('button', { name: /^Menu profil/ })
 
     server.sessionActive = false
     await act(async () => {
@@ -301,17 +305,17 @@ describe('S12 Sesi berakhir', () => {
     })
     const dialog = await screen.findByRole('dialog', { name: 'Sesi Berakhir' })
     expect(dialog).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Keluar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Menu profil/ })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Login ulang' }))
-    expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.getByText(/Sesi berakhir, silakan login lagi/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Email'), 'admin@contoh.id')
-    await user.type(screen.getByLabelText('Password'), 'rahasia-benar')
+    await user.type(screen.getByLabelText('NPP atau Email'), 'admin@contoh.id')
+    await user.type(screen.getByLabelText('Password', { selector: 'input' }), 'rahasia-benar')
     await user.click(screen.getByRole('button', { name: 'Login' }))
-    expect(await screen.findByRole('button', { name: 'Keluar' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
   })
 
   it('does not open the dialog for a visitor who never logged in', async () => {
@@ -333,13 +337,40 @@ describe('S12 Sesi berakhir', () => {
       await sessionRequest('/api/admin/bookings').catch(() => {})
     })
     expect(await screen.findByRole('dialog', { name: 'Sesi Berakhir' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Login Admin' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Login ulang' }))
-    expect(await screen.findByRole('heading', { name: 'Login Admin' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.getByText(/Sesi berakhir, silakan login lagi/)).toBeInTheDocument()
     server.sessionActive = true
     await fillAndSubmit()
     expect(await screen.findByRole('heading', { name: 'Booking' })).toBeInTheDocument()
+  })
+})
+
+describe('Login satu kolom', () => {
+  it('has no role dropdown, and the password can be shown and hidden', async () => {
+    stubServer()
+    renderApp()
+    const user = userEvent.setup()
+    await screen.findByLabelText('NPP atau Email')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    const password = screen.getByLabelText('Password', { selector: 'input' })
+    expect(password).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Tampilkan password' }))
+    expect(password).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Sembunyikan password' }))
+    expect(password).toHaveAttribute('type', 'password')
+  })
+
+  it('logs an employee in with an NPP and opens the employee menu', async () => {
+    stubServer({ login: () => json({ role: 'employee', account: { id: 5, npp: '100245', display_name: 'Sari Wulandari', division_id: 1, must_change_password: false }, csrf_token: 'c' }) })
+    renderApp()
+    const user = await fillAndSubmit('100245', 'rahasia-benar-sekali')
+    await user.click(await screen.findByRole('button', { name: /^Menu profil Sari Wulandari/ }))
+    expect(screen.getByRole('link', { name: 'Profil' })).toHaveAttribute('href', '/profil')
+    expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/pegawai/booking')
+    expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/pegawai/riwayat')
+    expect(screen.queryByRole('link', { name: 'Kelola Pegawai' })).not.toBeInTheDocument()
   })
 })

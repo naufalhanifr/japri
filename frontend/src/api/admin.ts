@@ -1,21 +1,11 @@
 import { ApiError, requestJson } from './client'
 import { bookingPayload } from '../lib/bookingForm'
 import { getCsrfToken, sessionRequest, setCsrfToken } from './session'
-import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, EmployeeProfile, TelegramMessagesPage } from './types'
+import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, EmployeeAccount, TelegramMessagesPage } from './types'
 
 interface AdminSessionBody {
   admin: AdminProfile
   csrf_token: string
-}
-
-export async function loginAdmin(email: string, password: string): Promise<AdminProfile> {
-  const result = await sessionRequest<AdminSessionBody>('/api/admin/login', {
-    method: 'POST',
-    body: { email, password },
-    sessionRequired: false,
-  })
-  setCsrfToken(result.csrf_token)
-  return result.admin
 }
 
 export async function fetchAdminMe(signal: AbortSignal): Promise<AdminProfile> {
@@ -97,12 +87,24 @@ export function fetchDivisions(signal?: AbortSignal): Promise<{ items: { id: num
   return sessionRequest('/api/admin/divisions', { signal })
 }
 
-export function fetchEmployees(signal?: AbortSignal): Promise<{ items: EmployeeProfile[] }> {
+export function fetchEmployees(signal?: AbortSignal): Promise<{ items: EmployeeAccount[] }> {
   return sessionRequest('/api/admin/employees', { signal })
 }
 
-export function createEmployee(body: { email: string; display_name: string; division_id: number; temporary_password: string }): Promise<EmployeeProfile> {
+export function createEmployee(body: { npp: string; display_name: string; division_id: number; temporary_password: string }): Promise<EmployeeAccount> {
   return sessionRequest('/api/admin/employees', { method: 'POST', body })
+}
+
+export function updateEmployee(id: number, changes: { npp?: string; display_name?: string; division_id?: number }): Promise<EmployeeAccount> {
+  return sessionRequest(`/api/admin/employees/${id}`, { method: 'PATCH', body: changes })
+}
+
+export function resetEmployeePassword(id: number, temporaryPassword: string): Promise<void> {
+  return sessionRequest(`/api/admin/employees/${id}/reset-password`, { method: 'POST', body: { temporary_password: temporaryPassword } })
+}
+
+export function deleteEmployee(id: number): Promise<void> {
+  return sessionRequest(`/api/admin/employees/${id}`, { method: 'DELETE' })
 }
 
 export function importEmployees(file: File): Promise<{ created: number }> {
@@ -110,16 +112,20 @@ export function importEmployees(file: File): Promise<{ created: number }> {
   return requestJson('/api/admin/employees/import', { method: 'POST', rawBody: file, headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}) } })
 }
 
-export type DestinationKind = 'category' | 'location'
-export interface DestinationOption { id: number; name: string }
-export function fetchDestinationOptions(kind: DestinationKind, divisionId: string, signal?: AbortSignal): Promise<{ items: DestinationOption[] }> {
-  return sessionRequest(`/api/admin/destination-options/${kind}`, { params: { division_id: divisionId }, signal })
+export interface Category { id: number; name: string }
+
+export function fetchCategories(divisionId: number, signal?: AbortSignal): Promise<{ items: Category[] }> {
+  return sessionRequest('/api/admin/destination-options/category', { params: { division_id: String(divisionId) }, signal })
 }
-export function createDestinationOption(kind: DestinationKind, divisionId: string, name: string): Promise<DestinationOption> {
-  return sessionRequest(`/api/admin/destination-options/${kind}`, { method: 'POST', body: { division_id: Number(divisionId), name } })
+export function createCategory(divisionId: number, name: string): Promise<Category> {
+  return sessionRequest('/api/admin/destination-options/category', { method: 'POST', body: { division_id: divisionId, name } })
 }
-export function updateDestinationOption(kind: DestinationKind, id: number, changes: { name?: string; is_active?: boolean }): Promise<DestinationOption> {
-  return sessionRequest(`/api/admin/destination-options/${kind}/${id}`, { method: 'PATCH', body: changes })
+export function renameCategory(id: number, name: string): Promise<Category> {
+  return sessionRequest(`/api/admin/destination-options/category/${id}`, { method: 'PATCH', body: { name } })
+}
+// Server menonaktifkan kategori; booking lama tetap menyimpan kategorinya.
+export function deleteCategory(id: number): Promise<void> {
+  return sessionRequest(`/api/admin/destination-options/category/${id}`, { method: 'DELETE' })
 }
 
 export interface ScheduleQuery {
@@ -156,4 +162,22 @@ export function updateBooking(id: number, changes: Partial<BookingBody>): Promis
 
 export function changeBookingStatus(id: number, action: 'cancel' | 'complete'): Promise<AdminBooking> {
   return sessionRequest(`/api/admin/bookings/${id}/${action}`, { method: 'POST' })
+}
+
+// Pintu API yang dipakai BookingForm: admin dan pegawai berbagi form yang sama, tetapi endpointnya berbeda.
+export interface BookingApi {
+  categories: (divisionId: string, signal: AbortSignal) => Promise<Category[]>
+  create: (body: BookingBody) => Promise<BookingSaved>
+  update: (id: number, changes: Partial<BookingBody>) => Promise<BookingSaved>
+  status: (id: number, action: 'cancel' | 'complete') => Promise<unknown>
+  // Hanya admin: pegawai langsung memakai penolakan server (409 booking_overlap) saat simpan.
+  overlap?: (query: ScheduleQuery, signal?: AbortSignal) => Promise<{ bookings: AdminBooking[] }>
+}
+
+export const adminBookingApi: BookingApi = {
+  categories: async (divisionId, signal) => (await fetchCategories(Number(divisionId), signal)).items,
+  create: createBooking,
+  update: updateBooking,
+  status: changeBookingStatus,
+  overlap: checkOverlap,
 }

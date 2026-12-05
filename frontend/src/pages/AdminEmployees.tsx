@@ -1,79 +1,154 @@
-import { useState, type FormEvent } from 'react'
-import { createEmployee, fetchDivisions, fetchEmployees, importEmployees } from '../api/admin'
-import { ApiError } from '../api/client'
+import { useMemo, useState } from 'react'
+import { deleteEmployee, fetchDivisions, fetchEmployees } from '../api/admin'
+import type { EmployeeAccount } from '../api/types'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
-import { DestinationManager } from '../components/DestinationManager'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { EmployeeFormDialog, ResetPasswordDialog } from '../components/EmployeeDialogs'
+import { EmployeeImport } from '../components/EmployeeImport'
+import { SelectField } from '../components/Fields'
+import { Icon } from '../components/Icon'
+import { Pagination } from '../components/Pagination'
+import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
+import { usePageTitle } from '../hooks/usePageTitle'
 
+const PAGE_SIZE = 10
+
+type Pending = { kind: 'create' } | { kind: 'edit' | 'reset' | 'delete'; employee: EmployeeAccount }
+
+// S15 Kelola Pegawai: tabel CRUD, atur ulang password, dan impor Excel (PRD 15, butir 13).
 export function AdminEmployees() {
+  usePageTitle('Kelola Pegawai')
   const employees = useResource('employees', fetchEmployees)
   const divisions = useResource('employee-divisions', fetchDivisions)
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
+  const toast = useToast()
+  const [query, setQuery] = useState('')
   const [division, setDivision] = useState('')
-  const [password, setPassword] = useState('')
-  const [file, setFile] = useState<File | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
-  const [failure, setFailure] = useState('')
+  const [page, setPage] = useState(1)
+  const [pending, setPending] = useState<Pending | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true); setFailure(''); setMessage('')
+  const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : []
+  const divisionName = (id: number) => divisionList.find((d) => d.id === id)?.name ?? '-'
+  const loaded = employees.state.status === 'ready' ? employees.state.data.items : null
+  const all = useMemo(() => loaded ?? [], [loaded])
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    return all.filter((e) => (!division || String(e.division_id) === division) && (!needle || e.display_name.toLowerCase().includes(needle) || e.npp.toLowerCase().includes(needle)))
+  }, [all, query, division])
+  const pageItems = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+
+  const close = () => { setPending(null); setDeleteError(null) }
+  const saved = (message: string) => { close(); toast(message); employees.reload() }
+
+  const confirmDelete = async (employee: EmployeeAccount) => {
+    setDeleting(true)
+    setDeleteError(null)
     try {
-      await createEmployee({ email: email.trim(), display_name: name.trim(), division_id: Number(division), temporary_password: password })
-      setEmail(''); setName(''); setDivision(''); setPassword('')
-      setMessage('Pegawai ditambahkan.'); employees.reload()
-    } catch { setFailure('Pegawai belum ditambahkan. Periksa isian dan coba lagi.') } finally { setBusy(false) }
+      await deleteEmployee(employee.id)
+      saved('Pegawai dihapus')
+    } catch {
+      setDeleteError('Pegawai belum dihapus. Coba lagi.')
+    } finally {
+      setDeleting(false)
+    }
   }
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!file) return
-    const form = event.currentTarget
-    setBusy(true); setFailure(''); setMessage('')
-    try {
-      const result = await importEmployees(file)
-      setMessage(`${result.created} pegawai ditambahkan.`); setFile(null); form.reset(); employees.reload()
-    } catch (error) {
-      const rows = error instanceof ApiError && Array.isArray(error.details)
-        ? error.details.flatMap((item: unknown) => typeof item === 'object' && item !== null && 'row' in item && typeof item.row === 'number' ? [item.row] : [])
-        : []
-      setFailure(rows.length ? `Impor ditolak. Periksa baris ${[...new Set(rows)].join(', ')}.` : 'Impor belum berhasil. Periksa file dan coba lagi.')
-    } finally { setBusy(false) }
-  }
+  return (
+    <main id="main" className="page" tabIndex={-1}>
+      <div className="page__head">
+        <div className="page__titles">
+          <h1 className="page__title">Kelola Pegawai</h1>
+          <p className="page__lead">Tambah, ubah, atau hapus akun pegawai. Atur ulang password bila pegawai lupa.</p>
+        </div>
+        <div className="page__actions">
+          <Button onClick={() => setImporting((v) => !v)} aria-expanded={importing}>Impor Excel</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah pegawai</Button>
+        </div>
+      </div>
 
-  return <main id="main" className="page" tabIndex={-1}>
-    <h1 className="page__title">Kelola Pegawai</h1>
-    {message && <Banner tone="info" title="Berhasil">{message}</Banner>}
-    {failure && <Banner tone="danger" title="Belum tersimpan">{failure}</Banner>}
-    <section className="panel">
-      <h2 className="panel__title">Tambah pegawai</h2>
-      <form className="booking-form__fields" onSubmit={submit}>
-        <label className="field">Nama<input className="field__input" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field">Email<input className="field__input" type="email" value={email} maxLength={254} required onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="field">Divisi<select aria-label="Divisi" className="field__input" value={division} required onChange={(e) => setDivision(e.target.value)}><option value="">Pilih divisi</option>{divisions.state.status === 'ready' && divisions.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        {divisions.state.status === 'error' && <Button onClick={divisions.reload}>Muat ulang divisi</Button>}
-        <label className="field">Kata sandi sementara<input className="field__input" type="password" autoComplete="new-password" minLength={12} maxLength={1024} value={password} required onChange={(e) => setPassword(e.target.value)} /></label>
-        <Button type="submit" variant="primary" disabled={busy}>Tambah pegawai</Button>
-      </form>
-    </section>
-    <section className="panel">
-      <h2 className="panel__title">Impor pegawai</h2>
-      <a className="text-link" href="/api/admin/employees/import-template">Unduh template Excel</a>
-      <form className="booking-form__fields" onSubmit={upload} noValidate>
-        <label className="field">File Excel<input className="field__input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-        <Button type="submit" variant="primary" disabled={busy || !file || file.size > 2 * 1024 * 1024}>Impor</Button>
-        {file && file.size > 2 * 1024 * 1024 && <p className="form-error">Ukuran file maksimal 2 MB.</p>}
-      </form>
-    </section>
-    <section className="panel">
-      <h2 className="panel__title">Daftar pegawai</h2>
-      {employees.state.status === 'loading' && <p>Memuat pegawai...</p>}
-      {employees.state.status === 'error' && <Button onClick={employees.reload}>Muat ulang pegawai</Button>}
-      {employees.state.status === 'ready' && (employees.state.data.items.length ? <ul>{employees.state.data.items.map((item) => <li key={item.id}>{item.display_name} · {item.email} · {divisions.state.status === 'ready' ? divisions.state.data.items.find((d) => d.id === item.division_id)?.name ?? '-' : '-'}</li>)}</ul> : <p>Belum ada pegawai.</p>)}
-    </section>
-    {divisions.state.status === 'ready' && <DestinationManager divisions={divisions.state.data.items} />}
-  </main>
+      {importing && <EmployeeImport onClose={() => setImporting(false)} onImported={(created) => { setImporting(false); toast(`${created} pegawai ditambahkan`); employees.reload() }} />}
+
+      {employees.state.status === 'loading' && <div className="skeleton skeleton--block" aria-busy="true" />}
+      {employees.state.status === 'error' && (
+        <Banner tone="danger" title="Pegawai belum bisa dimuat" action={<Button onClick={employees.reload}>Coba lagi</Button>}>
+          Periksa koneksi, lalu coba lagi.
+        </Banner>
+      )}
+
+      {employees.state.status === 'ready' && all.length === 0 && (
+        <section className="state-panel state-panel--center">
+          <span className="state-panel__icon"><Icon name="users" size={20} /></span>
+          <h2 className="state-panel__title">Belum Ada Pegawai</h2>
+          <p className="state-panel__body">Tambahkan pegawai atau impor dari Excel agar mereka bisa membuat booking.</p>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah pegawai</Button>
+        </section>
+      )}
+
+      {all.length > 0 && (
+        <section className="panel">
+          <div className="filters filters--table">
+            <div className="field">
+              <label className="field__label" htmlFor="employee-search">Cari</label>
+              <input id="employee-search" className="field__input" type="search" placeholder="Cari nama atau NPP" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
+            </div>
+            <div className="field">
+              <label id="employee-division-label" className="field__label" htmlFor="employee-division">Divisi</label>
+              <SelectField id="employee-division" labelId="employee-division-label" value={division} options={[{ value: '', label: 'Semua divisi' }, ...divisionList.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
+            </div>
+          </div>
+          {shown.length === 0 ? (
+            <p className="panel__empty">Tidak ada pegawai yang cocok dengan pencarian ini.</p>
+          ) : (
+            <>
+              <div className="booking-table-wrap">
+                <table className="booking-table">
+                  <thead>
+                    <tr><th scope="col">NPP</th><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col">Aksi</th></tr>
+                  </thead>
+                  <tbody>
+                    {pageItems.map((employee) => (
+                      <tr key={employee.id}>
+                        <td data-label="NPP">{employee.npp}</td>
+                        <td data-label="Nama">{employee.display_name}</td>
+                        <td data-label="Divisi">{divisionName(employee.division_id)}</td>
+                        <td data-label="Password">{employee.must_change_password ? 'Sementara' : 'Sudah diganti'}</td>
+                        <td data-label="Aksi">
+                          <span className="booking-table__actions">
+                            <Button className="btn--small" aria-label={`Ubah ${employee.display_name}`} onClick={() => setPending({ kind: 'edit', employee })}>Ubah</Button>
+                            <Button className="btn--small" aria-label={`Atur ulang password ${employee.display_name}`} onClick={() => setPending({ kind: 'reset', employee })}>Atur ulang password</Button>
+                            <Button className="btn--small btn--danger-line" aria-label={`Hapus ${employee.display_name}`} onClick={() => setPending({ kind: 'delete', employee })}>Hapus</Button>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination page={page} pageSize={PAGE_SIZE} total={shown.length} itemsOnPage={pageItems.length} noun="pegawai" label="Halaman pegawai" onPage={setPage} />
+            </>
+          )}
+        </section>
+      )}
+
+      {(pending?.kind === 'create' || pending?.kind === 'edit') && (
+        <EmployeeFormDialog
+          employee={pending.kind === 'edit' ? pending.employee : null}
+          divisions={divisionList}
+          onCancel={close}
+          onSaved={(_, created) => saved(created ? 'Pegawai ditambahkan' : 'Pegawai diperbarui')}
+        />
+      )}
+      {pending?.kind === 'reset' && <ResetPasswordDialog employee={pending.employee} onCancel={close} onDone={() => saved('Password diatur ulang')} />}
+      {pending?.kind === 'delete' && (
+        <ConfirmDialog title="Hapus Pegawai?" confirmLabel="Hapus pegawai" busyLabel="Menghapus..." cancelLabel="Jangan hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.employee)} onCancel={close}>
+          <p>Akun dihapus dan tidak bisa login lagi. Riwayat booking tetap tersimpan atas nama pegawai.</p>
+          <p><strong>{pending.employee.display_name}</strong><br />NPP {pending.employee.npp} · {divisionName(pending.employee.division_id)}</p>
+        </ConfirmDialog>
+      )}
+    </main>
+  )
 }

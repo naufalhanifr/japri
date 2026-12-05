@@ -1,7 +1,7 @@
 import { ApiError, requestJson } from './client'
 
 export interface SessionRequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   params?: Record<string, string>
   body?: unknown
   signal?: AbortSignal
@@ -31,7 +31,8 @@ export async function sessionRequest<T>(path: string, options: SessionRequestOpt
   try {
     return await requestJson<T>(path, { method, params, body, signal, headers })
   } catch (error) {
-    if (sessionRequired && error instanceof ApiError && error.kind === 'unauthenticated') onSessionLost?.()
+    // invalid_credentials: sandi saat ini salah di form ganti sandi, bukan sesi yang habis.
+    if (sessionRequired && error instanceof ApiError && error.kind === 'unauthenticated' && error.code !== 'invalid_credentials') onSessionLost?.()
     throw error
   }
 }

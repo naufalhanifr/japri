@@ -60,11 +60,15 @@ export interface AdminProfile {
 
 export interface EmployeeProfile {
   id: number
-  email: string
+  npp: string
   display_name: string
   division_id: number
-  is_active: boolean
   must_change_password: boolean
+}
+
+// Baris daftar pegawai untuk admin (Kelola Pegawai).
+export interface EmployeeAccount extends EmployeeProfile {
+  is_active: boolean
 }
 
 export interface AdminDriver {
