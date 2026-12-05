@@ -1,0 +1,315 @@
+/* Kerangka global S14: sidebar, bilah atas, menu profil. */
+.shell {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.shell__col {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-3);
+  min-width: 0;
+  color: var(--jp-ink);
+  text-decoration: none;
+  border-radius: var(--jp-radius-small);
+}
+
+.brand__logo {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand__name {
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: var(--jp-weight-bold);
+}
+
+.brand__tagline {
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+}
+
+/* Sidebar: laci di bawah 1024 px */
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-5);
+  width: 288px;
+  max-width: 85vw;
+  padding: var(--jp-space-4);
+  overflow-y: auto;
+  background: var(--jp-card);
+  border-right: 1px solid var(--jp-line);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform 160ms ease, visibility 160ms;
+}
+
+.sidebar.is-open {
+  transform: none;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
+  }
+}
+
+.sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: color-mix(in oklch, var(--jp-ink) 40%, transparent);
+}
+
+.sidebar__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--jp-space-2);
+}
+
+.sidebar__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-3);
+  min-height: var(--jp-size-control-mobile);
+  padding: 0 var(--jp-space-3);
+  border-radius: var(--jp-radius-control);
+  color: var(--jp-ink2);
+  font-weight: var(--jp-weight-medium);
+  text-decoration: none;
+}
+
+.sidebar__link:hover,
+.sidebar__link.active {
+  background: var(--jp-hover-row);
+  color: var(--jp-ink);
+}
+
+/* Bilah atas */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-3);
+  min-height: var(--jp-size-header);
+  padding: 0 var(--jp-space-4);
+  background: var(--jp-card);
+  border-bottom: 1px solid var(--jp-line);
+}
+
+.topbar__brand .brand__tagline {
+  display: none;
+}
+
+.topbar__end {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.topbar__login {
+  min-height: 40px;
+}
+
+@media (min-width: 1024px) {
+  .shell__col {
+    margin-left: 240px;
+  }
+
+  .sidebar {
+    width: 240px;
+    max-width: none;
+    transform: none;
+    visibility: visible;
+    transition: none;
+    z-index: 25;
+  }
+
+  .sidebar__close,
+  .topbar__menu,
+  .topbar__brand {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 var(--jp-space-12);
+  }
+
+  .sidebar-scrim {
+    display: none;
+  }
+}
+
+/* Menu profil */
+.profile {
+  position: relative;
+}
+
+.profile__button {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+  min-height: 48px;
+  padding: 0 var(--jp-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--jp-radius-control);
+  background: none;
+  color: var(--jp-ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.profile__button:hover,
+.profile__button[aria-expanded="true"],
+.profile__button[aria-current="page"] {
+  background: var(--jp-hover-row);
+}
+
+.profile__text,
+.profile__identity {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile__text {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .profile__text {
+    display: flex;
+  }
+}
+
+.profile__name {
+  font-weight: var(--jp-weight-medium);
+  line-height: 20px;
+}
+
+.profile__role {
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+}
+
+.profile__menu {
+  position: absolute;
+  top: calc(100% + var(--jp-space-1));
+  right: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  width: 224px;
+  padding: var(--jp-space-2);
+  background: var(--jp-card);
+  border: 1px solid var(--jp-line);
+  border-radius: var(--jp-radius-card);
+  box-shadow: 0 8px 24px color-mix(in oklch, var(--jp-ink) 12%, transparent);
+}
+
+.profile__identity {
+  padding: var(--jp-space-2) var(--jp-space-3) var(--jp-space-3);
+  margin-bottom: var(--jp-space-1);
+  border-bottom: 1px solid var(--jp-line);
+}
+
+.profile__item {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-3);
+  min-height: 40px;
+  padding: 0 var(--jp-space-3);
+  border: 0;
+  border-radius: var(--jp-radius-control);
+  background: none;
+  color: var(--jp-ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.profile__item:hover:not(:disabled) {
+  background: var(--jp-hover-row);
+}
+
+/* Isian password dengan tombol tampil/sembunyikan */
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.password-field .field__input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-field__toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: var(--jp-ink2);
+  cursor: pointer;
+}
+
+/* Profil */
+.profile-grid {
+  display: grid;
+  gap: var(--jp-space-5);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-4);
+}
+
+.profile-form .btn {
+  align-self: flex-start;
+}

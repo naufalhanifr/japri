@@ -4,6 +4,25 @@ import { formatFieldDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
 
+// Label + isian. `id` isian dipakai juga sebagai dasar aria-labelledby SelectField/DateField (`${id}-label`).
+export function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <label id={`${htmlFor}-label`} className="field__label" htmlFor={htmlFor}>{label}</label>
+      {children}
+    </div>
+  )
+}
+
+export function FieldError({ id, children }: { id: string; children: string }) {
+  return (
+    <p id={id} className="form-error">
+      <Icon name="overdue" size={14} />
+      <span>{children}</span>
+    </p>
+  )
+}
+
 interface FieldA11y {
   id: string
   labelId: string

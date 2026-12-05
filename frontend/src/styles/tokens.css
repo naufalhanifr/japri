@@ -76,6 +76,7 @@
   --jp-space-6: 24px;
   --jp-space-8: 32px;
   --jp-space-10: 40px;
+  --jp-space-12: 48px;
   /* Skala sudut shadcn: sm, lg (kontrol), xl (kartu). */
   --jp-radius-small: calc(var(--radius) * 0.6);
   --jp-radius-control: var(--radius);

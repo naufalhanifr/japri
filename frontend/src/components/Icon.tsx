@@ -4,6 +4,7 @@ export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
   | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
+  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -62,6 +63,52 @@ const GLYPHS: Record<IconName, ReactNode> = {
     </>
   ),
   chevron: <path d="M4 6l4 4 4-4" {...LINE} strokeWidth={1.6} />,
+  dashboard: (
+    <>
+      <path d="M2.5 2.5h4.5v5H2.5zM9 2.5h4.5v3H9zM2.5 9.5H7v4H2.5zM9 7.5h4.5v6H9z" {...LINE} strokeWidth={1.4} />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="6" cy="5.5" r="2.3" {...LINE} strokeWidth={1.5} />
+      <path d="M1.8 13c0-2.4 1.9-3.8 4.2-3.8s4.2 1.4 4.2 3.8M10.6 3.6a2.3 2.3 0 0 1 0 4.2M12.2 9.4c1.4.5 2.2 1.6 2.2 3.6" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  tag: (
+    <>
+      <path d="M2.5 2.5h5.2l5.8 5.8-5.2 5.2-5.8-5.8z" {...LINE} strokeWidth={1.5} />
+      <circle cx="5.4" cy="5.4" r="0.9" {...SOLID} />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="5.6" {...LINE} strokeWidth={1.5} />
+      <path d="M8 4.6V8l2.3 1.5" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="8" cy="5.4" r="2.6" {...LINE} strokeWidth={1.5} />
+      <path d="M2.8 13.6c.4-2.5 2.5-3.9 5.2-3.9s4.8 1.4 5.2 3.9" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M1.2 8s2.4-4.6 6.8-4.6S14.8 8 14.8 8s-2.4 4.6-6.8 4.6S1.2 8 1.2 8z" {...LINE} strokeWidth={1.5} />
+      <circle cx="8" cy="8" r="1.9" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  'eye-off': (
+    <>
+      <path d="M2.4 2.4l11.2 11.2M6.6 3.6A7 7 0 0 1 8 3.4c4.4 0 6.8 4.6 6.8 4.6a11 11 0 0 1-2 2.5M4.1 5.1A11 11 0 0 0 1.2 8s2.4 4.6 6.8 4.6a7 7 0 0 0 2.2-.4" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="7" cy="7" r="4.3" {...LINE} strokeWidth={1.6} />
+      <path d="M10.2 10.2l3.4 3.4" {...LINE} strokeWidth={1.6} />
+    </>
+  ),
   trip: (
     <>
       <circle cx="4" cy="12" r="1.6" {...LINE} strokeWidth={1.4} />

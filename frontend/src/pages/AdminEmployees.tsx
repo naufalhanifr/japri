@@ -22,7 +22,7 @@ export function AdminEmployees() {
     event.preventDefault()
     setBusy(true); setFailure(''); setMessage('')
     try {
-      await createEmployee({ email: email.trim(), display_name: name.trim(), division_id: Number(division), temporary_password: password })
+      await createEmployee({ npp: email.trim(), display_name: name.trim(), division_id: Number(division), temporary_password: password })
       setEmail(''); setName(''); setDivision(''); setPassword('')
       setMessage('Pegawai ditambahkan.'); employees.reload()
     } catch { setFailure('Pegawai belum ditambahkan. Periksa isian dan coba lagi.') } finally { setBusy(false) }
@@ -52,7 +52,7 @@ export function AdminEmployees() {
       <h2 className="panel__title">Tambah pegawai</h2>
       <form className="booking-form__fields" onSubmit={submit}>
         <label className="field">Nama<input className="field__input" value={name} maxLength={100} required onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field">Email<input className="field__input" type="email" value={email} maxLength={254} required onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="field">NPP<input className="field__input" value={email} maxLength={20} required onChange={(e) => setEmail(e.target.value)} /></label>
         <label className="field">Divisi<select aria-label="Divisi" className="field__input" value={division} required onChange={(e) => setDivision(e.target.value)}><option value="">Pilih divisi</option>{divisions.state.status === 'ready' && divisions.state.data.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {divisions.state.status === 'error' && <Button onClick={divisions.reload}>Muat ulang divisi</Button>}
         <label className="field">Kata sandi sementara<input className="field__input" type="password" autoComplete="new-password" minLength={12} maxLength={1024} value={password} required onChange={(e) => setPassword(e.target.value)} /></label>
@@ -72,7 +72,7 @@ export function AdminEmployees() {
       <h2 className="panel__title">Daftar pegawai</h2>
       {employees.state.status === 'loading' && <p>Memuat pegawai...</p>}
       {employees.state.status === 'error' && <Button onClick={employees.reload}>Muat ulang pegawai</Button>}
-      {employees.state.status === 'ready' && (employees.state.data.items.length ? <ul>{employees.state.data.items.map((item) => <li key={item.id}>{item.display_name} · {item.email} · {divisions.state.status === 'ready' ? divisions.state.data.items.find((d) => d.id === item.division_id)?.name ?? '-' : '-'}</li>)}</ul> : <p>Belum ada pegawai.</p>)}
+      {employees.state.status === 'ready' && (employees.state.data.items.length ? <ul>{employees.state.data.items.map((item) => <li key={item.id}>{item.display_name} · {item.npp} · {divisions.state.status === 'ready' ? divisions.state.data.items.find((d) => d.id === item.division_id)?.name ?? '-' : '-'}</li>)}</ul> : <p>Belum ada pegawai.</p>)}
     </section>
     {divisions.state.status === 'ready' && <DestinationManager divisions={divisions.state.data.items} />}
   </main>

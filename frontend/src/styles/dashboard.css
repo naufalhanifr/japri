@@ -18,22 +18,18 @@
   }
 }
 
+/* Margin kiri dan kanan lebih lebar di layar dengan sidebar (PRD 15, butir 1). */
+@media (min-width: 1024px) {
+  .page {
+    padding-inline: var(--jp-space-12);
+  }
+}
+
 .page__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--jp-space-4);
-}
-
-.page__when {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
-}
-
-.page__date {
-  font-weight: var(--jp-weight-medium);
 }
 
 .section {

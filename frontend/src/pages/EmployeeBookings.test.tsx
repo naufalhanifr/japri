@@ -32,13 +32,13 @@ it('redirects anonymous visitors to login', async () => {
 
 it('redirects an employee with a temporary password to change it', async () => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-    if (String(input) === '/api/employee/login') return new Response(JSON.stringify({ employee: { id: 1, display_name: 'Sari', email: 'sari@example.test', division_id: 1, must_change_password: true }, csrf_token: 'csrf' }))
+    if (String(input) === '/api/login') return new Response(JSON.stringify({ role: 'employee', account: { id: 1, display_name: 'Sari', npp: '100245', division_id: 1, must_change_password: true }, csrf_token: 'csrf' }))
     return new Response('{}', { status: 401 })
   }))
   function Login() {
     const { login } = useAuth()
     const navigate = useNavigate()
-    return <button onClick={() => void login('sari@example.test', 'temporary', 'employee').then(() => navigate('/pegawai/jadwal'))}>Masuk pegawai</button>
+    return <button onClick={() => void login('100245', 'temporary').then(() => navigate('/pegawai/jadwal'))}>Masuk pegawai</button>
   }
   render(<MemoryRouter initialEntries={['/login']}><AuthProvider><Routes><Route path="/pegawai/jadwal" element={<EmployeeBookings schedule />} /><Route path="/ganti-sandi" element={<p>Ganti sandi dahulu</p>} /><Route path="/login" element={<Login />} /></Routes></AuthProvider></MemoryRouter>)
   await userEvent.click(screen.getByRole('button', { name: 'Masuk pegawai' }))

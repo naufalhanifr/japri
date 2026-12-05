@@ -1,15 +1,19 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
+// Sama dengan aturan server (G2): 3-20 karakter huruf, angka, titik, strip.
+export const NPP_PATTERN = /^[A-Za-z0-9.-]{3,20}$/
 
 export interface LoginErrors {
-  email?: string
+  identifier?: string
   password?: string
 }
 
-export function validateLogin(email: string, password: string): LoginErrors {
+export function validateLogin(identifier: string, password: string): LoginErrors {
   const errors: LoginErrors = {}
-  const trimmed = email.trim()
-  if (!trimmed) errors.email = 'Email wajib diisi.'
-  else if (!EMAIL_PATTERN.test(trimmed)) errors.email = 'Format email tidak valid. Contoh: nama@contoh.id'
+  const trimmed = identifier.trim()
+  if (!trimmed) errors.identifier = 'NPP atau email wajib diisi.'
+  else if (trimmed.includes('@') ? !EMAIL_PATTERN.test(trimmed) : !NPP_PATTERN.test(trimmed)) {
+    errors.identifier = 'NPP atau email tidak valid. Contoh: 100245 atau nama@contoh.id'
+  }
   if (!password) errors.password = 'Password wajib diisi.'
   return errors
 }

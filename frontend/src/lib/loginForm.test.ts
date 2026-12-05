@@ -2,17 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { safeReturnPath, validateLogin, waitLabel } from './loginForm'
 
 describe('validateLogin', () => {
-  it('accepts a normal email and password', () => {
+  it('accepts an email or an NPP, with a password', () => {
     expect(validateLogin(' admin@contoh.id ', 'x')).toEqual({})
+    expect(validateLogin('100245', 'x')).toEqual({})
+    expect(validateLogin('sari.w-1', 'x')).toEqual({})
   })
 
   it('flags empty fields', () => {
-    expect(validateLogin('', '')).toEqual({ email: 'Email wajib diisi.', password: 'Password wajib diisi.' })
+    expect(validateLogin('', '')).toEqual({ identifier: 'NPP atau email wajib diisi.', password: 'Password wajib diisi.' })
   })
 
-  it('flags email without a domain suffix', () => {
-    expect(validateLogin('admin@contoh', 'x').email).toMatch(/Format email tidak valid/)
-    expect(validateLogin('admin contoh.id', 'x').email).toMatch(/Format email tidak valid/)
+  it('flags an email without a domain suffix and an NPP outside 3-20 letters, digits, dot, dash', () => {
+    expect(validateLogin('admin@contoh', 'x').identifier).toMatch(/NPP atau email tidak valid/)
+    expect(validateLogin('admin contoh.id', 'x').identifier).toMatch(/NPP atau email tidak valid/)
+    expect(validateLogin('ab', 'x').identifier).toMatch(/NPP atau email tidak valid/)
+    expect(validateLogin('a'.repeat(21), 'x').identifier).toMatch(/NPP atau email tidak valid/)
   })
 
   it('does not trim the password', () => {

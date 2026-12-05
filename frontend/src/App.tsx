@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAdmin } from './auth/RequireAdmin'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { Header } from './components/Header'
+import { AppShell } from './components/AppShell'
 import { SessionExpiredDialog } from './components/SessionExpiredDialog'
 import { ToastProvider } from './components/Toast'
 import { AdminBookings } from './pages/AdminBookings'
@@ -13,6 +13,7 @@ import { EmployeeBookings } from './pages/EmployeeBookings'
 import { Dashboard } from './pages/Dashboard'
 import { ErrorRoute, ErrorView } from './pages/ErrorRoute'
 import { Masuk } from './pages/Masuk'
+import { Profil } from './pages/Profil'
 import { Riwayat } from './pages/Riwayat'
 
 export function App() {
@@ -21,13 +22,14 @@ export function App() {
     <ToastProvider>
       <AuthProvider>
         <a className="skip-link" href="#main">Lewati ke konten</a>
-        <Header />
+        <AppShell>
         <ErrorBoundary key={pathname}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/riwayat" element={<RequireAdmin anonymousTo="/"><Riwayat /></RequireAdmin>} />
             <Route path="/login" element={<Masuk />} />
             <Route path="/ganti-sandi" element={<ChangePassword />} />
+            <Route path="/profil" element={<Profil />} />
             <Route path="/pegawai/booking" element={<EmployeeBookings />} />
             <Route path="/pegawai/jadwal" element={<EmployeeBookings schedule />} />
             <Route path="/pegawai/riwayat" element={<EmployeeBookings history />} />
@@ -39,6 +41,7 @@ export function App() {
             <Route path="*" element={<ErrorView kind="not_found" />} />
           </Routes>
         </ErrorBoundary>
+        </AppShell>
         <SessionExpiredDialog />
       </AuthProvider>
     </ToastProvider>

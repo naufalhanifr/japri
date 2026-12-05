@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { fetchAdminMe, loginAdmin, logoutAdmin } from '../api/admin'
-import { fetchEmployeeMe, loginEmployee, logoutEmployee, changeEmployeePassword } from '../api/employee'
+import { changePassword as changeAccountPassword, loginAccount } from '../api/account'
+import { fetchAdminMe, logoutAdmin } from '../api/admin'
+import { fetchEmployeeMe, logoutEmployee } from '../api/employee'
 import { setCsrfToken, setSessionLostHandler } from '../api/session'
 import { isAbortError } from '../api/client'
 import type { AdminProfile, EmployeeProfile } from '../api/types'
@@ -14,8 +15,10 @@ export type AuthState =
 
 interface AuthValue {
   state: AuthState
-  login: (email: string, password: string, role?: 'admin' | 'employee') => Promise<void>
+  login: (identifier: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  // Profil diubah dari halaman Profil: nama di menu profil ikut berganti.
+  setProfile: (profile: AdminProfile | EmployeeProfile) => void
   changePassword: (current: string, next: string) => Promise<void>
   acknowledgeExpired: () => void
 }
@@ -52,9 +55,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setSessionLostHandler(null)
   }, [])
 
-  const login = useCallback(async (email: string, password: string, role: 'admin' | 'employee' = 'admin') => {
-    if (role === 'employee') setState({ status: 'employee', employee: await loginEmployee(email, password) })
-    else setState({ status: 'admin', admin: await loginAdmin(email, password) })
+  const login = useCallback(async (identifier: string, password: string) => {
+    const result = await loginAccount(identifier, password)
+    setState(result.role === 'admin' ? { status: 'admin', admin: result.account } : { status: 'employee', employee: result.account })
   }, [])
 
   const logout = useCallback(async () => {
@@ -63,15 +66,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: 'anonymous', after: 'logout' })
   }, [state.status])
 
-  const changePassword = useCallback(async (current: string, next: string) => {
-    await changeEmployeePassword(current, next)
-    setState({ status: 'anonymous', after: 'logout' })
+  const setProfile = useCallback((profile: AdminProfile | EmployeeProfile) => {
+    setState((current) => {
+      if (current.status === 'admin') return { status: 'admin', admin: profile as AdminProfile }
+      if (current.status === 'employee') return { status: 'employee', employee: profile as EmployeeProfile }
+      return current
+    })
   }, [])
+
+  const changePassword = useCallback(async (current: string, next: string) => {
+    await changeAccountPassword(state.status === 'admin' ? 'admin' : 'employee', current, next)
+    setState({ status: 'anonymous', after: 'logout' })
+  }, [state.status])
 
   const acknowledgeExpired = useCallback(() => {
     setState((current) => (current.status === 'expired' ? { status: 'anonymous', after: 'expired' } : current))
   }, [])
 
-  const value = useMemo(() => ({ state, login, logout, changePassword, acknowledgeExpired }), [state, login, logout, changePassword, acknowledgeExpired])
+  const value = useMemo(() => ({ state, login, logout, setProfile, changePassword, acknowledgeExpired }), [state, login, logout, setProfile, changePassword, acknowledgeExpired])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -24,7 +24,7 @@ import {
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
-import { DateField, SelectField, type SelectOption } from './Fields'
+import { DateField, Field, FieldError, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
@@ -456,24 +456,6 @@ export function NoActiveDriver() {
         <Link className="btn btn--primary" to="/admin/driver">Ke Kelola Driver</Link>
       </div>
     </section>
-  )
-}
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <label id={`${htmlFor}-label`} className="field__label" htmlFor={htmlFor}>{label}</label>
-      {children}
-    </div>
-  )
-}
-
-function FieldError({ id, children }: { id: string; children: string }) {
-  return (
-    <p id={id} className="form-error">
-      <Icon name="overdue" size={14} />
-      <span>{children}</span>
-    </p>
   )
 }
 
