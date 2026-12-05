@@ -1,0 +1,8 @@
+# git archive (rilis ke server) tidak membawa alat dev dan dokumen kerja
+/.agents export-ignore
+/.claude export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/Design.figcraft export-ignore
+/skill export-ignore
+/templates export-ignore

@@ -47,6 +47,7 @@ echo "$REV" > /tmp/japri-rel/REVISION
 COPYFILE_DISABLE=1 tar --no-xattrs -C /tmp/japri-rel --exclude ./frontend/node_modules -cf - . \
   | srv 'set -e; rm -rf /tmp/japri-rel; mkdir /tmp/japri-rel; tar -x -C /tmp/japri-rel
          sudo rsync -a --delete --chown=root:root --chmod=go-w --exclude /backend/.venv /tmp/japri-rel/ /srv/japri/
+         sudo chmod 755 /srv/japri   # rsync menyalin mode 0700 dari staging mktemp; user japri harus bisa membaca
          rm -rf /tmp/japri-rel; cat /srv/japri/REVISION'
 ```
 
