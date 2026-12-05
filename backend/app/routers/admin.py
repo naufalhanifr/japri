@@ -50,7 +50,7 @@ class ProfilePatch(BaseModel):
 class PasswordIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current_password: str = Field(min_length=1, max_length=1024)
-    new_password: str = Field(min_length=12, max_length=1024)
+    new_password: str = Field(min_length=8, max_length=1024)
 
 
 def _admin_body(identity):

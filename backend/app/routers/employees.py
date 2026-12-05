@@ -24,7 +24,7 @@ class LoginIn(BaseModel):
 class PasswordIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current_password: str = Field(min_length=1, max_length=1024)
-    new_password: str = Field(min_length=12, max_length=1024)
+    new_password: str = Field(min_length=8, max_length=1024)
 
 
 class ProfilePatch(BaseModel):
@@ -121,9 +121,10 @@ def logout(response: Response, conn=Depends(get_conn), settings=Depends(get_sett
 def drivers(response: Response, conn=Depends(get_conn), session=Depends(require_employee_ready)):
     response.headers["Cache-Control"] = "no-store"
     rows = conn.execute(
-        "SELECT id, name, phone, vehicle_type, vehicle_plate FROM driver WHERE is_active = 1 ORDER BY name, id"
+        "SELECT d.id, d.name, d.phone, d.vehicle_type, d.vehicle_plate, l.driver_id IS NOT NULL AS linked "
+        "FROM driver d LEFT JOIN driver_telegram_link l ON l.driver_id = d.id WHERE d.is_active = 1 ORDER BY d.name, d.id"
     ).fetchall()
-    return {"items": [dict(row) for row in rows]}
+    return {"items": [{**row, "linked": bool(row["linked"])} for row in rows]}
 
 
 def _employee_actor(session):

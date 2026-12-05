@@ -252,7 +252,7 @@ def test_secrets_never_in_logs_responses_or_audit(client, conn, admin_id, caplog
 
 
 def test_create_admin_validates_and_allows_only_one(conn, clock, admin_id):
-    with pytest.raises(ValueError, match="minimal 12"):
+    with pytest.raises(ValueError, match="minimal 8"):
         security.validate_new_password("pendek")
     with pytest.raises(ValueError, match="sudah ada"):
         auth.create_admin(conn, "lain@example.test", "Lain", "kata-sandi-lain-1234", clock())
