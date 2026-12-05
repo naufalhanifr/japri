@@ -1,12 +1,10 @@
 /* Kerangka global S14: sidebar, bilah atas, menu profil. */
 .shell {
-  display: flex;
   min-height: 100dvh;
 }
 
 .shell__col {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -23,39 +21,49 @@
 
 .brand__logo {
   flex: none;
-  width: 36px;
-  height: 36px;
-}
-
-.brand__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  width: var(--jp-size-avatar);
+  height: var(--jp-size-avatar);
 }
 
 .brand__name {
-  font-size: 16px;
-  line-height: 20px;
+  font-size: 18px;
+  line-height: 24px;
   font-weight: var(--jp-weight-bold);
 }
 
-.brand__tagline {
-  color: var(--jp-ink2);
-  font-size: var(--jp-font-caption);
-  line-height: var(--jp-font-line-caption);
+/* Bilah atas selebar layar: merek di kiri, Login atau profil di kanan, tepi 24 px. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jp-space-3);
+  height: var(--jp-size-navbar);
+  padding: 0 var(--jp-layout-page-padding);
+  background: var(--jp-card);
+  border-bottom: 1px solid var(--jp-line);
 }
 
-/* Sidebar: laci di bawah 1024 px */
+.topbar__end {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+}
+
+.topbar__login {
+  min-height: var(--jp-size-control);
+}
+
+/* Sidebar: laci 288 px di bawah bilah atas untuk layar di bawah 1024 px */
 .sidebar {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: var(--jp-size-navbar) auto 0 0;
   z-index: 40;
-  display: flex;
-  flex-direction: column;
-  gap: var(--jp-space-5);
   width: 288px;
-  max-width: 85vw;
-  padding: var(--jp-space-4);
+  max-width: 100vw;
+  padding: var(--jp-layout-page-padding);
   overflow-y: auto;
   background: var(--jp-card);
   border-right: 1px solid var(--jp-line);
@@ -77,16 +85,9 @@
 
 .sidebar-scrim {
   position: fixed;
-  inset: 0;
+  inset: var(--jp-size-navbar) 0 0;
   z-index: 30;
   background: color-mix(in oklch, var(--jp-ink) 40%, transparent);
-}
-
-.sidebar__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--jp-space-2);
 }
 
 .sidebar__list {
@@ -106,7 +107,7 @@
   padding: 0 var(--jp-space-3);
   border-radius: var(--jp-radius-control);
   color: var(--jp-ink2);
-  font-weight: var(--jp-weight-medium);
+  font-weight: var(--jp-weight-regular);
   text-decoration: none;
 }
 
@@ -116,58 +117,24 @@
   color: var(--jp-ink);
 }
 
-/* Bilah atas */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: var(--jp-space-3);
-  min-height: var(--jp-size-header);
-  padding: 0 var(--jp-space-4);
-  background: var(--jp-card);
-  border-bottom: 1px solid var(--jp-line);
-}
-
-.topbar__brand .brand__tagline {
-  display: none;
-}
-
-.topbar__end {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-}
-
-.topbar__login {
-  min-height: 40px;
+.sidebar__link.active {
+  font-weight: var(--jp-weight-medium);
 }
 
 @media (min-width: 1024px) {
   .shell__col {
-    margin-left: 240px;
+    margin-left: var(--jp-size-sidebar);
   }
 
   .sidebar {
-    width: 240px;
-    max-width: none;
+    width: var(--jp-size-sidebar);
     transform: none;
     visibility: visible;
     transition: none;
     z-index: 25;
   }
 
-  .sidebar__close,
   .topbar__menu,
-  .topbar__brand {
-    display: none;
-  }
-
-  .topbar {
-    padding: 0 var(--jp-space-12);
-  }
-
   .sidebar-scrim {
     display: none;
   }
@@ -182,10 +149,9 @@
   display: flex;
   align-items: center;
   gap: var(--jp-space-2);
-  min-height: 48px;
-  padding: 0 var(--jp-space-2);
-  border: 1px solid transparent;
-  border-radius: var(--jp-radius-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--jp-radius-pill);
   background: none;
   color: var(--jp-ink);
   cursor: pointer;
@@ -198,20 +164,14 @@
   background: var(--jp-hover-row);
 }
 
-.profile__text,
 .profile__identity {
   display: flex;
   flex-direction: column;
 }
 
-.profile__text {
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .profile__text {
-    display: flex;
-  }
+.profile__button .avatar {
+  width: var(--jp-size-avatar);
+  height: var(--jp-size-avatar);
 }
 
 .profile__name {

@@ -2,9 +2,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--jp-space-5);
+  width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: var(--jp-space-5) var(--jp-space-4) var(--jp-space-10);
+  padding: var(--jp-layout-page-padding);
 }
 
 .page:focus {
@@ -14,14 +15,6 @@
 @media (min-width: 720px) {
   .page {
     gap: var(--jp-space-6);
-    padding: var(--jp-space-6) var(--jp-space-6) var(--jp-space-10);
-  }
-}
-
-/* Margin kiri dan kanan lebih lebar di layar dengan sidebar (PRD 15, butir 1). */
-@media (min-width: 1024px) {
-  .page {
-    padding-inline: var(--jp-space-12);
   }
 }
 
@@ -477,7 +470,7 @@ button.driver-card:hover {
   position: absolute;
   top: 4px;
   height: 40px;
-  background-image: repeating-linear-gradient(135deg, var(--jp-overdue-fg) 0 2px, var(--jp-overdue-bg) 2px 7px);
+  background-image: repeating-linear-gradient(135deg, var(--jp-overdue-fg) 0 2px, var(--jp-overdue-bg) 2px 8px);
   opacity: 0.55;
   pointer-events: none;
 }

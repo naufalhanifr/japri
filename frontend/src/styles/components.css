@@ -93,7 +93,7 @@
 .text-link {
   color: var(--jp-brand);
   font-weight: var(--jp-weight-medium);
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 
 .text-link:hover {
@@ -623,7 +623,7 @@
 .page--auth {
   align-items: center;
   justify-content: center;
-  min-height: calc(100dvh - var(--jp-size-header) - 1px);
+  min-height: calc(100dvh - var(--jp-size-navbar));
 }
 
 .auth-card {
