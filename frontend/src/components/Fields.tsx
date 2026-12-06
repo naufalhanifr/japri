@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MAX_RANGE_DAYS } from '../config'
-import { formatFieldDate } from '../lib/date'
+import { addDays, formatFieldDate, formatLongDate, formatShortDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
 
@@ -335,7 +335,21 @@ export function ComboField({
   )
 }
 
+const PHONE_QUERY = '(max-width: 639px)'
+const subscribePhone = (notify: () => void) => {
+  const query = window.matchMedia?.(PHONE_QUERY)
+  query?.addEventListener('change', notify)
+  return () => query?.removeEventListener('change', notify)
+}
+const isPhone = () => window.matchMedia?.(PHONE_QUERY).matches ?? false
+
+// Tanggal ke depan yang bisa dipilih di HP. shortcut: 120 hari, tambah bila booking jauh ke depan diperlukan.
+const PHONE_DATE_DAYS = 120
+// "Selasa, 24 Nov 2026" (ARD 37 H2).
+const phoneDateLabel = (date: string) => `${formatLongDate(date).split(',')[0]}, ${formatShortDate(date)} ${date.slice(0, 4)}`
+
 // 05 "Tanggal": tombol berisi tanggal terpilih, membuka Kalender satu tanggal.
+// Di HP dengan batas awal (form booking) kalender diganti daftar tanggal dari hari ini ke depan (H2).
 export function DateField({
   id,
   labelId,
@@ -346,6 +360,25 @@ export function DateField({
   minDate,
   onChange,
 }: FieldA11y & { value: string; today: string; minDate?: string; onChange: (date: string) => void }) {
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false)
+  if (phone && minDate) {
+    const first = minDate > today ? minDate : today
+    const dates = Array.from({ length: PHONE_DATE_DAYS }, (_, i) => addDays(first, i))
+    if (value && !dates.includes(value)) dates.unshift(value)
+    return (
+      <SelectField
+        id={id}
+        labelId={labelId}
+        invalid={invalid}
+        describedBy={describedBy}
+        value={value}
+        placeholder="Pilih tanggal"
+        options={dates.map((date) => ({ value: date, label: phoneDateLabel(date), badge: date === today ? 'Hari ini' : undefined }))}
+        footer="Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan."
+        onChange={onChange}
+      />
+    )
+  }
   return (
     <div className="picker">
       <DateRangePopover
