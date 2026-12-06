@@ -171,8 +171,8 @@ export interface BookingApi {
   update: (id: number, changes: Partial<BookingBody>) => Promise<BookingSaved>
   status: (id: number, action: 'cancel' | 'complete') => Promise<unknown>
   workHours: (date: string, signal: AbortSignal) => Promise<WorkHours>
-  // Hanya pegawai: kategori baru di divisinya sendiri (200 bila sudah ada).
-  createCategory?: (name: string) => Promise<Category>
+  // Kategori baru di divisi terpilih (pegawai: divisinya sendiri); 200 bila sudah ada.
+  createCategory?: (name: string, divisionId: string) => Promise<Category>
   // Hanya admin: pegawai langsung memakai penolakan server (409 booking_overlap) saat simpan.
   overlap?: (query: ScheduleQuery, signal?: AbortSignal) => Promise<{ bookings: AdminBooking[] }>
 }
@@ -183,5 +183,6 @@ export const adminBookingApi: BookingApi = {
   update: updateBooking,
   status: changeBookingStatus,
   workHours: (date, signal) => sessionRequest(`/api/admin/work-hours`, { params: { date }, signal }),
+  createCategory: (name, divisionId) => createCategory(Number(divisionId), name),
   overlap: checkOverlap,
 }

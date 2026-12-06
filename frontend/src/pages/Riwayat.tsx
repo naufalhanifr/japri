@@ -10,6 +10,7 @@ import { TelegramLog } from '../components/TelegramLog'
 import type { AdminBookingsPage } from '../api/types'
 import { PAGE_SIZE } from '../config'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { todayWib } from '../lib/date'
 import {
@@ -71,6 +72,7 @@ export function Riwayat() {
   const driverList = drivers.state.status === 'ready' ? drivers.state.data.items : null
   const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : null
   const filtered = hasFilters(filters)
+  const categoryNames = useCategoryNames(divisionList)
 
   return (
     <main id="main" className="page" tabIndex={-1}>
@@ -144,7 +146,7 @@ export function Riwayat() {
               <ResultBody
                 data={schedule.state.data}
                 filtered={filtered}
-                today={today}
+                categories={categoryNames}
                 onReset={reset}
                 onPage={(page) => go(filters, page)}
                 onAction={(action, booking) => setPending({ action, booking })}
@@ -171,19 +173,19 @@ export function Riwayat() {
 function ResultBody({
   data,
   filtered,
-  today,
+  categories,
   onReset,
   onPage,
   onAction,
 }: {
   data: { result: AdminBookingsPage; now: number }
   filtered: boolean
-  today: string
+  categories: Map<number, string>
   onReset: () => void
   onPage: (page: number) => void
   onAction: (action: PendingAction['action'], booking: PendingAction['booking']) => void
 }) {
-  const { result, now } = data
+  const { result } = data
   if (result.total === 0) {
     return (
       <div className="state-panel state-panel--center state-panel--flat">
@@ -206,7 +208,7 @@ function ResultBody({
   }
   return (
     <>
-      <AdminBookingTable bookings={result.items} now={now} today={today} history onAction={onAction} />
+      <AdminBookingTable bookings={result.items} categories={categories} history onAction={onAction} />
       <Pagination
         page={result.page}
         pageSize={result.page_size}

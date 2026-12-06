@@ -60,8 +60,8 @@ export const emptyBooking = (date: string): BookingFormValues => ({
 
 const isFullDay = (v: BookingFormValues) => v.schedule_type === 'full_day'
 
-// Teks galat dari S5. `today` WIB: booking tidak boleh mulai sebelum hari ini (422 booking_in_past).
-export function validateBooking(v: BookingFormValues, today: string, checkPast = true): BookingFormErrors {
+// Teks galat dari S5. `today` dan `nowTime` (HH:MM) WIB: booking tidak boleh mulai sebelum hari ini atau sebelum jam sekarang (422 start_in_past).
+export function validateBooking(v: BookingFormValues, today: string, checkPast = true, nowTime = ''): BookingFormErrors {
   const e: BookingFormErrors = {}
   if (!v.driver_id) e.driver_id = 'Pilih driver.'
   if (!v.requester_employee_id) e.requester_employee_id = 'Pilih pegawai pemesan.'
@@ -71,6 +71,7 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   else if (checkPast && v.start_date < today) e.start_date = 'Booking tidak bisa untuk tanggal yang sudah lewat.'
   if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
+    else if (checkPast && nowTime && v.start_date === today && v.start_time < nowTime) e.start_time = 'Jam mulai sudah lewat.'
     else if (v.end_time && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
   if (!v.destination.trim()) e.destination = 'Lokasi tujuan wajib diisi.'

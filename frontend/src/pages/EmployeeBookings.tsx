@@ -99,7 +99,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
               <p className="field__hint">{trips.length} booking · urut jam mulai</p>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver dan pemesan</th><th scope="col">Status</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Pemesan</th><th scope="col">Status</th></tr></thead>
                   <tbody>
                     {trips.map((trip, index) => (
                       <tr key={trip.id}>
@@ -107,7 +107,8 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
                         <td data-label="Jam" className="booking-table__time">
                           {formatClock(trip.start_at)} - {trip.end_at ? formatClock(trip.end_at) : 'Selesai'}
                         </td>
-                        <td data-label="Driver dan pemesan">{trip.driver.name}<span className="booking-table__sub">{trip.requester_name}</span></td>
+                        <td data-label="Driver">{trip.driver.name}</td>
+                        <td data-label="Pemesan">{trip.requester_name}</td>
                         <td data-label="Status"><StatusBadge kind={trip.status} /></td>
                       </tr>
                     ))}
@@ -190,7 +191,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
             <table className="booking-table">
               <thead>
                 <tr>
-                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal dan jam</th><th scope="col">Driver</th><th scope="col">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
+                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Kategori Tujuan</th><th scope="col">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -201,9 +202,11 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
                   return (
                     <tr key={booking.id}>
                       <td data-label="No" className="col-no">{index + 1}</td>
-                      <td data-label="Tanggal dan jam">{formatShortDate(date)} {date.slice(0, 4)}<span className="booking-table__sub">{bookingTimeRange(booking)}</span></td>
+                      <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>
+                      <td data-label="Jam" className="booking-table__time">{bookingTimeRange(booking)}</td>
                       <td data-label="Driver">{booking.driver.name}</td>
-                      <td data-label="Tujuan">{booking.destination}{category && <span className="booking-table__sub">{category}</span>}</td>
+                      <td data-label="Kategori Tujuan">{category ?? '-'}</td>
+                      <td data-label="Tujuan">{booking.destination}</td>
                       <td data-label="Status"><StatusBadge kind={booking.status} label={HISTORY_STATUS_LABEL[booking.status]} /></td>
                       <td data-label="Aksi">
                         {actions.length === 0 ? <span className="field__hint">Tidak ada aksi</span> : actions.map((action) => (
