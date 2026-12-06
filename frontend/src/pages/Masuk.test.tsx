@@ -103,6 +103,12 @@ describe('S4 Login', () => {
     expect(await screen.findByText('Tautan masuk tidak berlaku. Login dengan akun Anda, atau minta tautan baru dari bot.')).toBeInTheDocument()
   })
 
+  it('shows the failed-link message even when an admin session already exists', async () => {
+    stubServer({ sessionActive: true })
+    renderApp('/login?tautan=tidak-berlaku')
+    expect(await screen.findByText('Tautan masuk tidak berlaku. Login dengan akun Anda, atau minta tautan baru dari bot.')).toBeInTheDocument()
+  })
+
   it('blocks invalid input before calling the API', async () => {
     const server = stubServer()
     renderApp()
