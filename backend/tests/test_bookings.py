@@ -690,4 +690,4 @@ def test_work_hours_endpoint_matches_full_day_rule(session, client):
         assert r.status_code == 200 and r.json() == {"date": day, "start": "07:30", "end": end}
     assert admin.get("/api/admin/work-hours", params={"date": "1999-01-01"}).status_code == 422
     assert admin.get("/api/admin/work-hours").status_code == 422
-    assert client.get("/api/employee/work-hours", params={"date": "2026-11-23"}).status_code == 401
+    assert client.get("/api/employee/work-hours", params={"date": "2026-11-23"}).status_code == 403
