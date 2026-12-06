@@ -132,7 +132,7 @@ def telegram_login(token: str, request: Request, conn=Depends(get_conn), setting
     except AppError:
         return RedirectResponse("/login?tautan=tidak-berlaku", 302, headers=_NO_CACHE)
     response = RedirectResponse("/admin/booking", 302, headers=_NO_CACHE)
-    response.set_cookie(auth.COOKIE_NAME, cookie, max_age=settings.session_ttl_minutes * 60, path="/", httponly=True,
+    response.set_cookie(auth.COOKIE_NAME, cookie, max_age=settings.telegram_session_days * 86400, path="/", httponly=True,
                         secure=settings.cookie_secure, samesite="lax")
     return response
 

@@ -111,6 +111,26 @@ def test_booking_command_gives_one_time_link_that_get_logs_in_and_redirects(setu
         assert r.status_code == 302 and r.headers["location"] == NEUTRAL and "set-cookie" not in r.headers
 
 
+def test_link_session_has_no_idle_limit_but_ends_after_30_days_and_normal_login_is_unchanged(setup, tclient, tg, conn, clock,
+                                                                                           settings):
+    client, _ = setup[0]
+    link_admin(conn)
+    bot(tclient, "/booking")
+    via_link = fresh(client)
+    r = via_link.get(f"/api/admin/telegram-login/{token_from(tg)}", follow_redirects=False)
+    assert int(re.search(r"Max-Age=(\d+)", r.headers["set-cookie"])[1]) == 30 * 86400
+    normal = fresh(client)
+    normal.cookies.update(client.cookies)  # sesi login biasa yang sudah ada di fixture
+    clock.advance(minutes=settings.session_idle_minutes + 1)
+    assert via_link.get("/api/admin/me").status_code == 200  # tanpa batas diam
+    assert normal.get("/api/admin/me").status_code == 401  # login biasa tetap mati setelah 30 menit diam
+    for _ in range(29):  # tetap dipakai tiap hari, jadi hanya batas mutlak yang berlaku
+        clock.advance(days=1)
+        assert via_link.get("/api/admin/me").status_code == 200
+    clock.advance(days=1, hours=1)
+    assert via_link.get("/api/admin/me").status_code == 401
+
+
 def test_two_simultaneous_requests_open_only_one_session(setup, tclient, tg, conn):
     client, _ = setup[0]
     link_admin(conn)
