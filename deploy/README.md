@@ -98,7 +98,7 @@ Semua perintah CLI dijalankan lewat `deploy/japri-cli`. Jika dijalankan sebagai 
 ```sh
 sudo install -d -o japri -g japri -m 0700 /var/lib/japri /var/backups/japri
 sudo /srv/japri/deploy/japri-cli migrate
-sudo /srv/japri/deploy/japri-cli create-admin --email <email> --display-name "<nama>"   # kata sandi lewat prompt, minimal 12 karakter
+sudo /srv/japri/deploy/japri-cli create-admin --email <email> --display-name "<nama>"   # kata sandi lewat prompt (atau --password-stdin), minimal 8 karakter; boleh lebih dari satu admin
 sudo /srv/japri/deploy/japri-cli add-division --name "<Divisi>"
 
 sudo cp /srv/japri/deploy/systemd/* /etc/systemd/system/

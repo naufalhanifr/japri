@@ -1,4 +1,5 @@
 import logging
+import sqlite3
 import math
 import re
 import secrets
@@ -58,13 +59,14 @@ def create_admin(conn, email, display_name, password, now):
         raise ValueError("Nama tampilan harus 1 sampai 100 karakter.")
     security.validate_new_password(password)
     password_hash = security.hash_password(password)
-    with transaction(conn):
-        if conn.execute("SELECT 1 FROM admin WHERE role = 'admin' LIMIT 1").fetchone():
-            raise ValueError("Akun admin sudah ada. MVP hanya memakai satu akun admin.")
-        cur = conn.execute(
-            "INSERT INTO admin (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)",
-            (email, password_hash, display_name, to_db(now)),
-        )
+    try:
+        with transaction(conn):
+            cur = conn.execute(
+                "INSERT INTO admin (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)",
+                (email, password_hash, display_name, to_db(now)),
+            )
+    except sqlite3.IntegrityError:
+        raise ValueError("Email admin sudah dipakai.") from None
     return cur.lastrowid
 
 
