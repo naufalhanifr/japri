@@ -4,7 +4,7 @@ import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict
 from fastapi.concurrency import run_in_threadpool
 
@@ -117,36 +117,21 @@ def telegram_settings(body: NotifyIn, conn=Depends(get_conn), settings=Depends(g
 
 _TOKEN = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
 _NO_CACHE = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
-_CONTINUE_PAGE = (
-    "<!doctype html><html lang=\"id\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" "
-    "content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
-    "<title>Lanjutkan masuk</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;"
-    "min-height:100vh;margin:0}form{text-align:center;padding:16px}button{font:inherit;padding:12px 24px;"
-    "min-height:44px;cursor:pointer}</style></head><body><form method=\"post\"><p>Lanjutkan masuk ke form booking.</p>"
-    "<button type=\"submit\">Lanjutkan masuk</button></form></body></html>"
-)
 
 
-@login_link_router.get("/telegram-login/{token}", response_class=HTMLResponse)
-def telegram_login_page(token: str):
-    """Tautan tombol /booking. Hanya halaman 'Lanjutkan masuk': GET tidak menyentuh token, jadi pemindai tautan tidak
-    menghabiskannya (ARD 29 L1). Halaman sama untuk token apa pun, supaya tidak membocorkan keabsahannya."""
-    return HTMLResponse(_CONTINUE_PAGE, headers={**_NO_CACHE, "Content-Security-Policy": "default-src 'none'; "
-                                                 "style-src 'unsafe-inline'; form-action 'self'"})
-
-
-@login_link_router.post("/telegram-login/{token}", status_code=303)
+@login_link_router.get("/telegram-login/{token}", status_code=302)
 def telegram_login(token: str, request: Request, conn=Depends(get_conn), settings=Depends(get_settings),
                    now=Depends(get_now)):
-    """Penukaran token: membuat sesi admin biasa dan menandai token terpakai secara atomik. Gagal apa pun: ke /login."""
+    """Tautan tombol /booking (ARD 33 N1): tukar token sekali pakai, buka sesi admin biasa, lalu ke form booking.
+    Gagal apa pun: ke /login dengan penanda netral (tidak membedakan kedaluwarsa, terpakai, atau tak dikenal)."""
     try:
         if not _TOKEN.match(token):
             raise AppError(401, "invalid_token", "Tautan tidak berlaku.")
         cookie, _ = admin_telegram.redeem_login_token(conn, settings, now, token, client_ip(request, settings),
                                                       request.headers.get("user-agent"))
     except AppError:
-        return RedirectResponse("/login", 303, headers=_NO_CACHE)
-    response = RedirectResponse("/admin/booking", 303, headers=_NO_CACHE)
+        return RedirectResponse("/login?tautan=tidak-berlaku", 302, headers=_NO_CACHE)
+    response = RedirectResponse("/admin/booking", 302, headers=_NO_CACHE)
     response.set_cookie(auth.COOKIE_NAME, cookie, max_age=settings.session_ttl_minutes * 60, path="/", httponly=True,
                         secure=settings.cookie_secure, samesite="lax")
     return response
