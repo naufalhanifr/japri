@@ -45,6 +45,22 @@ def _set_webhook(settings, url, transport=None):
     return 0
 
 
+def _set_commands(settings, transport=None):
+    if not settings.telegram_bot_token:
+        print("Gagal: JAPRI_TELEGRAM_BOT_TOKEN belum diisi.", file=sys.stderr)
+        return 1
+    client = TelegramClient(settings.telegram_bot_token, settings.telegram_api_base, transport=transport)
+    try:
+        client.set_commands()
+    except TelegramError as exc:
+        print(f"Gagal: Telegram menolak ({exc.code}).", file=sys.stderr)
+        return 1
+    finally:
+        client.close()
+    print("Daftar perintah bot terdaftar. Webhook tidak diubah.")
+    return 0
+
+
 def main(argv=None, env=None):
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -79,8 +95,12 @@ def main(argv=None, env=None):
     p = sub.add_parser("set-webhook", help="daftarkan URL webhook dan daftar perintah bot di Telegram")
     p.add_argument("--url", required=True, help="alamat HTTPS publik, mis. https://domain/api/telegram/webhook")
 
+    sub.add_parser("set-commands", help="daftarkan menu perintah bot saja, tanpa menyentuh webhook")
+
     args = parser.parse_args(argv)
     settings = Settings.from_env(env if env is not None else os.environ)
+    if args.command == "set-commands":
+        return _set_commands(settings)
     if args.command == "set-webhook":
         return _set_webhook(settings, args.url)
     conn = _connect(settings)

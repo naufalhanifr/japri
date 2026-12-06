@@ -102,9 +102,10 @@ def _private(ctx, msg, chat_id, sender):
         if arg:
             return _link(ctx, chat_id, sender, arg)
         ctx.send(chat_id, messages.LINK_ALREADY.format(name=_esc(driver["name"])) if driver else messages.LINK_NOT_LINKED)
+    elif cmd is None and _CODE.match(text):
+        _link(ctx, chat_id, sender, text)  # kode driver atau admin; akun dua peran tetap bisa menautkan yang lain
     elif driver is None:
-        if _CODE.match(text):
-            _link(ctx, chat_id, sender, text)
+        pass
     elif cmd == "selesai" or text.lower() == "selesai":
         _selesai(ctx, driver, chat_id)
     elif cmd == "oke":
@@ -139,8 +140,6 @@ def _booking_link(ctx, chat_id, sender):
     if not base.startswith("https://"):
         return ctx.send(chat_id, messages.BOOKING_UNAVAILABLE)
     token = admin_telegram.issue_login_token(ctx.conn, ctx.now, admin["id"])
-    if token is None:
-        return ctx.send(chat_id, messages.BOOKING_RATE)
     button = {"text": messages.BOOKING_BUTTON, "url": f"{base}/api/admin/telegram-login/{token}"}
     ctx.send(chat_id, messages.BOOKING_LINK, {"inline_keyboard": [[button]]})
 
@@ -305,8 +304,8 @@ def _replied_booking(ctx, msg, chat_id, driver):
     if replied is None:
         return None
     hit = ctx.conn.execute(
-        "SELECT booking_id FROM telegram_message WHERE to_group = 0 AND chat_id = ? AND telegram_message_id = ? "
-        "AND driver_id = ? ORDER BY id DESC LIMIT 1",
+        "SELECT booking_id FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL AND chat_id = ? "
+        "AND telegram_message_id = ? AND driver_id = ? ORDER BY id DESC LIMIT 1",
         (chat_id, replied, driver["id"]),
     ).fetchone()
     return bookings._get(ctx.conn, hit["booking_id"]) if hit else None

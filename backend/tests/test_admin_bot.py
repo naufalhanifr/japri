@@ -63,42 +63,56 @@ def test_link_code_flow_status_unlink_and_audit(tsession, tclient, tg, conn):
     assert client.get("/api/admin/telegram").status_code == 200
 
 
-def test_admin_code_cannot_take_account_linked_elsewhere(tsession, tclient, tg, conn):
+def test_admin_code_cannot_take_account_linked_to_another_admin(tsession, tclient, tg, conn):
     client, csrf = tsession
-    driver = make_driver(tsession)
-    link_driver(conn, driver["id"], chat_id=7001)
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at, telegram_user_id, telegram_chat_id) "
+                 "VALUES ('b@example.test', 'h', 'Dua', 'x', 7001, 7001)")
     code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
-    bot(tclient, f"/start {code}", user=7001)  # akun Telegram 7001 sudah milik driver
+    bot(tclient, f"/start {code}", user=7001)
     assert "sudah terhubung ke driver lain" in tg.to(7001)[-1]["text"]
     assert client.get("/api/admin/telegram").json()["linked"] is False
 
 
-def test_booking_command_gives_one_time_login_link(setup, tclient, tg, conn, clock):
+def token_from(tg, chat=ADMIN_CHAT):
+    return re.search(r"telegram-login/(\S+)", tg.to(chat)[-1]["markup"]["inline_keyboard"][0][0]["url"])[1]
+
+
+def fresh(client):
+    return type(client)(client.app, base_url="https://testserver")
+
+
+def test_booking_command_gives_one_time_login_link_that_post_consumes(setup, tclient, tg, conn, clock):
     client, csrf = setup[0]
     link_admin(conn)
     bot(tclient, "/booking")
     [reply] = tg.to(ADMIN_CHAT)
     [[button]] = reply["markup"]["inline_keyboard"]
     token = re.fullmatch(re.escape(BASE) + r"/api/admin/telegram-login/([A-Za-z0-9_-]{43,})", button["url"])[1]
-    assert conn.execute("SELECT token_hash FROM admin_login_token").fetchone()[0] != token
     assert token not in str([tuple(r) for r in conn.execute("SELECT * FROM admin_login_token")])
-    anonymous = type(client)(client.app, base_url="https://testserver")
-    r = anonymous.get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
-    assert r.status_code == 302 and r.headers["location"] == "/admin/booking"
-    assert r.headers["cache-control"] == "no-store" and "japri_session" in r.headers["set-cookie"] or "session" in r.headers["set-cookie"]
+    scanner = fresh(client)
+    for _ in range(3):  # pemindai tautan: GET berulang tidak menghabiskan token
+        page = scanner.get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+        assert page.status_code == 200 and "Lanjutkan masuk" in page.text and "set-cookie" not in page.headers
+        assert token not in page.text and page.headers["referrer-policy"] == "no-referrer"
+    assert conn.execute("SELECT used_at FROM admin_login_token").fetchone()[0] is None
+    assert scanner.get("/api/admin/me").status_code == 401
+    anonymous = fresh(client)
+    r = anonymous.post(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin/booking"
+    assert r.headers["cache-control"] == "no-store" and "set-cookie" in r.headers
     assert anonymous.get("/api/admin/me").status_code == 200
-    again = type(client)(client.app, base_url="https://testserver").get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
-    assert again.status_code == 302 and again.headers["location"] == "/login" and "set-cookie" not in again.headers
-    # kedaluwarsa dan tak dikenal ditolak sama
+    again = fresh(client).post(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert again.status_code == 303 and again.headers["location"] == "/login" and "set-cookie" not in again.headers
     bot(tclient, "/booking")
-    expired = re.search(r"telegram-login/(\S+)", tg.to(ADMIN_CHAT)[-1]["markup"]["inline_keyboard"][0][0]["url"])[1]
+    expired = token_from(tg)
     clock.advance(minutes=6)
-    for bad in (expired, "x" * 43):
-        r = type(client)(client.app, base_url="https://testserver").get(f"/api/admin/telegram-login/{bad}", follow_redirects=False)
+    for bad in (expired, "x" * 43, "pendek", "a" * 300):
+        r = fresh(client).post(f"/api/admin/telegram-login/{bad}", follow_redirects=False)
         assert r.headers["location"] == "/login" and "set-cookie" not in r.headers
 
 
-def test_booking_command_is_neutral_for_everyone_but_linked_admin_and_rate_limited(setup, tclient, tg, conn):
+def test_booking_command_is_neutral_for_everyone_but_linked_admin_and_unlimited_for_admin(setup, tclient, tg, conn):
+    client, _ = setup[0]
     link_admin(conn)
     bot(tclient, "/booking", user=9999)  # tak dikenal
     bot(tclient, "/booking", user=DRIVER_CHAT)  # driver tertaut
@@ -108,12 +122,16 @@ def test_booking_command_is_neutral_for_everyone_but_linked_admin_and_rate_limit
     bot(tclient, "/booking")
     assert tg.to(ADMIN_CHAT)[-1]["text"] == tg.to(9999)[-1]["text"]
     conn.execute("UPDATE admin SET is_active = 1 WHERE id = 1")
-    for _ in range(3):
+    tokens = []
+    for _ in range(8):  # tanpa batas jumlah (ARD 29 L5); tiap token berdiri sendiri
         bot(tclient, "/booking")
         assert tg.to(ADMIN_CHAT)[-1]["markup"]
-    bot(tclient, "/booking")
-    assert tg.to(ADMIN_CHAT)[-1]["markup"] is None and "Terlalu sering" in tg.to(ADMIN_CHAT)[-1]["text"]
-    assert conn.execute("SELECT COUNT(*) FROM admin_login_token").fetchone()[0] == 3
+        tokens.append(token_from(tg))
+    assert len(set(tokens)) == 8
+    assert conn.execute("SELECT COUNT(*) FROM admin_login_token").fetchone()[0] == 8
+    r = fresh(client).post(f"/api/admin/telegram-login/{tokens[0]}", follow_redirects=False)  # token lama tetap berlaku
+    assert r.headers["location"] == "/admin/booking"
+    assert fresh(client).post(f"/api/admin/telegram-login/{tokens[-1]}", follow_redirects=False).headers["location"] == "/admin/booking"
 
 
 def test_booking_command_needs_public_https_base_url(tsettings, setup, tclient, tg, conn):
@@ -127,10 +145,53 @@ def test_unlink_kills_open_login_tokens(setup, tclient, tg, conn):
     client, csrf = setup[0]
     link_admin(conn)
     bot(tclient, "/booking")
-    token = re.search(r"telegram-login/(\S+)", tg.to(ADMIN_CHAT)[-1]["markup"]["inline_keyboard"][0][0]["url"])[1]
+    token = token_from(tg)
     assert client.delete("/api/admin/telegram/link", headers=hdr(csrf)).status_code == 204
-    r = type(client)(client.app, base_url="https://testserver").get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    r = fresh(client).post(f"/api/admin/telegram-login/{token}", follow_redirects=False)
     assert r.headers["location"] == "/login"
+
+
+def test_one_account_can_be_driver_and_admin(setup, tclient, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup  # driver tertaut ke chat 5001
+    code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
+    bot(tclient, code, user=DRIVER_CHAT)  # kode mentah dari akun yang sudah driver
+    assert "Akun admin Admin Uji terhubung" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert client.get("/api/admin/telegram").json()["linked"] is True
+    bot(tclient, "/booking", user=DRIVER_CHAT)
+    assert "/api/admin/telegram-login/" in tg.to(DRIVER_CHAT)[-1]["markup"]["inline_keyboard"][0][0]["url"]
+    r = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(driver["id"], division_id))
+    assert r.status_code == 201
+    flush(tapp)
+    titles = [re.match(r"<b>(.+?)</b>", m["text"])[1] for m in tg.to(DRIVER_CHAT) if m["text"].startswith("<b>")]
+    assert titles[-2:] == ["Konfirmasi Booking", "Booking Dibuat"]  # pesan driver dan salinan admin, dua pesan berbeda
+    bot(tclient, "/oke", user=DRIVER_CHAT)
+    assert conn.execute("SELECT status FROM booking").fetchone()[0] == "active"
+    other = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('b@example.test', 'h', 'Dua', 'x')")
+    bot(tclient, f"/start {other}", user=DRIVER_CHAT)  # tautan ulang akun sendiri tetap sah
+    assert client.get("/api/admin/telegram").json()["linked"] is True
+
+
+def test_set_commands_registers_menu_without_touching_webhook(settings, capsys):
+    import httpx2
+
+    from app import cli
+    from app.telegram import COMMANDS
+
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.path.rsplit("/", 1)[-1])
+        return httpx2.Response(200, json={"ok": True, "result": True})
+
+    s = replace(settings, telegram_bot_token=BOT_TOKEN)
+    assert cli._set_commands(s, transport=httpx2.MockTransport(handler)) == 0
+    assert calls == ["setMyCommands"]
+    assert [c["command"] for c in COMMANDS] == ["booking", "oke", "cancel"]
+    out = capsys.readouterr()
+    assert BOT_TOKEN not in out.out + out.err
+    assert cli._set_commands(replace(settings, telegram_bot_token=""), transport=httpx2.MockTransport(handler)) == 1
+    assert calls == ["setMyCommands"]
 
 
 def messages_to_admin(conn):

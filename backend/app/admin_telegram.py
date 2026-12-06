@@ -12,7 +12,6 @@ from .timeutil import to_db, to_wib_iso
 
 LOGIN_TTL = timedelta(minutes=5)
 CODE_TTL = timedelta(hours=1)
-LOGIN_RATE = (3, timedelta(minutes=10))  # (jumlah, jendela) tautan login per admin
 
 
 def status(conn, settings, admin_id):
@@ -55,9 +54,9 @@ def link_account(conn, now, code, chat_id, user_id):
         ).fetchone()
         if row is None:
             return "invalid", None
-        if conn.execute("SELECT 1 FROM admin WHERE id != ? AND (telegram_user_id = ? OR telegram_chat_id = ?) "
-                        "UNION ALL SELECT 1 FROM driver_telegram_link WHERE telegram_user_id = ? OR telegram_chat_id = ?",
-                        (row["admin_id"], user_id, chat_id, user_id, chat_id)).fetchone():
+        # Akun yang sama boleh sekaligus driver dan admin (ARD 29 L3); hanya admin lain yang menolak.
+        if conn.execute("SELECT 1 FROM admin WHERE id != ? AND (telegram_user_id = ? OR telegram_chat_id = ?)",
+                        (row["admin_id"], user_id, chat_id)).fetchone():
             return "taken", None
         if conn.execute("UPDATE admin_telegram_code SET used_at = ? WHERE id = ? AND used_at IS NULL",
                         (stamp, row["id"])).rowcount == 0:
@@ -102,13 +101,10 @@ def linked_admin(conn, user_id, chat_id):
 
 
 def issue_login_token(conn, now, admin_id):
-    """Token login sekali pakai (5 menit), atau None bila admin terlalu sering meminta. Token asli hanya ada di hasil ini."""
+    """Token login sekali pakai (5 menit); tiap panggilan berdiri sendiri, tanpa batas jumlah (ARD 29 L5).
+    Token asli hanya ada di hasil ini."""
     with transaction(conn):
-        count, window = LOGIN_RATE
-        recent = conn.execute("SELECT COUNT(*) FROM admin_login_token WHERE admin_id = ? AND created_at > ?",
-                              (admin_id, to_db(now - window))).fetchone()[0]
-        if recent >= count:
-            return None
+        conn.execute("DELETE FROM admin_login_token WHERE expires_at < ?", (to_db(now - timedelta(days=1)),))
         token = secrets.token_urlsafe(32)
         conn.execute("INSERT INTO admin_login_token (admin_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?)",
                      (admin_id, hash_token(token), to_db(now + LOGIN_TTL), to_db(now)))
