@@ -5,6 +5,10 @@ from .timeutil import to_db
 _GROUP_KINDS = ("booking_confirmed", "booking_cancelled_by_driver", "booking_completed_by_driver")
 
 
+# Kejadian yang juga disalin ke chat pribadi admin (ARD 27 K3): dibuat, /oke, /cancel, /selesai oleh driver.
+_ADMIN_COPY_KINDS = ("booking_created", "booking_confirmed", "booking_cancelled_by_driver", "booking_completed_by_driver")
+
+
 class NullNotifier:
     """Tidak mengirim apa pun. Dipakai tes yang tidak menguji pesan; aplikasi memakai OutboxNotifier."""
 
@@ -43,4 +47,24 @@ class OutboxNotifier:
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (driver_id, booking_id, kind, int(to_group), chat_id, text, status, error_code, to_db(now)),
         )
+        if to_group and kind in _ADMIN_COPY_KINDS:
+            self._copy_to_admins(conn, row, kind, text, driver_id, booking_id, now)
         return {"status": status, "error_code": error_code}
+
+    @staticmethod
+    def _copy_to_admins(conn, row, kind, text, driver_id, booking_id, now):
+        """Booking buatan admin: ke admin pembuatnya. Buatan pegawai: ke admin yang mengaktifkan notifikasinya.
+        Tanpa penerima tidak ada baris dan booking tetap berhasil; kegagalan kirim tampil di daftar pesan."""
+        if row["creator_role"] == "admin":
+            where, params = "id = ?", (row["created_by_admin_id"],)
+        else:
+            where, params = "notify_employee_bookings = 1", ()
+        recipients = conn.execute(
+            f"SELECT id, telegram_chat_id FROM admin WHERE {where} AND role = 'admin' AND is_active = 1 "
+            "AND telegram_chat_id IS NOT NULL ORDER BY id", params).fetchall()
+        for admin in recipients:
+            conn.execute(
+                "INSERT INTO telegram_message (driver_id, booking_id, kind, to_group, chat_id, text, status, created_at, "
+                "admin_id) VALUES (?, ?, ?, 0, ?, ?, 'pending', ?, ?)",
+                (driver_id, booking_id, kind, admin["telegram_chat_id"], text, to_db(now), admin["id"]),
+            )

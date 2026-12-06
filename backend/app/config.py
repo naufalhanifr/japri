@@ -48,6 +48,8 @@ class Settings:
     telegram_group_chat_id: int = None
     telegram_api_base: str = "https://api.telegram.org"
     link_token_ttl_hours: int = 72
+    # Alamat publik situs untuk tombol login /booking di bot (https, tanpa garis miring akhir). Kosong: tombol tidak dibuat.
+    public_base_url: str = ""
     # SA 2.2: nilai awal Proposed / Needs confirmation.
     session_ttl_minutes: int = 480
     session_idle_minutes: int = 30
@@ -76,6 +78,7 @@ class Settings:
             telegram_bot_username=env.get(PREFIX + "TELEGRAM_BOT_USERNAME", "").strip().lstrip("@"),
             telegram_group_chat_id=_opt_int(env, "TELEGRAM_GROUP_CHAT_ID"),
             telegram_api_base=(env.get(PREFIX + "TELEGRAM_API_BASE") or d.telegram_api_base).rstrip("/"),
+            public_base_url=env.get(PREFIX + "PUBLIC_BASE_URL", "").strip().rstrip("/"),
             link_token_ttl_hours=_int(env, "LINK_TOKEN_TTL_HOURS", d.link_token_ttl_hours),
             session_ttl_minutes=_int(env, "SESSION_TTL_MINUTES", d.session_ttl_minutes),
             session_idle_minutes=_int(env, "SESSION_IDLE_MINUTES", d.session_idle_minutes),

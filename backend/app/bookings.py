@@ -40,12 +40,12 @@ _EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "categ
 
 _SELECT = (
     "SELECT b.*, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate, "
-    "d.is_active AS driver_is_active, a.display_name AS admin_name, "
+    "d.is_active AS driver_is_active, a.display_name AS admin_name, a.role AS creator_role, dc.name AS category_name, "
     "(SELECT m.status FROM telegram_message m WHERE m.booking_id = b.id ORDER BY m.id DESC LIMIT 1) AS tg_status, "
     "(SELECT m.error_code FROM telegram_message m WHERE m.booking_id = b.id ORDER BY m.id DESC LIMIT 1) AS tg_error_code "
     "FROM booking b "
     "JOIN driver d ON d.id = b.driver_id JOIN division dv ON dv.id = b.division_id "
-    "JOIN admin a ON a.id = b.created_by_admin_id"
+    "JOIN admin a ON a.id = b.created_by_admin_id LEFT JOIN destination_category dc ON dc.id = b.category_id"
 )
 _STATUS_SQL = {
     "terjadwal": "(b.status = 'active' AND b.start_at > :now)",

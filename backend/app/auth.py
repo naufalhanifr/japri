@@ -261,6 +261,18 @@ def purge_expired(conn, now, settings):
     conn.execute("DELETE FROM login_attempt WHERE attempted_at <= ?", (to_db(now - _ATTEMPT_RETENTION),))
 
 
+def open_session(conn, settings, admin_id, ip, user_agent, now):
+    """Sesi baru; pemanggil yang menjaga transaksinya. Mengembalikan (token cookie, token CSRF)."""
+    token, csrf = security.new_token(), security.new_token()
+    conn.execute(
+        "INSERT INTO session (token_hash, admin_id, csrf_token, created_at, expires_at, last_seen_at, ip, user_agent) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (security.hash_token(token), admin_id, csrf, to_db(now), to_db(now + timedelta(minutes=settings.session_ttl_minutes)),
+         to_db(now), ip, (user_agent or "")[:255]),
+    )
+    return token, csrf
+
+
 def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
     identifier = identifier.strip().lower()
     purge_expired(conn, now, settings)
@@ -305,26 +317,12 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
         log.info("login gagal ip=%s", ip)
         raise AppError(401, "invalid_credentials", "NPP atau email atau kata sandi salah.")
 
-    token, csrf = security.new_token(), security.new_token()
     with transaction(conn):
         conn.execute(
             "INSERT INTO login_attempt (email_norm, ip, attempted_at, success) VALUES (?, ?, ?, 1)",
             (identifier, ip, to_db(now)),
         )
-        conn.execute(
-            "INSERT INTO session (token_hash, admin_id, csrf_token, created_at, expires_at, last_seen_at, ip, user_agent) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                security.hash_token(token),
-                admin["id"],
-                csrf,
-                to_db(now),
-                to_db(now + timedelta(minutes=settings.session_ttl_minutes)),
-                to_db(now),
-                ip,
-                (user_agent or "")[:255],
-            ),
-        )
+        token, csrf = open_session(conn, settings, admin["id"], ip, user_agent, now)
     log.info("login berhasil admin_id=%s ip=%s", admin["id"], ip)
     return AdminIdentity(admin["id"], admin["email"], admin["display_name"], admin["role"],
                          admin["division_id"], bool(admin["must_change_password"]), admin["npp"]), token, csrf

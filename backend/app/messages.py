@@ -22,6 +22,12 @@ FIELD_LABELS = {
 LINK_OK = "Akun Anda terhubung sebagai {name}. Jadwal tugas akan dikirim ke sini. Setelah tugas selesai, kirim kata <b>Selesai</b>."
 LINK_INVALID = "Kode atau tautan ini tidak berlaku. Minta admin membuat tautan baru."
 LINK_NOT_LINKED = "Akun ini belum terhubung ke driver mana pun. Minta admin mengirim tautan atau kode untuk Anda."
+LINK_OK_ADMIN = "Akun admin {name} terhubung ke bot. Kirim /booking untuk mendapat tautan masuk ke form booking."
+BOOKING_LINK = "Tautan masuk berlaku 5 menit dan hanya bisa dipakai sekali. Jangan diteruskan."
+BOOKING_BUTTON = "Buka form booking"
+BOOKING_RATE = "Terlalu sering meminta tautan. Coba lagi beberapa menit lagi."
+BOOKING_UNAVAILABLE = "Tautan belum bisa dibuat. Hubungi pengelola sistem."
+NOT_AVAILABLE = "Perintah ini tidak tersedia untuk akun ini."
 LINK_ALREADY = "Akun Anda sudah terhubung sebagai {name}."
 LINK_TAKEN = "Akun Telegram ini sudah terhubung ke driver lain."
 HELP = "Kirim /oke untuk menerima booking, <b>Selesai</b> untuk menutup booking, atau /cancel dan alasannya untuk membatalkan."
@@ -73,45 +79,52 @@ def when(booking):
     return f"Full day · {span}" if full else span
 
 
-def _lines(title, booking, extra=(), lead=()):
-    lines = [f"<b>{title}</b>", *lead, escape(when(booking)), f"Pemesan: {escape(booking['requester_name'])} ({escape(booking['division_name'])})"]
-    lines.append(f"Tujuan: {escape(booking['destination'])}")
-    if booking["notes"]:
-        lines.append(f"Catatan: {escape(booking['notes'])}")
-    return "\n".join(lines + list(extra))
-
-
-def _booking_notice(title, booking, extra=()):
+def _booking_notice(title, booking, extra=(), ask=False):
+    """Format pesan booking (ARD 27 K4). `extra`: baris tambahan seperti Alasan, sebelum garis kedua."""
     start = from_db(booking["start_at"]).astimezone(WIB)
     end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
-    hours = f"{start:%H:%M} sampai {end:%H:%M}" if end else f"{start:%H:%M} sampai selesai"
+    hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
+    role = "pegawai" if booking["creator_role"] == "employee" else "admin"
     lines = [
         f"<b>{title}</b>",
+        "",
+        "---",
         f"Driver: {escape(booking['driver_name'])}",
         f"Hari: {_DAYS[start.weekday()]}, {start.day} {_MONTHS_LONG[start.month - 1]} {start.year}",
         f"Jam: {hours}",
         f"Pemesan: {escape(booking['requester_name'])} ({escape(booking['division_name'])})",
+        f"Kategori Tujuan: {escape(booking['category_name'] or '-')}",
         f"Tujuan: {escape(booking['destination'])}",
         f"Catatan: {escape(booking['notes'] or '-')}",
+        *extra,
+        "",
+        "---",
+        f"Pembuat: {escape(booking['admin_name'] or 'Admin')} ({role})",
     ]
-    return "\n".join(lines + list(extra))
+    if ask:
+        lines += ["", ASK_OKE]
+    return "\n".join(lines)
+
+
+def _reason(booking):
+    return [f"Alasan: {escape(booking['cancel_reason'])}"] if booking["cancel_reason"] else []
 
 
 def private_text(kind, booking, changed=()):
     """Pesan ke chat pribadi driver (T2 sampai T5b). Tanpa nomor telepon driver."""
     if kind == "booking_confirm_request":
-        return _booking_notice("Konfirmasi Booking", booking, [ASK_OKE])
+        return _booking_notice("Konfirmasi Booking", booking, ask=True)
     if kind == "booking_created":
-        return _lines("Jadwal baru", booking)
+        return _booking_notice("Booking Dibuat", booking)
     if kind == "booking_cancelled":
-        return _lines("Jadwal dibatalkan", booking)
+        return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
     if kind == "booking_completed_by_admin":
         return _booking_notice("Booking Selesai", booking)
     labels = list(dict.fromkeys(FIELD_LABELS[f] for f in changed if f in FIELD_LABELS))
     extra = [f"Berubah: {', '.join(labels)}"] if labels else []
     if booking["status"] == "pending":
-        return _lines("Jadwal diubah, mohon konfirmasi", booking, [ASK_OKE], lead=extra)
-    return _lines("Jadwal diubah", booking, extra)
+        return _booking_notice("Jadwal Diubah, Mohon Konfirmasi", booking, extra, ask=True)
+    return _booking_notice("Jadwal Diubah", booking, extra)
 
 
 def summary(booking):
@@ -119,18 +132,15 @@ def summary(booking):
 
 
 def group_text(kind, booking):
-    """Pesan bot di grup: jawaban driver (ADR-010). Nama driver tanpa mention, karena grup tidak perlu memanggilnya."""
-    who = escape(booking["driver_name"])
+    """Pesan bot di grup dan salinan ke admin: kejadian booking (ARD 27 K4). Tanpa mention driver."""
     if kind == "booking_created":
-        return _booking_notice("Konfirmasi Booking", booking)
-    if kind == "booking_completed_by_admin":
+        return _booking_notice("Booking Dibuat", booking)
+    if kind in ("booking_completed_by_admin", "booking_completed_by_driver"):
         return _booking_notice("Booking Selesai", booking)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
-    if kind == "booking_completed_by_driver":
-        return _booking_notice("Booking Selesai", booking)
     if kind == "booking_cancelled_by_driver":
-        return f"Driver {who} membatalkan: {summary(booking)}. Alasan: {escape(booking['cancel_reason'] or '-')}"
+        return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
     raise ValueError(f"bukan pesan grup: {kind}")
 
 

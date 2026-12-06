@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from . import bookings, messages, telegram_link
+from . import admin_telegram, bookings, messages, telegram_link
 from .audit import Actor
 from .errors import AppError
 from .timeutil import WIB, to_db
@@ -95,6 +95,8 @@ def _private(ctx, msg, chat_id, sender):
     cmd, arg = parse_command(text, ctx.settings.telegram_bot_username)
     if text.startswith("/") and cmd is None:
         return
+    if cmd == "booking":
+        return _booking_link(ctx, chat_id, sender)
     driver = _linked_driver(ctx.conn, sender["id"])
     if cmd == "start":
         if arg:
@@ -118,10 +120,29 @@ def _link(ctx, chat_id, sender, code):
     result, driver_name = telegram_link.link_account(
         ctx.conn, ctx.now, code, chat_id, sender["id"], sender.get("username"), name
     )
+    if result == "invalid":
+        result, admin_name = admin_telegram.link_account(ctx.conn, ctx.now, code, chat_id, sender["id"])
+        if result == "ok":
+            return ctx.send(chat_id, messages.LINK_OK_ADMIN.format(name=_esc(admin_name)))
     if result == "ok":
         ctx.send(chat_id, messages.LINK_OK.format(name=_esc(driver_name)))
     else:
         ctx.send(chat_id, messages.LINK_TAKEN if result == "taken" else messages.LINK_INVALID)
+
+
+def _booking_link(ctx, chat_id, sender):
+    """/booking (ARD 27 K2): hanya admin tertaut di chat pribadinya. Semua yang lain dibalas sama, tanpa membocorkan."""
+    admin = admin_telegram.linked_admin(ctx.conn, sender["id"], chat_id)
+    if admin is None:
+        return ctx.send(chat_id, messages.NOT_AVAILABLE)
+    base = ctx.settings.public_base_url
+    if not base.startswith("https://"):
+        return ctx.send(chat_id, messages.BOOKING_UNAVAILABLE)
+    token = admin_telegram.issue_login_token(ctx.conn, ctx.now, admin["id"])
+    if token is None:
+        return ctx.send(chat_id, messages.BOOKING_RATE)
+    button = {"text": messages.BOOKING_BUTTON, "url": f"{base}/api/admin/telegram-login/{token}"}
+    ctx.send(chat_id, messages.BOOKING_LINK, {"inline_keyboard": [[button]]})
 
 
 def _selesai(ctx, driver, chat_id):
