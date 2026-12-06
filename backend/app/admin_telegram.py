@@ -122,4 +122,5 @@ def redeem_login_token(conn, settings, now, token, ip, user_agent):
         if row is None or conn.execute("UPDATE admin_login_token SET used_at = ? WHERE id = ? AND used_at IS NULL",
                                        (stamp, row["id"])).rowcount == 0:
             raise AppError(401, "invalid_token", "Tautan tidak berlaku.")
-        return auth.open_session(conn, settings, row["admin_id"], ip, user_agent, now)
+        return auth.open_session(conn, settings, row["admin_id"], ip, user_agent, now,
+                                 ttl=timedelta(days=settings.telegram_session_days))

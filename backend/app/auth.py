@@ -256,18 +256,26 @@ def _blocked_seconds(conn, column, value, now, settings):
 def purge_expired(conn, now, settings):
     conn.execute("DELETE FROM session WHERE expires_at <= ?", (to_db(now),))
     conn.execute(
-        "DELETE FROM session WHERE last_seen_at <= ?", (to_db(now - timedelta(minutes=settings.session_idle_minutes)),)
+        "DELETE FROM session WHERE last_seen_at <= ? AND (julianday(expires_at) - julianday(created_at)) * 1440 <= ?",
+        (to_db(now - timedelta(minutes=settings.session_idle_minutes)), settings.session_ttl_minutes + 0.5),
     )
     conn.execute("DELETE FROM login_attempt WHERE attempted_at <= ?", (to_db(now - _ATTEMPT_RETENTION),))
 
 
-def open_session(conn, settings, admin_id, ip, user_agent, now):
+def _is_long(created_at, expires_at, settings):
+    """Sesi tautan Telegram dikenali dari masa hidupnya yang melebihi sesi biasa (tanpa kolom baru).
+    shortcut: bila JAPRI_SESSION_TTL_MINUTES diset >= JAPRI_TELEGRAM_SESSION_DAYS, penanda ini tak lagi membedakan; upgrade ke kolom session.long_lived."""
+    return from_db(expires_at) - from_db(created_at) > timedelta(minutes=settings.session_ttl_minutes)
+
+
+def open_session(conn, settings, admin_id, ip, user_agent, now, ttl=None):
     """Sesi baru; pemanggil yang menjaga transaksinya. Mengembalikan (token cookie, token CSRF)."""
+    ttl = ttl or timedelta(minutes=settings.session_ttl_minutes)
     token, csrf = security.new_token(), security.new_token()
     conn.execute(
         "INSERT INTO session (token_hash, admin_id, csrf_token, created_at, expires_at, last_seen_at, ip, user_agent) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (security.hash_token(token), admin_id, csrf, to_db(now), to_db(now + timedelta(minutes=settings.session_ttl_minutes)),
+        (security.hash_token(token), admin_id, csrf, to_db(now), to_db(now + ttl),
          to_db(now), ip, (user_agent or "")[:255]),
     )
     return token, csrf
@@ -331,7 +339,7 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
 def load_session(conn, token, now, settings):
     """Kembalikan AdminSession atau lempar AppError 401. Sesi kedaluwarsa dihapus."""
     row = conn.execute(
-        "SELECT s.token_hash, s.csrf_token, s.expires_at, s.last_seen_at, a.id AS admin_id, a.email, "
+        "SELECT s.token_hash, s.csrf_token, s.created_at, s.expires_at, s.last_seen_at, a.id AS admin_id, a.email, "
         "a.display_name, a.is_active, a.role, a.division_id, a.must_change_password, a.npp "
         "FROM session s JOIN admin a ON a.id = s.admin_id WHERE s.token_hash = ?",
         (security.hash_token(token),),
@@ -339,7 +347,8 @@ def load_session(conn, token, now, settings):
     if row is None or not row["is_active"]:
         raise AppError(401, "unauthenticated", "Silakan login terlebih dahulu.")
     idle_limit = from_db(row["last_seen_at"]) + timedelta(minutes=settings.session_idle_minutes)
-    if now >= from_db(row["expires_at"]) or now >= idle_limit:
+    idle = now >= idle_limit and not _is_long(row["created_at"], row["expires_at"], settings)
+    if now >= from_db(row["expires_at"]) or idle:
         conn.execute("DELETE FROM session WHERE token_hash = ?", (row["token_hash"],))
         raise AppError(401, "session_expired", "Sesi Anda sudah berakhir. Silakan login lagi.")
     identity = AdminIdentity(row["admin_id"], row["email"], row["display_name"], row["role"],

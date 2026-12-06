@@ -53,6 +53,8 @@ class Settings:
     # SA 2.2: nilai awal Proposed / Needs confirmation.
     session_ttl_minutes: int = 480
     session_idle_minutes: int = 30
+    # Sesi dari tautan Telegram (ARD 37 H5): batas mutlak saja, tanpa batas diam.
+    telegram_session_days: int = 30
     # SA 4.3: nilai awal Proposed / Needs confirmation.
     login_max_failures: int = 10
     login_window_minutes: int = 15
@@ -82,6 +84,7 @@ class Settings:
             link_token_ttl_hours=_int(env, "LINK_TOKEN_TTL_HOURS", d.link_token_ttl_hours),
             session_ttl_minutes=_int(env, "SESSION_TTL_MINUTES", d.session_ttl_minutes),
             session_idle_minutes=_int(env, "SESSION_IDLE_MINUTES", d.session_idle_minutes),
+            telegram_session_days=_int(env, "TELEGRAM_SESSION_DAYS", d.telegram_session_days),
             login_max_failures=_int(env, "LOGIN_MAX_FAILURES", d.login_max_failures),
             login_window_minutes=_int(env, "LOGIN_WINDOW_MINUTES", d.login_window_minutes),
             cookie_secure=_bool(env, "COOKIE_SECURE", d.cookie_secure),
