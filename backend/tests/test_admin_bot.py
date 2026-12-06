@@ -111,6 +111,18 @@ def test_booking_command_gives_one_time_link_that_get_logs_in_and_redirects(setu
         assert r.status_code == 302 and r.headers["location"] == NEUTRAL and "set-cookie" not in r.headers
 
 
+def test_link_stays_closed_after_five_minutes_even_with_an_open_session(setup, tclient, tg, conn, clock):
+    client, _ = setup[0]  # client sudah punya sesi admin (8 jam); tautan tetap harus mati setelah 5 menit
+    link_admin(conn)
+    bot(tclient, "/booking")
+    token = token_from(tg)
+    clock.advance(minutes=5, seconds=1)
+    assert client.get("/api/admin/me").status_code == 200
+    sessions = conn.execute("SELECT COUNT(*) FROM session").fetchone()[0]
+    r = client.get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert r.headers["location"] == NEUTRAL and conn.execute("SELECT COUNT(*) FROM session").fetchone()[0] == sessions
+
+
 def test_two_simultaneous_requests_open_only_one_session(setup, tclient, tg, conn):
     client, _ = setup[0]
     link_admin(conn)

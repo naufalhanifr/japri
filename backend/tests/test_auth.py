@@ -251,11 +251,12 @@ def test_secrets_never_in_logs_responses_or_audit(client, conn, admin_id, caplog
     assert EMAIL not in logs
 
 
-def test_create_admin_validates_and_allows_only_one(conn, clock, admin_id):
+def test_create_admin_validates_allows_several_and_rejects_duplicate_email(conn, clock, admin_id):
     with pytest.raises(ValueError, match="minimal 8"):
         security.validate_new_password("pendek")
-    with pytest.raises(ValueError, match="sudah ada"):
-        auth.create_admin(conn, "lain@example.test", "Lain", "kata-sandi-lain-1234", clock())
+    assert auth.create_admin(conn, "lain@example.test", "Lain", "kata-sandi-lain-1234", clock()) != admin_id
+    with pytest.raises(ValueError, match="sudah dipakai"):
+        auth.create_admin(conn, "LAIN@example.test", "Lain", "kata-sandi-lain-1234", clock())
 
 
 def test_password_hash_is_argon2id(conn, admin_id):

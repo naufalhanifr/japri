@@ -40,12 +40,13 @@ def test_short_password_rejected(monkeypatch, env, capsys):
     assert connect(env["JAPRI_DB_PATH"]).execute("SELECT COUNT(*) FROM admin").fetchone()[0] == 0
 
 
-def test_second_admin_rejected(monkeypatch, env, capsys):
+def test_second_admin_allowed_duplicate_email_rejected(monkeypatch, env, capsys):
     run(monkeypatch, env, ["migrate"])
     run(monkeypatch, env, ["create-admin", "--email", EMAIL, "--display-name", "A", "--password-stdin"], PASSWORD)
     argv = ["create-admin", "--email", "b@example.test", "--display-name", "B", "--password-stdin"]
+    assert run(monkeypatch, env, argv, PASSWORD) == 0
     assert run(monkeypatch, env, argv, PASSWORD) == 1
-    assert "sudah ada" in capsys.readouterr().err
+    assert "sudah dipakai" in capsys.readouterr().err
 
 
 def test_create_admin_needs_migrated_schema(monkeypatch, env, capsys):

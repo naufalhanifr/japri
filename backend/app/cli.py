@@ -70,7 +70,7 @@ def main(argv=None, env=None):
     p = sub.add_parser("migrate-down", help="batalkan migrasi terakhir")
     p.add_argument("--steps", type=int, default=1)
 
-    p = sub.add_parser("create-admin", help="buat satu-satunya akun admin")
+    p = sub.add_parser("create-admin", help="buat akun admin (boleh lebih dari satu)")
     p.add_argument("--email", required=True)
     p.add_argument("--display-name", required=True)
     p.add_argument("--password-stdin", action="store_true", help="baca kata sandi dari stdin, bukan prompt")
