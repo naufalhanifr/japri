@@ -1,6 +1,7 @@
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from .. import drivers
@@ -49,6 +50,11 @@ def list_drivers(
     now=Depends(get_now),
 ):
     return drivers.list_all(conn, now, is_active, telegram_linked)
+
+
+@router.get("/drivers/{driver_id}/chat", status_code=302)
+def chat_driver(driver_id: int, conn=Depends(get_conn), session=Depends(require_admin)):
+    return RedirectResponse(drivers.chat_url(conn, driver_id), 302, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/drivers", status_code=201)

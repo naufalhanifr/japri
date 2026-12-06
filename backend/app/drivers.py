@@ -88,7 +88,6 @@ def _view(row, state):
     return {
         "id": row["id"],
         "name": row["name"],
-        "phone": row["phone"],
         "vehicle_type": row["vehicle_type"],
         "vehicle_plate": row["vehicle_plate"],
         "is_active": bool(row["is_active"]),
@@ -106,6 +105,17 @@ def _view(row, state):
         "created_at": to_wib_iso(row["created_at"]),
         "updated_at": to_wib_iso(row["updated_at"]),
     }
+
+
+def chat_url(conn, driver_id):
+    row = conn.execute("SELECT phone FROM driver WHERE id = ?", (driver_id,)).fetchone()
+    if row is None:
+        raise AppError(404, "driver_not_found", "Driver tidak ditemukan.")
+    phone = row["phone"] or ""
+    if not phone:
+        raise AppError(404, "driver_phone_missing", "Driver belum punya nomor telepon.")
+    digits = phone.lstrip("+")
+    return "https://wa.me/" + ("62" + digits[1:] if digits.startswith("0") else digits)
 
 
 def _load(conn, driver_id, now):

@@ -2,11 +2,13 @@ from datetime import date, time
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .. import auth, bookings, destination_catalog, divisions
 from ..audit import Actor
 from ..deps import client_ip, get_conn, get_notifier, get_now, get_settings, require_employee, require_employee_ready
+from ..drivers import chat_url
 from ..errors import AppError
 from ..timeutil import wib_date
 from .bookings import Destination, Notes
@@ -25,6 +27,11 @@ class PasswordIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current_password: str = Field(min_length=1, max_length=1024)
     new_password: str = Field(min_length=8, max_length=1024)
+
+
+class CategoryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
 
 
 class ProfilePatch(BaseModel):
@@ -121,7 +128,7 @@ def logout(response: Response, conn=Depends(get_conn), settings=Depends(get_sett
 def drivers(response: Response, conn=Depends(get_conn), session=Depends(require_employee_ready)):
     response.headers["Cache-Control"] = "no-store"
     rows = conn.execute(
-        "SELECT d.id, d.name, d.phone, d.vehicle_type, d.vehicle_plate, l.driver_id IS NOT NULL AS linked "
+        "SELECT d.id, d.name, d.vehicle_type, d.vehicle_plate, l.driver_id IS NOT NULL AS linked "
         "FROM driver d LEFT JOIN driver_telegram_link l ON l.driver_id = d.id WHERE d.is_active = 1 ORDER BY d.name, d.id"
     ).fetchall()
     return {"items": [{**row, "linked": bool(row["linked"])} for row in rows]}
@@ -146,6 +153,24 @@ def list_divisions(conn=Depends(get_conn), session=Depends(require_employee_read
 def list_options(kind: Literal["category", "location"], conn=Depends(get_conn),
                  session=Depends(require_employee_ready)):
     return destination_catalog.list_items(conn, kind, session.admin.division_id)
+
+
+@employee_router.post("/destination-options/category")
+def create_category(body: CategoryIn, response: Response, conn=Depends(get_conn),
+                    session=Depends(require_employee_ready)):
+    item, created = destination_catalog.create_category_once(conn, session.admin.division_id, body.name)
+    response.status_code = 201 if created else 200
+    return item
+
+
+@employee_router.get("/drivers/{driver_id}/chat", status_code=302)
+def chat_driver(driver_id: int, conn=Depends(get_conn), session=Depends(require_employee_ready)):
+    return RedirectResponse(chat_url(conn, driver_id), 302, headers={"Cache-Control": "no-store"})
+
+
+@employee_router.get("/work-hours")
+def get_work_hours(date_: date = Query(alias="date"), session=Depends(require_employee_ready)):
+    return bookings.work_hours_view(date_)
 
 
 @employee_router.get("/bookings")
@@ -179,7 +204,7 @@ def create_booking(body: EmployeeBookingIn, conn=Depends(get_conn), now=Depends(
     data = body.model_dump()
     data.update(requester_employee_id=session.admin.id, requester_name=session.admin.display_name,
                 division_id=session.admin.division_id)
-    result = bookings.create(conn, _employee_actor(session), now, notifier, data, work=bookings.work_hours(settings))
+    result = bookings.create(conn, _employee_actor(session), now, notifier, data)
     result["booking"] = _booking_view(result["booking"])
     return result
 
@@ -189,7 +214,7 @@ def update_booking(booking_id: int, body: EmployeeBookingPatch, conn=Depends(get
                    notifier=Depends(get_notifier),
                    settings=Depends(get_settings), session=Depends(require_employee_ready)):
     result = bookings.update(conn, _employee_actor(session), now, notifier, booking_id,
-                           body.model_dump(exclude_unset=True), work=bookings.work_hours(settings),
+                           body.model_dump(exclude_unset=True),
                            owner_employee_id=session.admin.id)
     result["booking"] = _booking_view(result["booking"])
     return result

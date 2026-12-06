@@ -109,7 +109,7 @@ def test_profiles_change_only_allowed_fields_and_revoke_password_sessions(sessio
     assert admin.post("/api/login", json={"identifier": "baru@example.test", "password": NEW}).status_code == 200
 
 
-def test_category_delete_keeps_history_and_employee_cannot_create(session, conn, division_id):
+def test_category_delete_keeps_history(session, conn, division_id):
     admin, csrf = session
     employee_id = create_employee(session, division_id)
     category = admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
@@ -137,7 +137,7 @@ def test_category_delete_keeps_history_and_employee_cannot_create(session, conn,
     employee = TestClient(admin.app, base_url="https://testserver")
     login = employee.post("/api/login", json={"identifier": "MAYA-1", "password": TEMP})
     assert employee.post("/api/employee/destination-options/category", headers=hdr(login.json()["csrf_token"]),
-                         json={"name": "Baru"}).status_code == 405
+                         json={"name": "Baru"}).status_code == 403
 
 
 def test_npp_migration_preserves_old_rows_and_guards_rollback(tmp_path):

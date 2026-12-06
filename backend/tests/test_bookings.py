@@ -238,7 +238,7 @@ def test_new_multi_day_booking_is_rejected_but_legacy_one_stays_readable_and_edi
     r = client.patch(f"/api/admin/bookings/{legacy}", json={"end_date": "2026-11-26"}, headers=hdr(csrf))
     assert error(r) == (422, "multi_day_not_allowed")
     r = client.patch(f"/api/admin/bookings/{legacy}", json={"end_date": "2026-11-23"}, headers=hdr(csrf))
-    assert r.status_code == 200 and r.json()["booking"]["end_at"] == "2026-11-23T17:00:00+07:00"
+    assert r.status_code == 200 and r.json()["booking"]["end_at"] == "2026-11-23T16:30:00+07:00"
 
 
 def test_no_artificial_limit_on_how_many_or_how_long_bookings_are_when_they_do_not_overlap(session, driver, division_id):
@@ -261,7 +261,7 @@ def test_full_day_uses_work_hours_and_rejects_client_times(session, driver, divi
     client, csrf = session
     one = make_booking(session, driver["id"], division_id, schedule_type="full_day", start_date="2026-11-24",
                        end_date=None, start_time=None, end_time=None)["booking"]
-    assert (one["start_at"], one["end_at"]) == ("2026-11-24T07:30:00+07:00", "2026-11-24T17:00:00+07:00")
+    assert (one["start_at"], one["end_at"]) == ("2026-11-24T07:30:00+07:00", "2026-11-24T16:30:00+07:00")
     for times in ({"start_time": "08:00", "end_time": None}, {"start_time": None, "end_time": "17:00"}):
         r = post(session, booking_body(driver["id"], division_id, schedule_type="full_day", start_date="2026-11-26",
                                        end_date=None, **times))
@@ -277,15 +277,13 @@ def test_full_day_uses_work_hours_and_rejects_client_times(session, driver, divi
     assert error(r) == (422, "validation_error")
 
 
-def test_full_day_hours_come_from_settings(session, settings, driver, division_id):
-    from dataclasses import replace
-    from datetime import time
-
+def test_full_day_hours_depend_on_weekday():
     from app import bookings
 
-    start, end = bookings.span(
-        bookings.date(2026, 11, 24), None, None, None, "full_day", bookings.work_hours(replace(settings, work_start=time(8), work_end=time(16, 30))))
-    assert (start, end) == ("2026-11-24T01:00:00Z", "2026-11-24T09:30:00Z")
+    # 2026-11-23 Senin, 27 Jumat, 28 Sabtu, 29 Minggu; WIB = UTC+7.
+    for day, end in ((23, "09:30"), (26, "09:30"), (27, "10:00"), (28, "10:00"), (29, "10:00")):
+        start_at, end_at = bookings.span(bookings.date(2026, 11, day), None, None, None, "full_day")
+        assert (start_at, end_at) == (f"2026-11-{day}T00:30:00Z", f"2026-11-{day}T{end}:00Z")
 
 
 def test_end_is_optional_and_never_overdue(session, conn, clock, driver, division_id):
@@ -683,3 +681,13 @@ def test_list_newest_first_for_riwayat_and_total_for_paging(session, driver, div
     assert (page["total"], page["page"], page["page_size"], [i["id"] for i in page["items"]]) == (3, 2, 2, ids[:1])
     assert client.get("/api/admin/bookings", params={"order": "naik"}).status_code == 422
 
+
+
+def test_work_hours_endpoint_matches_full_day_rule(session, client):
+    admin, _ = session
+    for day, end in (("2026-11-23", "16:30"), ("2026-11-27", "17:00"), ("2026-11-28", "17:00")):
+        r = admin.get("/api/admin/work-hours", params={"date": day})
+        assert r.status_code == 200 and r.json() == {"date": day, "start": "07:30", "end": end}
+    assert admin.get("/api/admin/work-hours", params={"date": "1999-01-01"}).status_code == 422
+    assert admin.get("/api/admin/work-hours").status_code == 422
+    assert client.get("/api/employee/work-hours", params={"date": "2026-11-23"}).status_code == 403

@@ -46,7 +46,7 @@ def test_manual_employee_password_change_and_role_guards(session, conn, division
                                                             "password": "sandi-baru-aman-1234"})
     assert logged_in.status_code == 200 and logged_in.json()["employee"]["must_change_password"] is False
     phones = employee.get("/api/employee/drivers")
-    assert phones.status_code == 200 and phones.json()["items"][0]["phone"] == driver["phone"]
+    assert phones.status_code == 200 and "phone" not in phones.json()["items"][0]
     assert phones.headers["cache-control"] == "no-store"
     assert "phone" not in str(employee.get("/api/public/drivers").json())
 
@@ -263,3 +263,58 @@ def test_employee_cannot_book_unlinked_driver_and_list_shows_linked(session, con
     swap = maya.patch(f"/api/employee/bookings/{created.json()['booking']['id']}", headers=token,
                       json={"driver_id": unlinked["id"]})
     assert swap.status_code == 422 and swap.json()["error"]["code"] == "driver_not_linked"
+
+
+def _ready_employee(admin, csrf, division_id, npp="MAYA-1"):
+    admin.post("/api/admin/employees", headers=hdr(csrf), json={
+        "npp": npp, "display_name": "Maya", "division_id": division_id, "temporary_password": "delapan8"})
+    client = TestClient(admin.app, base_url="https://testserver")
+    token = hdr(client.post("/api/employee/login", json={"identifier": npp, "password": "delapan8"}).json()["csrf_token"])
+    client.post("/api/employee/change-password", headers=token, json={
+        "current_password": "delapan8", "new_password": "sandi-baru-aman-1234"})
+    token = hdr(client.post("/api/employee/login", json={
+        "identifier": npp, "password": "sandi-baru-aman-1234"}).json()["csrf_token"])
+    return client, token
+
+
+def test_employee_creates_category_in_own_division_only(session, conn, division_id):
+    admin, csrf = session
+    other = conn.execute("INSERT INTO division (name) VALUES ('Lain')").lastrowid
+    maya, token = _ready_employee(admin, csrf, division_id)
+    path = "/api/employee/destination-options/category"
+    created = maya.post(path, headers=token, json={"name": "  Kreden "})
+    assert created.status_code == 201 and created.json()["name"] == "Kreden"
+    assert created.json()["division_id"] == division_id
+    again = maya.post(path, headers=token, json={"name": "KREDEN"})
+    assert again.status_code == 200 and again.json()["id"] == created.json()["id"]
+    assert maya.post(path, headers=token, json={"name": " "}).status_code == 422
+    assert maya.post(path, headers=token, json={"name": "x" * 101}).status_code == 422
+    assert maya.post(path, headers=token, json={"name": "A", "division_id": other}).status_code == 422
+    assert maya.post(path, json={"name": "Tanpa csrf"}).status_code == 403
+    assert maya.get("/api/employee/work-hours", params={"date": "2026-11-27"}).json()["end"] == "17:00"
+    assert "Kreden" in [i["name"] for i in maya.get(path).json()["items"]]
+    other_row = conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Rahasia')", (other,))
+    assert "Rahasia" not in str(maya.get(path).json())
+    assert admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
+                      json={"division_id": division_id, "name": "kreden"}).status_code == 409
+    assert other_row.lastrowid
+
+
+def test_driver_chat_redirect_hides_number_everywhere(session, conn, division_id):
+    admin, csrf = session
+    driver = make_driver(session)
+    maya, _ = _ready_employee(admin, csrf, division_id)
+    anonymous = TestClient(admin.app, base_url="https://testserver")
+    for client in (admin, maya):
+        prefix = "/api/admin" if client is admin else "/api/employee"
+        r = client.get(f"{prefix}/drivers/{driver['id']}/chat", follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == "https://wa.me/6281234567890"
+        assert r.headers["cache-control"] == "no-store" and "6281234567890" not in r.text
+        assert client.get(f"{prefix}/drivers/999/chat", follow_redirects=False).status_code == 404
+    assert anonymous.get(f"/api/admin/drivers/{driver['id']}/chat", follow_redirects=False).status_code == 401
+    assert anonymous.get(f"/api/employee/drivers/{driver['id']}/chat", follow_redirects=False).status_code == 401
+    assert maya.get(f"/api/admin/drivers/{driver['id']}/chat", follow_redirects=False).status_code == 403
+    assert admin.get(f"/api/employee/drivers/{driver['id']}/chat", follow_redirects=False).status_code == 403
+    for body in (admin.get("/api/admin/drivers").text, admin.get(f"/api/admin/drivers/{driver['id']}").text,
+                 maya.get("/api/employee/drivers").text):
+        assert "phone" not in body and "081234567890" not in body

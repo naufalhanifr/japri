@@ -30,6 +30,16 @@ def create(conn, kind, division_id, name):
     return {"id": cursor.lastrowid, "name": name, "division_id": division_id}
 
 
+def create_category_once(conn, division_id, name):
+    """Kategori dari pegawai: nama yang sama (tanpa beda huruf) di divisi itu mengembalikan yang sudah ada."""
+    name = name.strip()
+    row = conn.execute("SELECT id, name FROM destination_category WHERE division_id = ? AND name = ? AND is_active = 1",
+                       (division_id, name)).fetchone()
+    if row:
+        return {"id": row["id"], "name": row["name"], "division_id": division_id}, False
+    return create(conn, "category", division_id, name), True
+
+
 def update(conn, kind, option_id, changes):
     table = TABLES[kind]
     row = conn.execute(f"SELECT * FROM {table} WHERE id = ?", (option_id,)).fetchone()
