@@ -222,6 +222,15 @@ export function ComboField({
     setOpen(false)
     setTyped(null)
   }
+  // Tidak menutup lewat onBlur: di layar sentuh blur datang sebelum klik pilihan dan popup hilang sebelum tap terbaca.
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (event: PointerEvent) => {
+      if (!comboRef.current?.contains(event.target as Node)) close()
+    }
+    document.addEventListener('pointerdown', onPointer)
+    return () => document.removeEventListener('pointerdown', onPointer)
+  }, [open])
   const choose = (index: number) => {
     const option = matches[index]
     if (!option || option.disabled) return
@@ -239,10 +248,11 @@ export function ComboField({
       ArrowUp: () => open && setActive((i) => Math.max(i - 1, 0)),
       Enter: () => open && choose(active),
       Escape: close,
+      Tab: close,
     }
     const run = keys[event.key]
     if (!run) return
-    if (event.key !== 'Escape' || open) event.preventDefault()
+    if (event.key !== 'Tab' && (event.key !== 'Escape' || open)) event.preventDefault()
     run()
   }
 
@@ -269,7 +279,6 @@ export function ComboField({
           setOpen(true)
         }}
         onClick={() => setOpen(true)}
-        onBlur={close}
         onKeyDown={onKeyDown}
       />
       {open && (
