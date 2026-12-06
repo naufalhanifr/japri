@@ -97,6 +97,12 @@ describe('S4 Login', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
+  it('shows one neutral message after a failed Telegram link', async () => {
+    stubServer()
+    renderApp('/login?tautan=tidak-berlaku')
+    expect(await screen.findByText('Tautan masuk tidak berlaku. Login dengan akun Anda, atau minta tautan baru dari bot.')).toBeInTheDocument()
+  })
+
   it('blocks invalid input before calling the API', async () => {
     const server = stubServer()
     renderApp()

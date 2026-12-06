@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Banner } from '../components/Banner'
@@ -18,6 +18,8 @@ export function Masuk() {
   usePageTitle('Login')
   const { state, login } = useAuth()
   const location = useLocation()
+  const [search] = useSearchParams()
+  const linkFailed = search.get('tautan') === 'tidak-berlaku'
   const locationState = (location.state ?? {}) as { from?: unknown; expired?: unknown }
   const returnTo = safeReturnPath(locationState.from)
 
@@ -87,6 +89,11 @@ export function Masuk() {
           <p className="auth-card__lead">Masuk menggunakan akun Anda.</p>
         </div>
 
+        {linkFailed && !failure && (
+          <Banner tone="warning" title="Tautan tidak berlaku">
+            Tautan masuk tidak berlaku. Login dengan akun Anda, atau minta tautan baru dari bot.
+          </Banner>
+        )}
         {locationState.expired === true && !failure && (
           <Banner tone="warning" icon="scheduled" title="Sesi berakhir">
             Sesi berakhir, silakan login lagi. Isian yang belum disimpan tidak ikut tersimpan.

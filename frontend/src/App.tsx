@@ -13,7 +13,6 @@ import { ChangePassword } from './pages/ChangePassword'
 import { EmployeeBookings } from './pages/EmployeeBookings'
 import { Dashboard } from './pages/Dashboard'
 import { ErrorRoute, ErrorView } from './pages/ErrorRoute'
-import { LanjutkanMasuk } from './pages/LanjutkanMasuk'
 import { Masuk } from './pages/Masuk'
 import { Profil } from './pages/Profil'
 import { Riwayat } from './pages/Riwayat'
@@ -30,7 +29,6 @@ export function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/riwayat" element={<RequireAdmin anonymousTo="/"><Riwayat /></RequireAdmin>} />
             <Route path="/login" element={<Masuk />} />
-            <Route path="/lanjutkan-masuk/:token" element={<LanjutkanMasuk />} />
             <Route path="/ganti-sandi" element={<ChangePassword />} />
             <Route path="/profil" element={<Profil />} />
             <Route path="/pegawai/booking" element={<EmployeeBookings />} />
