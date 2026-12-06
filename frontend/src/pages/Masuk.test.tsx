@@ -97,6 +97,13 @@ describe('S4 Login', () => {
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
+  it('explains an expired or used Telegram link', async () => {
+    stubServer()
+    renderApp('/login?tautan=kedaluwarsa')
+    expect(await screen.findByText('Tautan Kedaluwarsa')).toBeInTheDocument()
+    expect(screen.getByText(/Kirim \/booking ke bot lagi/)).toBeInTheDocument()
+  })
+
   it('blocks invalid input before calling the API', async () => {
     const server = stubServer()
     renderApp()

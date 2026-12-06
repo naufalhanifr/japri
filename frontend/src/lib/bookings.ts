@@ -53,6 +53,7 @@ const KIND_LABELS: Record<string, string> = {
 }
 
 export function messageTitle(message: TelegramMessage): string {
+  if (message.recipient === 'admin') return `Admin · ${message.admin?.name ?? '-'}`
   return message.to_group ? 'Grup · Grup Driver' : (message.driver?.name ?? '-')
 }
 

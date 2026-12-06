@@ -48,6 +48,7 @@ describe('cancelNote', () => {
 describe('Telegram log rows', () => {
   it('names the group and the message kind', () => {
     expect(messageTitle(m({ to_group: true }))).toBe('Grup · Grup Driver')
+    expect(messageTitle(m({ recipient: 'admin', admin: { id: 1, name: 'Alvin' }, driver: null }))).toBe('Admin · Alvin')
     expect(messageSummary(m({ kind: 'booking_cancelled' }))).toBe('Jadwal dibatalkan · Bandara')
     expect(messageSummary(m({ kind: 'booking_confirm_request' }))).toBe('Permintaan konfirmasi · Bandara')
     expect(messageSummary(m({ kind: 'booking_cancelled_by_driver', to_group: true }))).toBe('Dibatalkan oleh driver · Bandara')

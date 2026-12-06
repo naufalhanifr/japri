@@ -301,3 +301,75 @@
   padding: var(--jp-space-3);
   color: var(--jp-ink2);
 }
+
+/* Saklar */
+.switch {
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--jp-line-strong);
+  border-radius: var(--jp-radius-pill);
+  background: var(--jp-hover-row);
+  cursor: pointer;
+}
+
+.switch[aria-checked="true"] {
+  border-color: var(--jp-brand);
+  background: var(--jp-brand);
+}
+
+.switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--jp-radius-pill);
+  background: var(--jp-card);
+  box-shadow: var(--jp-shadow-card);
+  transition: transform 120ms ease;
+}
+
+.switch[aria-checked="true"] .switch__thumb {
+  transform: translateX(20px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch__thumb {
+    transition: none;
+  }
+}
+
+/* Kartu Telegram di Profil Admin */
+.telegram-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-4);
+}
+
+.telegram-card__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jp-space-4);
+}
+
+.telegram-card__code {
+  font-family: ui-monospace, monospace;
+  font-size: 18px;
+  font-weight: var(--jp-weight-bold);
+  letter-spacing: 0.04em;
+}
+
+.telegram-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--jp-space-2);
+}

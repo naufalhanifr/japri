@@ -132,6 +132,8 @@ export interface TelegramMessage {
   error_detail: string | null
   attempts: number
   to_group: boolean
+  recipient?: 'driver' | 'group' | 'admin'
+  admin?: { id: number; name: string } | null
   driver: { id: number; name: string } | null
   booking: { id: number; destination: string; start_at: string } | null
   created_at: string
