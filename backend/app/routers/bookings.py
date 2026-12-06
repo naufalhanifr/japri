@@ -129,7 +129,7 @@ def overlap_check(
     settings=Depends(get_settings),
 ):
     start_at, end_at = bookings.span(
-        start_date, start_time, end_date, end_time, schedule_type, bookings.work_hours(settings)
+        start_date, start_time, end_date, end_time, schedule_type
     )
     return bookings.overlap_check(conn, now, driver_id, start_at, end_at, exclude_booking_id)
 
@@ -150,8 +150,12 @@ def create_booking(
 ):
     return bookings.create(
         conn, _actor(session), now, notifier, _resolve_requester(conn, body.model_dump(), creating=True),
-        work=bookings.work_hours(settings)
     )
+
+
+@router.get("/work-hours")
+def get_work_hours(date_: date = Query(alias="date"), session=Depends(require_admin)):
+    return bookings.work_hours_view(date_)
 
 
 @router.patch("/bookings/{booking_id}")
@@ -170,7 +174,6 @@ def update_booking(
     return bookings.update(
         conn, _actor(session), now, notifier, booking_id,
         _resolve_requester(conn, changes),
-        work=bookings.work_hours(settings),
     )
 
 

@@ -12,7 +12,8 @@ def audit_rows(conn, entity_type=None):
 
 def test_create_normalizes_and_audits(session, conn, admin_id):
     d = make_driver(session)
-    assert (d["phone"], d["vehicle_plate"], d["command_alias"]) == ("081234567890", "B 1234 XX", "budi_santoso")
+    assert "phone" not in d
+    assert (d["vehicle_plate"], d["command_alias"]) == ("B 1234 XX", "budi_santoso")
     assert d["is_active"] is True and d["is_on_leave"] is False
     assert d["state"] == "standby" and d["open_bookings_count"] == 0
     assert d["telegram"] == {"linked": False, "linked_at": None, "display_name": None, "username": None}

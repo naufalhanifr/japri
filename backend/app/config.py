@@ -1,6 +1,5 @@
 import os
 from dataclasses import dataclass, field
-from datetime import time
 
 PREFIX = "JAPRI_"
 
@@ -27,17 +26,6 @@ def _bool(env, name, default):
     if raw.lower() in ("0", "false", "no"):
         return False
     raise ValueError(f"{PREFIX}{name} harus true atau false")
-
-
-def _clock(env, name, default):
-    raw = env.get(PREFIX + name)
-    if raw is None or raw.strip() == "":
-        return default
-    try:
-        hour, minute = raw.strip().split(":")
-        return time(int(hour), int(minute))
-    except ValueError:
-        raise ValueError(f"{PREFIX}{name} harus berformat HH:MM") from None
 
 
 def _opt_int(env, name):
@@ -75,8 +63,6 @@ class Settings:
     public_max_range_days: int = 366
     public_dashboard_max_range_days: int = 31
     # Jam kerja driver: jadwal Full day (FR-18). Konfigurasi sistem, bukan layar admin (PRD Q9).
-    work_start: time = time(7, 30)
-    work_end: time = time(17, 0)
 
     @classmethod
     def from_env(cls, env=None):
@@ -106,6 +92,4 @@ class Settings:
             public_dashboard_max_range_days=_int(
                 env, "PUBLIC_DASHBOARD_MAX_RANGE_DAYS", d.public_dashboard_max_range_days
             ),
-            work_start=_clock(env, "WORK_START", d.work_start),
-            work_end=_clock(env, "WORK_END", d.work_end),
         )
