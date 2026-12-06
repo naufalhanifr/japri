@@ -15,7 +15,6 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
 import {
   driverActions,
-  formatPhone,
   isConfirmedStatus,
   needsTelegram,
   STATUS_CHANGES,
@@ -244,10 +243,6 @@ function DriverRow({
         </div>
       </div>
       <dl className="admin-driver__facts">
-        <div>
-          <dt><Icon name="lock" size={12} />Kontak (hanya admin)</dt>
-          <dd>{formatPhone(driver.phone)}</dd>
-        </div>
         <div>
           <dt>Kendaraan</dt>
           <dd>{driver.vehicle_type} · {driver.vehicle_plate}</dd>

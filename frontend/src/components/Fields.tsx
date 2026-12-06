@@ -174,7 +174,8 @@ export function ComboField({
   placeholder,
   emptyText = 'Tidak ada hasil.',
   onChange,
-}: FieldA11y & { value: string; options: SelectOption[]; placeholder: string; emptyText?: string; onChange: (value: string) => void }) {
+  onCreate,
+}: FieldA11y & { value: string; options: SelectOption[]; placeholder: string; emptyText?: string; onChange: (value: string) => void; onCreate?: (name: string) => void }) {
   // `typed` null: kotak menampilkan pilihan saat ini; berisi teks setelah pengguna mengetik.
   const [typed, setTyped] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -182,7 +183,10 @@ export function ComboField({
   const listId = useId()
   const selected = options.find((o) => o.value === value)
   const needle = (typed ?? '').trim().toLowerCase()
-  const matches = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle)) : options
+  const found = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle)) : options
+  // Nama yang belum ada ditawarkan sebagai opsi Tambah (nilai kosong menandai opsi baru).
+  const addable = onCreate && typed && needle && !options.some((o) => o.label.trim().toLowerCase() === needle)
+  const matches: SelectOption[] = addable ? [...found, { value: '', label: `Tambah “${typed.trim()}”` }] : found
 
   useEffect(() => {
     if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
@@ -195,6 +199,11 @@ export function ComboField({
   const choose = (index: number) => {
     const option = matches[index]
     if (!option || option.disabled) return
+    if (addable && index === matches.length - 1) {
+      onCreate(typed.trim())
+      close()
+      return
+    }
     onChange(option.value)
     close()
   }
@@ -243,10 +252,10 @@ export function ComboField({
             {matches.length === 0 && <li className="select-field__empty">{emptyText}</li>}
             {matches.map((option, index) => (
               <li
-                key={option.value}
+                key={option.value || 'tambah'}
                 id={`${listId}-${index}`}
                 role="option"
-                aria-selected={option.value === value}
+                aria-selected={option.value !== '' && option.value === value}
                 className={`select-field__option${index === active ? ' is-active' : ''}`}
                 onPointerDown={(e) => e.preventDefault()}
                 onPointerMove={() => setActive(index)}

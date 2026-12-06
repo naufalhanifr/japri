@@ -57,8 +57,10 @@ describe('serverFieldError', () => {
 
 describe('changedFields', () => {
   it('sends only trimmed fields that changed', () => {
-    const driver = adminDriver(1, { name: 'Budi', command_alias: 'budi', phone: '081200000101', vehicle_type: 'Innova', vehicle_plate: 'B 1 X' })
-    expect(changedFields({ name: 'Budi ', command_alias: 'budi', phone: '0812 0000 0101', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }, driver))
+    const driver = adminDriver(1, { name: 'Budi', command_alias: 'budi', vehicle_type: 'Innova', vehicle_plate: 'B 1 X' })
+    expect(changedFields({ name: 'Budi ', command_alias: 'budi', phone: '', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }, driver))
       .toEqual({ vehicle_type: 'Avanza' })
+    expect(changedFields({ name: 'Budi', command_alias: 'budi', phone: '0812 0000 0101', vehicle_type: 'Innova', vehicle_plate: 'B 1 X' }, driver))
+      .toEqual({ phone: '0812 0000 0101' })
   })
 })

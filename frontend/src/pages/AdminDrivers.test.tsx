@@ -44,7 +44,7 @@ describe('Kelola driver (S8)', () => {
 
     const budi = screen.getByRole('article', { name: 'Budi Santoso' })
     expect(within(budi).getByText('Kode perintah /budi')).toBeInTheDocument()
-    expect(within(budi).getByText('0812 0000 0101')).toBeInTheDocument()
+    expect(within(budi).queryByText('0812 0000 0101')).not.toBeInTheDocument()
     expect(within(budi).getByText('Terhubung')).toBeInTheDocument()
     expect(within(budi).getByRole('button', { name: 'Hubungkan ulang Budi Santoso' })).toBeInTheDocument()
 
@@ -253,7 +253,7 @@ describe('Form driver (S9), plat saat mengubah', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Ubah Budi Santoso' }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Driver' })
-    expect(within(dialog).getByLabelText('Nomor kontak')).toHaveValue('0812 0000 0101')
+    expect(within(dialog).getByLabelText('Nomor kontak')).toHaveValue('')
     expect(within(dialog).queryByText('Plat nomor sama')).not.toBeInTheDocument()
   })
 })

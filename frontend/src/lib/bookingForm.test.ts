@@ -96,15 +96,15 @@ describe('previewLines', () => {
   it('matches the confirmation request the driver receives', () => {
     expect(previewLines(filled, 'Keuangan')).toEqual(['Senin, 23 Nov · 13:00–16:00', 'Pemesan: Sari (Keuangan)', 'Tujuan: Bandara Soekarno-Hatta'])
     expect(previewLines({ ...filled, end_time: '' }, '')[0]).toBe('Senin, 23 Nov · 13:00 sampai selesai')
-    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan')).toEqual([
-      'Senin, 23 Nov · Full day (07:30–17:00)',
+    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan', { start: '07:30', end: '16:30' })).toEqual([
+      'Senin, 23 Nov · Full day (07:30–16:30)',
       'Pemesan: Sari (Keuangan)',
       'Tujuan: Bandara Soekarno-Hatta',
       'Catatan: Bawa papan nama.',
     ])
   })
   it('labels the work hours for the form note', () => {
-    expect(workHoursLabel).toBe('07.30–17.00')
+    expect(workHoursLabel({ start: '07:30', end: '16:30' })).toBe('07.30–16.30')
   })
 })
 

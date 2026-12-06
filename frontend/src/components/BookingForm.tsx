@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { fetchEmployees, type BookingApi, type BookingSaved, type Category } from '../api/admin'
 import { ApiError, isAbortError } from '../api/client'
 import type { AdminBooking, EmployeeAccount } from '../api/types'
+import { isIsoDate } from '../lib/date'
 import { overlapLine } from '../lib/bookings'
 import {
   bookingPayload,
@@ -21,6 +22,7 @@ import {
   valuesFromBooking,
   workHoursLabel,
   type BookingFormErrors,
+  type WorkHours,
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
@@ -29,7 +31,6 @@ import { Button } from './Button'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
 import { formatLongDate } from '../lib/date'
-import { WORK_END, WORK_START } from '../config'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
   'driver_id', 'requester_employee_id', 'division_id', 'category_id', 'destination', 'start_date', 'start_time', 'end_time', 'notes',
@@ -118,6 +119,39 @@ export function BookingForm({
     )
     return () => controller.abort()
   }, [values.division_id, optionsAttempt, api])
+
+  const [hours, setHours] = useState<WorkHours | null>(null)
+  const fullDayDate = values.schedule_type === 'full_day' && isIsoDate(values.start_date) ? values.start_date : null
+  useEffect(() => {
+    if (!fullDayDate) return
+    const controller = new AbortController()
+    api.workHours(fullDayDate, controller.signal).then(setHours, (error) => {
+      if (!isAbortError(error)) setHours(null)
+    })
+    return () => controller.abort()
+  }, [fullDayDate, api])
+  const workHours = hours && hours.date === fullDayDate ? hours : undefined
+
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const createCategory = async (name: string) => {
+    if (!api.createCategory || creating) return
+    setCreating(true)
+    setCreateError(null)
+    try {
+      const created = await api.createCategory(name)
+      setOptions((current) => (current && !current.categories.some((c) => c.id === created.id)
+        ? { ...current, categories: [...current.categories, created] }
+        : current))
+      set('category_id', String(created.id))
+    } catch (error) {
+      setCreateError(error instanceof ApiError && error.code === 'destination_option_exists'
+        ? 'Kategori ini sudah ada tetapi dinonaktifkan. Hubungi admin.'
+        : 'Kategori belum bisa ditambahkan. Coba lagi.')
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const currentOptions = options?.division === values.division_id ? options : null
   const division = divisions.find((d) => String(d.id) === values.division_id)
@@ -238,11 +272,11 @@ export function BookingForm({
   const previewContent = !booking ? [
     `Driver: ${drivers.find((driver) => String(driver.id) === values.driver_id)?.name ?? '-'}`,
     `Hari: ${values.start_date ? formatLongDate(values.start_date) : '-'}`,
-    `Jam: ${values.schedule_type === 'full_day' ? WORK_START : values.start_time} sampai ${values.schedule_type === 'full_day' ? WORK_END : ('end_time' in payload && payload.end_time ? payload.end_time : 'selesai')}`,
+    `Jam: ${values.schedule_type === 'full_day' ? (workHours?.start ?? 'jam kerja') : values.start_time} sampai ${values.schedule_type === 'full_day' ? (workHours?.end ?? 'selesai') : ('end_time' in payload && payload.end_time ? payload.end_time : 'selesai')}`,
     `Pemesan: ${values.requester_name.trim()} (${division?.name ?? '-'})`,
     `Tujuan: ${values.destination.trim()}`,
     `Catatan: ${values.notes.trim() || '-'}`,
-  ] : previewLines(values, division?.name ?? '')
+  ] : previewLines(values, division?.name ?? '', workHours)
   // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
   const driverOptions: SelectOption[] = drivers.map((d) => ({
     value: String(d.id),
@@ -314,8 +348,21 @@ export function BookingForm({
         </Field>
 
         <Field label="Kategori tujuan" htmlFor={id('category_id')}>
-          <SelectField {...customProps('category_id')} value={values.category_id} options={(currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))} placeholder="Pilih kategori" onChange={(value) => set('category_id', value)} />
+          {api.createCategory ? (
+            <ComboField
+              {...customProps('category_id')}
+              value={values.category_id}
+              options={(currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))}
+              placeholder="Pilih atau ketik kategori"
+              emptyText="Kategori tidak ditemukan."
+              onChange={(value) => set('category_id', value)}
+              onCreate={creating ? undefined : (name) => void createCategory(name)}
+            />
+          ) : (
+            <SelectField {...customProps('category_id')} value={values.category_id} options={(currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))} placeholder="Pilih kategori" onChange={(value) => set('category_id', value)} />
+          )}
           {error('category_id')}
+          {createError && <FieldError id={`${id('category_id')}-create-error`}>{createError}</FieldError>}
         </Field>
         {optionError && <Banner tone="danger" title="Pilihan tujuan belum bisa diproses" action={<Button onClick={() => setOptionsAttempt((attempt) => attempt + 1)}>Coba lagi</Button>}>Periksa divisi dan coba lagi.</Banner>}
 
@@ -341,7 +388,7 @@ export function BookingForm({
         </Field>
 
         {values.schedule_type === 'full_day' ? (
-          <p className="field__hint booking-form__workhours">Jam kerja {workHoursLabel}. Full day memakai jam kerja driver.</p>
+          <p className="field__hint booking-form__workhours">{workHours ? `Jam kerja ${workHoursLabel(workHours)}. ` : ''}Full day memakai jam kerja driver.</p>
         ) : (
           <>
             <div className="field-row">

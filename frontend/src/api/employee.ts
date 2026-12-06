@@ -31,6 +31,8 @@ function ownBooking<T extends Partial<BookingBody>>(body: T) {
 export const employeeBookingApi: BookingApi = {
   categories: async (_divisionId, signal) => (await employeeRequest<{ items: Category[] }>('/destination-options/category', { signal })).items,
   create: (body) => employeeRequest('/bookings', { method: 'POST', body: ownBooking(body) }),
+  workHours: (date, signal) => employeeRequest('/work-hours', { params: { date }, signal }),
+  createCategory: (name) => employeeRequest('/destination-options/category', { method: 'POST', body: { name } }),
   status: (id, action) => employeeRequest(`/bookings/${id}/${action}`, { method: 'POST' }),
   update: (id, changes) => employeeRequest(`/bookings/${id}`, { method: 'PATCH', body: ownBooking(changes) }),
 }

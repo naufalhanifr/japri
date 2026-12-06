@@ -693,6 +693,11 @@
   position: relative;
 }
 
+/* Combobox pencarian (Pemesan, Kategori) selebar isian lain. */
+.select-field > .field__input {
+  width: 100%;
+}
+
 .select-field__popup {
   position: absolute;
   top: calc(100% + var(--jp-space-1));

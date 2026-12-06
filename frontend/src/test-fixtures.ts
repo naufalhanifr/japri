@@ -49,7 +49,6 @@ export function dashboard(overrides: Partial<DashboardData> = {}): DashboardData
 export const adminDriver = (id: number, overrides: Partial<AdminDriver> = {}): AdminDriver => ({
   id,
   name: `Driver ${id}`,
-  phone: '081200000101',
   vehicle_type: 'Toyota Avanza',
   vehicle_plate: `B ${1000 + id} XYZ`,
   is_active: true,

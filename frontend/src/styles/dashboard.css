@@ -178,8 +178,9 @@
   box-shadow: var(--jp-shadow-card);
 }
 
-/* Cincin fokus hanya untuk keyboard; klik tidak memunculkannya. */
-button.driver-card:focus:not(:focus-visible) {
+/* Keputusan pengguna: kartu driver tanpa indikator fokus (klik, dialog tutup, keyboard). Tetap bisa diaktifkan dengan Enter atau Spasi. */
+button.driver-card:focus,
+button.driver-card:focus-visible {
   outline: none;
 }
 
@@ -348,6 +349,8 @@ button.driver-card:hover {
   position: relative;
   background-image: linear-gradient(to right, var(--jp-line) 1px, transparent 1px);
   background-size: calc(100% / var(--tl-hours)) 100%;
+  /* Garis 24:00 di tepi kanan (garis jam lain digambar di tepi kiri sel). */
+  box-shadow: inset -1px 0 0 var(--jp-line);
 }
 
 .tl-track--axis {

@@ -10,11 +10,13 @@ import { StatusBadge } from './StatusBadge'
 interface Props {
   card: DriverCardData
   onClose: () => void
+  // Alamat pengalihan Chat Driver; hanya ada bila login. Nomor tidak pernah sampai ke browser.
+  chatHref?: string
 }
 
 // Detail Driver, juga dipakai untuk klik batang di Jadwal Hari Ini (ARD bagian 17, butir 22).
 // Isinya dari `trips` kartu, jadi tidak ada permintaan sendiri dan tidak hilang sampai hari berganti.
-export function DriverDetailDialog({ card, onClose }: Props) {
+export function DriverDetailDialog({ card, onClose, chatHref }: Props) {
   const { driver, state } = card
   const trips = card.trips ?? []
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -69,6 +71,7 @@ export function DriverDetailDialog({ card, onClose }: Props) {
 
         <div className="detail__actions">
           <Button variant="secondary" onClick={() => dialogRef.current?.close()}>Tutup</Button>
+          {chatHref && <a className="btn btn--primary" href={chatHref} target="_blank" rel="noopener noreferrer">Chat Driver</a>}
         </div>
       </div>
     </dialog>

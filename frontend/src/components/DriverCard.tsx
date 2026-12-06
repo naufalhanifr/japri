@@ -8,12 +8,11 @@ import { StatusBadge } from './StatusBadge'
 interface Props {
   card: DriverCardData
   today: string
-  phone?: string
   onOpen: (card: DriverCardData, trigger: HTMLElement) => void
 }
 
 // Kartu dibagi garis pemisah: identitas driver, keadaan dan pesanan, lalu jadwal berikutnya dan jumlah perjalanan hari ini.
-export function DriverCard({ card, today, phone, onOpen }: Props) {
+export function DriverCard({ card, today, onOpen }: Props) {
   const { driver, next } = card
   return (
     <li className="driver-card-item">
@@ -28,7 +27,6 @@ export function DriverCard({ card, today, phone, onOpen }: Props) {
           <span className="driver-card__who">
             <span className="driver-card__name">{driver.name}</span>
             <span className="driver-card__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</span>
-            {phone && <span className="driver-card__vehicle">{phone}</span>}
           </span>
         </span>
         <LiveBody card={card} />

@@ -20,8 +20,10 @@ function stubApi(extra: (url: URL, init?: RequestInit) => Response | null = () =
     if (url.pathname === '/api/admin/me') return json({}, 401)
     if (url.pathname === '/api/employee/me') return json({ employee: sari, csrf_token: 'csrf' })
     if (url.pathname === '/api/employee/drivers') return json({ items: [{ id: 1, name: 'Budi', phone: '0812', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X', linked: true }, { id: 2, name: 'Agus', phone: '0813', vehicle_type: 'Innova', vehicle_plate: 'B 2 X', linked: false }] })
+    if (url.pathname === '/api/employee/destination-options/category' && init?.method === 'POST') return json({ id: 7, name: JSON.parse(String(init.body)).name, division_id: 1 }, 201)
     if (url.pathname === '/api/employee/destination-options/category') return json({ items: [{ id: 2, name: 'Rapat' }] })
     if (url.pathname === '/api/employee/divisions') return json({ items: [{ id: 1, name: 'SDM' }] })
+    if (url.pathname === '/api/employee/work-hours') return json({ date: url.searchParams.get('date'), start: '07:30', end: '16:30' })
     if (url.pathname === '/api/employee/bookings' && init?.method === 'POST') return json({ booking: adminBooking(9), warnings: [], telegram: null }, 201)
     if (url.pathname === '/api/employee/bookings') return json({ items: [], page: 1, page_size: 10, total: 0 })
     if (url.pathname === '/api/public/dashboard') return json({ generated_at: '2026-11-24T08:00:00+07:00', range: { start_date: '2026-11-24', end_date: '2026-11-24', includes_today: true }, summary: { running: 0, standby: 0, on_leave: 0, total_trips: 0 }, drivers: [], timeline: { start_date: '2026-11-24', end_date: '2026-11-24', items: [] } })
@@ -58,6 +60,23 @@ it('shows a driver without Telegram as disabled', async () => {
   await userEvent.click(await screen.findByRole('combobox', { name: 'Driver' }))
   expect(await screen.findByRole('option', { name: /^Agus/ })).toHaveAttribute('aria-disabled', 'true')
   expect(screen.getByRole('option', { name: /^Budi/ })).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+it('creates a new category from the typed name and selects it', async () => {
+  const fetcher = stubApi()
+  renderAt('/pegawai/booking')
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Kategori tujuan' }), 'Kunjungan')
+  await userEvent.click(await screen.findByRole('option', { name: 'Tambah “Kunjungan”' }))
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Kategori tujuan' })).toHaveValue('Kunjungan'))
+  const post = fetcher.mock.calls.find(([input, init]) => String(input) === '/api/employee/destination-options/category' && init?.method === 'POST')!
+  expect(JSON.parse(String(post[1]?.body))).toEqual({ name: 'Kunjungan' })
+})
+
+it('shows the Full day hours from the server for the chosen date', async () => {
+  stubApi()
+  renderAt('/pegawai/booking')
+  await userEvent.click(await screen.findByRole('radio', { name: 'Full day' }))
+  expect(await screen.findByText(/Jam kerja 07\.30–16\.30/)).toBeInTheDocument()
 })
 
 it('sends anonymous visitors to login', async () => {

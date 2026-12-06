@@ -35,14 +35,16 @@ export function duplicatePlateOwner(plate: string, drivers: AdminDriver[], selfI
   return drivers.find((d) => d.id !== selfId && plateKey(d.vehicle_plate) === key) ?? null
 }
 
-export function validateDriver(values: DriverFormValues): DriverFormErrors {
+// Nomor tidak dikembalikan server, jadi saat mengubah driver nomor boleh kosong (tidak diubah).
+export function validateDriver(values: DriverFormValues, editing = false): DriverFormErrors {
   const errors: DriverFormErrors = {}
   if (!values.name.trim()) errors.name = 'Nama driver wajib diisi.'
   if (values.command_alias && !ALIAS.test(values.command_alias)) {
     errors.command_alias = 'Kode hanya boleh berisi huruf kecil, angka, dan garis bawah.'
   }
-  if (!values.phone.trim()) errors.phone = 'Nomor kontak wajib diisi.'
-  else if (!phoneValid(values.phone)) errors.phone = 'Nomor kontak tidak valid.'
+  if (!values.phone.trim()) {
+    if (!editing) errors.phone = 'Nomor kontak wajib diisi.'
+  } else if (!phoneValid(values.phone)) errors.phone = 'Nomor kontak tidak valid.'
   if (!values.vehicle_type.trim()) errors.vehicle_type = 'Jenis kendaraan wajib diisi.'
   if (!values.vehicle_plate.trim()) errors.vehicle_plate = 'Plat nomor wajib diisi.'
   return errors
@@ -60,8 +62,8 @@ export function changedFields(values: DriverFormValues, driver: AdminDriver): Pa
   const changes: Partial<DriverFormValues> = {}
   for (const key of Object.keys(values) as (keyof DriverFormValues)[]) {
     const next = values[key].trim()
-    // Nomor disimpan tanpa spasi dan "-", jadi format tampilan tidak dihitung sebagai perubahan.
-    const same = key === 'phone' ? next.replace(/[\s-]/g, '') === driver.phone : next === driver[key]
+    // Nomor lama tidak diketahui FE: hanya dikirim bila diisi.
+    const same = key === 'phone' ? next === '' : next === driver[key]
     if (!same) changes[key] = next
   }
   return changes
