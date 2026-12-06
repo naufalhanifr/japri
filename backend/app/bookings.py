@@ -6,13 +6,13 @@ from .errors import AppError
 from .timeutil import WIB, from_db, to_db, to_wib_iso, wib_date, wib_day_range_utc
 
 WORK_START = time(7, 30)
-# Senin-Kamis selesai 16:30; Jumat, Sabtu, dan Minggu 17:00 (ARD 25 J3).
-WORK_END_WEEKDAY = time(16, 30)
-WORK_END_DEFAULT = time(17, 0)
+# Selesai 16:30 setiap hari kecuali Jumat 17:00 (keputusan pengguna 2026-12-06, mengganti ARD 25 J3).
+WORK_END = time(16, 30)
+WORK_END_FRIDAY = time(17, 0)
 
 
 def work_hours(day):
-    return WORK_START, WORK_END_WEEKDAY if day.weekday() < 4 else WORK_END_DEFAULT
+    return WORK_START, WORK_END_FRIDAY if day.weekday() == 4 else WORK_END
 
 
 # Batas atas "tanpa jam selesai". Format sama dengan to_db supaya bisa dibandingkan sebagai teks.
@@ -163,9 +163,14 @@ def work_hours_view(day):
     return {"date": day, "start": start.strftime("%H:%M"), "end": end.strftime("%H:%M")}
 
 
-def _check_not_past(start_at, now):
-    # Berlaku sampai ke jam: mulai hari ini yang sudah lewat juga ditolak (ARD 32 M6). Full day hari ini mulai 07:30.
-    if start_at < to_db(now):
+def _check_not_past(start_at, now, schedule_type="per_jam"):
+    # Berlaku sampai ke jam: mulai hari ini yang sudah lewat juga ditolak (ARD 32 M6).
+    # Full day hari ini tetap boleh walau 07:30 sudah lewat: hanya tanggal sebelum hari ini yang ditolak.
+    if schedule_type == "full_day":
+        past = wib_date(from_db(start_at)) < wib_date(now)
+    else:
+        past = start_at < to_db(now)
+    if past:
         raise _bad_request("start_in_past", "Waktu mulai tidak boleh sudah lewat.", "start_date")
 
 
@@ -290,7 +295,7 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web"):
     start_at, end_at = span(
         data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"]
     )
-    _check_not_past(start_at, now)
+    _check_not_past(start_at, now, data["schedule_type"])
     with transaction(conn):
         _require_bookable_driver(conn, data["driver_id"])
         _check_driver_start(conn, data["driver_id"], start_at)
@@ -382,7 +387,7 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             # Hanya bila pemanggil menggeser mulai; menghitung ulang jam Full day booking lama tidak dianggap pemindahan.
             if after["start_at"] != before["start_at"] and (
                     "start_date" in changes or "start_time" in changes or after["schedule_type"] != before["schedule_type"]):
-                _check_not_past(after["start_at"], now)
+                _check_not_past(after["start_at"], now, after["schedule_type"])
             moved = any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
             if driver_changed or after["start_at"] != before["start_at"]:
                 _check_driver_start(conn, after["driver_id"], after["start_at"])

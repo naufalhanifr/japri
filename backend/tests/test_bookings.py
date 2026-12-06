@@ -69,6 +69,14 @@ def test_past_date_and_earlier_hour_today_rejected_future_hour_allowed(session, 
     assert post(session, {**body, "start_time": "10:01", "end_time": "11:00"}).status_code == 201
 
 
+def test_full_day_today_allowed_after_work_start_but_past_date_rejected(session, driver, division_id):
+    # jam sekarang 10:00 WIB, Full day hari ini mulai 07:30 sudah lewat tetap boleh (keputusan pengguna 2026-12-06)
+    body = {**booking_body(driver["id"], division_id), "schedule_type": "full_day", "start_time": None, "end_time": None}
+    assert error(post(session, {**body, "start_date": "2026-11-22", "end_date": "2026-11-22"})) == (422, "start_in_past")
+    r = post(session, {**body, "start_date": "2026-11-23", "end_date": "2026-11-23"})
+    assert r.status_code == 201 and r.json()["booking"]["start_at"] == "2026-11-23T07:30:00+07:00"
+
+
 def test_moving_booking_into_the_past_is_rejected_but_other_edits_are_not(session, driver, division_id):
     client, csrf = session
     b = make_booking(session, driver["id"], division_id, start_time="14:00", end_time="16:00")["booking"]
@@ -295,8 +303,8 @@ def test_full_day_uses_work_hours_and_rejects_client_times(session, driver, divi
 def test_full_day_hours_depend_on_weekday():
     from app import bookings
 
-    # 2026-11-23 Senin, 27 Jumat, 28 Sabtu, 29 Minggu; WIB = UTC+7.
-    for day, end in ((23, "09:30"), (26, "09:30"), (27, "10:00"), (28, "10:00"), (29, "10:00")):
+    # 2026-11-23 Senin, 27 Jumat, 28 Sabtu, 29 Minggu; WIB = UTC+7. Hanya Jumat selesai 17:00.
+    for day, end in ((23, "09:30"), (26, "09:30"), (27, "10:00"), (28, "09:30"), (29, "09:30")):
         start_at, end_at = bookings.span(bookings.date(2026, 11, day), None, None, None, "full_day")
         assert (start_at, end_at) == (f"2026-11-{day}T00:30:00Z", f"2026-11-{day}T{end}:00Z")
 
@@ -701,7 +709,7 @@ def test_list_newest_first_for_riwayat_and_total_for_paging(session, driver, div
 
 def test_work_hours_endpoint_matches_full_day_rule(session, client):
     admin, _ = session
-    for day, end in (("2026-11-23", "16:30"), ("2026-11-27", "17:00"), ("2026-11-28", "17:00")):
+    for day, end in (("2026-11-23", "16:30"), ("2026-11-27", "17:00"), ("2026-11-28", "16:30"), ("2026-11-29", "16:30")):
         r = admin.get("/api/admin/work-hours", params={"date": day})
         assert r.status_code == 200 and r.json() == {"date": day, "start": "07:30", "end": end}
     assert admin.get("/api/admin/work-hours", params={"date": "1999-01-01"}).status_code == 422
