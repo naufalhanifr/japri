@@ -75,7 +75,6 @@ export interface AdminDriver {
   id: number
   earliest_start_time?: string | null
   name: string
-  phone: string
   vehicle_type: string
   vehicle_plate: string
   is_active: boolean
@@ -99,7 +98,7 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   requester_employee_id?: number | null
   category_id?: number | null
   location_id?: number | null
-  driver: PublicDriver & { is_active: boolean; phone?: string }
+  driver: PublicDriver & { is_active: boolean }
   division_id: number
   status: AdminBookingStatus
   status_label: string

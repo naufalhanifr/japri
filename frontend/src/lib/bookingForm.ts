@@ -1,4 +1,3 @@
-import { WORK_END, WORK_START } from '../config'
 import { formatLongDate } from './date'
 
 export interface BookingFormValues {
@@ -39,8 +38,11 @@ export function timeChoices(grid: string[], current: string): string[] {
   return current && !grid.includes(current) ? [...grid, current].sort() : grid
 }
 
+// Jam kerja Full day menurut tanggal; aturan ada di server (GET work-hours).
+export interface WorkHours { date: string; start: string; end: string }
+
 // "07.30–17.00": keterangan jam kerja di form Full day.
-export const workHoursLabel = `${WORK_START.replace(':', '.')}–${WORK_END.replace(':', '.')}`
+export const workHoursLabel = (hours: Pick<WorkHours, 'start' | 'end'>) => `${hours.start.replace(':', '.')}–${hours.end.replace(':', '.')}`
 
 export const emptyBooking = (date: string): BookingFormValues => ({
   driver_id: '',
@@ -120,10 +122,10 @@ export function overlapParams(v: BookingFormValues) {
 export const shortDay = (date: string) => formatLongDate(date).replace(/ \d{4}$/, '').replace(/(\d+ \w{3})\w*$/, '$1')
 
 // Baris pratinjau pesan konfirmasi ke driver di S5. Mengikuti teks server (backend/app/messages.py).
-export function previewLines(v: BookingFormValues, divisionName: string): string[] {
+export function previewLines(v: BookingFormValues, divisionName: string, hours?: Pick<WorkHours, 'start' | 'end'>): string[] {
   const day = shortDay(v.start_date)
   const when = isFullDay(v)
-    ? `${day} · Full day (${WORK_START}–${WORK_END})`
+    ? `${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`
     : v.end_time
       ? `${day} · ${v.start_time}–${v.end_time}`
       : `${day} · ${v.start_time} sampai selesai`

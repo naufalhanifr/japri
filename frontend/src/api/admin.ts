@@ -1,5 +1,5 @@
 import { ApiError, requestJson } from './client'
-import { bookingPayload } from '../lib/bookingForm'
+import { bookingPayload, type WorkHours } from '../lib/bookingForm'
 import { getCsrfToken, sessionRequest, setCsrfToken } from './session'
 import type { AdminBooking, AdminBookingStatus, AdminBookingsPage, AdminDriver, AdminDriversData, AdminProfile, EmployeeAccount, TelegramMessagesPage } from './types'
 
@@ -29,14 +29,14 @@ export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversDat
 }
 
 export type DriverChanges = Partial<
-  Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate' | 'command_alias' | 'is_active' | 'is_on_leave'>
-> & { earliest_start_time?: string | null }
+  Pick<AdminDriver, 'name' | 'vehicle_type' | 'vehicle_plate' | 'command_alias' | 'is_active' | 'is_on_leave'>
+> & { earliest_start_time?: string | null; phone?: string }
 
 export function updateAdminDriver(id: number, changes: DriverChanges): Promise<AdminDriver & { warnings: string[] }> {
   return sessionRequest(`/api/admin/drivers/${id}`, { method: 'PATCH', body: changes })
 }
 
-export type NewDriver = Pick<AdminDriver, 'name' | 'phone' | 'vehicle_type' | 'vehicle_plate'> & { command_alias?: string; earliest_start_time?: string | null }
+export type NewDriver = Pick<AdminDriver, 'name' | 'vehicle_type' | 'vehicle_plate'> & { phone: string; command_alias?: string; earliest_start_time?: string | null }
 
 export function createAdminDriver(driver: NewDriver): Promise<AdminDriver & { warnings: string[] }> {
   return sessionRequest('/api/admin/drivers', { method: 'POST', body: driver })
@@ -170,6 +170,9 @@ export interface BookingApi {
   create: (body: BookingBody) => Promise<BookingSaved>
   update: (id: number, changes: Partial<BookingBody>) => Promise<BookingSaved>
   status: (id: number, action: 'cancel' | 'complete') => Promise<unknown>
+  workHours: (date: string, signal: AbortSignal) => Promise<WorkHours>
+  // Hanya pegawai: kategori baru di divisinya sendiri (200 bila sudah ada).
+  createCategory?: (name: string) => Promise<Category>
   // Hanya admin: pegawai langsung memakai penolakan server (409 booking_overlap) saat simpan.
   overlap?: (query: ScheduleQuery, signal?: AbortSignal) => Promise<{ bookings: AdminBooking[] }>
 }
@@ -179,5 +182,6 @@ export const adminBookingApi: BookingApi = {
   create: createBooking,
   update: updateBooking,
   status: changeBookingStatus,
+  workHours: (date, signal) => sessionRequest(`/api/admin/work-hours`, { params: { date }, signal }),
   overlap: checkOverlap,
 }

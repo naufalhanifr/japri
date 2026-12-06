@@ -11,7 +11,6 @@ import {
   type DriverFormErrors,
   type DriverFormValues,
 } from '../lib/driverForm'
-import { formatPhone } from '../lib/drivers'
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -38,7 +37,7 @@ export function DriverFormDialog({
   const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
   const [values, setValues] = useState<DriverFormValues>(() =>
     driver
-      ? { name: driver.name, command_alias: driver.command_alias, phone: formatPhone(driver.phone), vehicle_type: driver.vehicle_type, vehicle_plate: driver.vehicle_plate }
+      ? { name: driver.name, command_alias: driver.command_alias, phone: '', vehicle_type: driver.vehicle_type, vehicle_plate: driver.vehicle_plate }
       : EMPTY,
   )
   const [aliasTouched, setAliasTouched] = useState(editing)
@@ -78,7 +77,7 @@ export function DriverFormDialog({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (saving) return
-    const found = validateDriver(values)
+    const found = validateDriver(values, editing)
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
 
@@ -203,7 +202,7 @@ export function DriverFormDialog({
             <FieldError id={`${id('phone')}-error`}>{errors.phone}</FieldError>
           ) : (
             <p id={`${id('phone')}-hint`} className="field__hint">
-              Hanya terlihat oleh admin. Tidak pernah tampil di halaman pengunjung.
+              {editing ? 'Kosongkan jika nomor tidak diubah. Nomor tidak ditampilkan lagi.' : 'Nomor tidak ditampilkan. Dipakai untuk tombol Chat Driver.'}
             </p>
           )}
         </div>

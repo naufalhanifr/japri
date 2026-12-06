@@ -32,18 +32,19 @@ afterEach(() => {
 })
 
 describe('Dashboard (S1)', () => {
-  it('loads driver phone numbers only for a signed-in admin', async () => {
-    const api = stubApi((url) => url === '/api/admin/drivers'
-      ? json({ items: [{ id: 1, phone: '081234567890' }], summary: {} })
-      : json(dashboard({ drivers: [card(1)] })))
+  it('shows Chat Driver in the detail only when signed in, without any phone number', async () => {
+    stubApi(() => json(dashboard({ drivers: [card(1)] })))
     const view = renderAt()
-    await screen.findAllByText('Driver 1')
-    expect(api.mock.calls.some(([url]) => String(url) === '/api/admin/drivers')).toBe(false)
-    expect(screen.queryByText('081234567890')).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /Driver 1/ }))
+    expect(screen.queryByRole('link', { name: 'Chat Driver' })).not.toBeInTheDocument()
     view.unmount()
     authState = { status: 'admin', admin: { display_name: 'Admin' } }
     renderAt()
-    expect(await screen.findByText('081234567890')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /Driver 1/ }))
+    const link = await screen.findByRole('link', { name: 'Chat Driver' })
+    expect(link).toHaveAttribute('href', '/api/admin/drivers/1/chat')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'))
   })
   it('renders the four numbers, cards, and timeline for today, without history or a date picker', async () => {
     const overdue = booking({ id: 1, status: 'berjalan', overdue: true, destination: 'Bandara' })
