@@ -11,6 +11,7 @@ ALLOWED_UPDATES = ["message", "callback_query"]
 COMMANDS = [
     {"command": "booking", "description": "Admin: tautan masuk form booking"},
     {"command": "oke", "description": "Driver: terima booking baru"},
+    {"command": "selesai", "description": "Driver: tandai booking selesai"},
     {"command": "cancel", "description": "Driver: batalkan booking, tulis alasannya"},
 ]
 

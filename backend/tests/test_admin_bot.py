@@ -187,7 +187,7 @@ def test_set_commands_registers_menu_without_touching_webhook(settings, capsys):
     s = replace(settings, telegram_bot_token=BOT_TOKEN)
     assert cli._set_commands(s, transport=httpx2.MockTransport(handler)) == 0
     assert calls == ["setMyCommands"]
-    assert [c["command"] for c in COMMANDS] == ["booking", "oke", "cancel"]
+    assert [c["command"] for c in COMMANDS] == ["booking", "oke", "selesai", "cancel"]
     out = capsys.readouterr()
     assert BOT_TOKEN not in out.out + out.err
     assert cli._set_commands(replace(settings, telegram_bot_token=""), transport=httpx2.MockTransport(handler)) == 1
