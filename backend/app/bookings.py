@@ -164,8 +164,9 @@ def work_hours_view(day):
 
 
 def _check_not_past(start_at, now):
-    if wib_date(from_db(start_at)) < wib_date(now):
-        raise _bad_request("booking_in_past", "Tanggal mulai tidak boleh sebelum hari ini.", "start_date")
+    # Berlaku sampai ke jam: mulai hari ini yang sudah lewat juga ditolak (ARD 32 M6). Full day hari ini mulai 07:30.
+    if start_at < to_db(now):
+        raise _bad_request("start_in_past", "Waktu mulai tidak boleh sudah lewat.", "start_date")
 
 
 def _require_bookable_driver(conn, driver_id):
@@ -378,7 +379,9 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
                 _require_bookable_driver(conn, after["driver_id"])
                 # Driver baru harus menerima sendiri (default Q3): booking kembali menunggu konfirmasi.
                 after["status"], after["ack_at"] = "pending", None
-            if wib_date(from_db(after["start_at"])) != wib_date(from_db(before["start_at"])):
+            # Hanya bila pemanggil menggeser mulai; menghitung ulang jam Full day booking lama tidak dianggap pemindahan.
+            if after["start_at"] != before["start_at"] and (
+                    "start_date" in changes or "start_time" in changes or after["schedule_type"] != before["schedule_type"]):
                 _check_not_past(after["start_at"], now)
             moved = any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
             if driver_changed or after["start_at"] != before["start_at"]:
@@ -414,8 +417,10 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             else:
                 telegram = notifier.enqueue(
                     conn, kind="booking_updated", booking_id=booking_id, driver_id=after["driver_id"], now=now,
-                    changed=audit.changed_fields(before, after),
+                    previous=before,
                 )
+            notifier.enqueue(conn, kind="booking_updated", booking_id=booking_id, driver_id=after["driver_id"], now=now,
+                             previous=before, to_group=True)
         result = view(_get(conn, booking_id), now)
     return {"booking": result, "warnings": [], "telegram": telegram}
 

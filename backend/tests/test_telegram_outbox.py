@@ -1,7 +1,7 @@
 import pytest
 
 from app.telegram import TelegramError
-from conftest import DRIVER_CHAT, booking_body, flush, hdr, link_driver, make_booking, make_driver
+from conftest import DRIVER_CHAT, GROUP_ID, booking_body, flush, hdr, link_driver, make_booking, make_driver
 
 
 @pytest.fixture
@@ -45,9 +45,12 @@ def test_edit_sends_update_and_no_change_edit_sends_nothing(setup, tapp, tg, con
     r = client.patch(url, json={"destination": "Kantor Pusat", "start_time": "15:00", "end_time": "17:00"}, headers=hdr(csrf))
     assert r.json()["telegram"]["status"] == "pending"
     flush(tapp)
-    text = tg.sent[-1]["text"]
+    text = tg.to(DRIVER_CHAT)[-1]["text"]
     assert "Jadwal Diubah" in text and "Kantor Pusat" in text and "15:00 - 17:00" in text
-    assert "Tujuan" in text.split("Berubah:")[1] and "Jadwal" in text.split("Berubah:")[1]
+    assert "\nBerubah: Tujuan dari Bandara Halim jadi Kantor Pusat\n" in text
+    assert "\nBerubah: Jadwal dari 23 Nov 2026 14:00 - 16:00 jadi 23 Nov 2026 15:00 - 17:00\n" in text
+    group = tg.to(GROUP_ID)[-1]["text"]  # perubahan jadwal juga ke grup (ARD 32 M4)
+    assert group.startswith("<b>Jadwal Diubah</b>\n---\n") and "Berubah: Tujuan dari" in group
 
 
 def test_editing_completed_booking_is_refused_and_sends_nothing(setup, tapp, tg, conn, clock):
@@ -157,9 +160,9 @@ def test_messages_sent_in_order_per_driver(setup, tapp, tg):
     client.patch(f"/api/admin/bookings/{booking['id']}", json={"destination": "X"}, headers=hdr(csrf))
     flush(tapp)
     assert "Konfirmasi Booking" in tg.sent[0]["text"]
-    changed = tg.sent[2]["text"]
-    assert changed.startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>\n\n---\nDriver:")
-    assert "\nBerubah: Tujuan\n\n---\nPembuat:" in changed
+    changed = tg.to(DRIVER_CHAT)[-1]["text"]
+    assert changed.startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>\n---\nDriver:")
+    assert "\nBerubah: Tujuan dari Bandara Halim jadi X\n---\nPembuat:" in changed
     assert changed.endswith("Balas /oke untuk menerima jadwal ini.")
 
 

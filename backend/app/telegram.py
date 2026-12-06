@@ -14,6 +14,29 @@ COMMANDS = [
     {"command": "selesai", "description": "Driver: tandai booking selesai"},
     {"command": "cancel", "description": "Driver: batalkan booking, tulis alasannya"},
 ]
+_ADMIN_ONLY = {"booking"}
+
+
+def chat_commands(conn, chat_id):
+    """Menu satu chat pribadi (ARD 32 M7): perintah driver bila chat itu driver tertaut, /booking bila admin tertaut."""
+    driver = conn.execute("SELECT 1 FROM driver_telegram_link l JOIN driver d ON d.id = l.driver_id "
+                          "WHERE l.telegram_chat_id = ? AND d.is_active = 1", (chat_id,)).fetchone()
+    admin = conn.execute("SELECT 1 FROM admin WHERE telegram_chat_id = ? AND role = 'admin' AND is_active = 1",
+                         (chat_id,)).fetchone()
+    return [c for c in COMMANDS if (driver and c["command"] not in _ADMIN_ONLY) or (admin and c["command"] in _ADMIN_ONLY)]
+
+
+def apply_menus(conn, client):
+    """Chat pribadi lain kosong, menu grup tetap lengkap, tiap chat driver/admin tertaut sesuai perannya.
+    Hanya memanggil setMyCommands; webhook tidak disentuh. Mengembalikan jumlah chat yang diatur."""
+    client.set_commands([], {"type": "default"})
+    client.set_commands(COMMANDS, {"type": "all_group_chats"})
+    chats = {r[0] for r in conn.execute(
+        "SELECT l.telegram_chat_id FROM driver_telegram_link l JOIN driver d ON d.id = l.driver_id WHERE d.is_active = 1 "
+        "UNION SELECT telegram_chat_id FROM admin WHERE role = 'admin' AND is_active = 1 AND telegram_chat_id IS NOT NULL")}
+    for chat_id in sorted(chats):
+        client.set_commands(chat_commands(conn, chat_id), {"type": "chat", "chat_id": chat_id})
+    return len(chats)
 
 
 class TelegramError(Exception):
@@ -65,5 +88,5 @@ class TelegramClient:
     def set_webhook(self, url, secret):
         self.call("setWebhook", url=url, secret_token=secret, allowed_updates=ALLOWED_UPDATES)
 
-    def set_commands(self):
-        self.call("setMyCommands", commands=COMMANDS)
+    def set_commands(self, commands, scope):
+        self.call("setMyCommands", commands=commands, scope=scope)

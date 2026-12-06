@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import destination_catalog
@@ -28,8 +28,12 @@ def list_options(kind: Literal["category", "location"], division_id: int, includ
 
 
 @router.post("/destination-options/{kind}", status_code=201)
-def create_option(kind: Literal["category", "location"], body: OptionIn, conn=Depends(get_conn),
+def create_option(kind: Literal["category", "location"], body: OptionIn, response: Response, conn=Depends(get_conn),
                   session=Depends(require_admin)):
+    if kind == "category":  # sama dengan pegawai (ARD 32 M3): nama yang sudah ada dikembalikan, bukan 409
+        item, created = destination_catalog.create_category_once(conn, body.division_id, body.name)
+        response.status_code = 201 if created else 200
+        return item
     return destination_catalog.create(conn, kind, body.division_id, body.name)
 
 

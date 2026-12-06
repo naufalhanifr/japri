@@ -53,7 +53,7 @@ class RecordingNotifier:
     def __init__(self):
         self.calls = []
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, changed=None, before=None, to_group=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None):
         assert conn.in_transaction
         self.calls.append((kind, booking_id, driver_id))
 
@@ -78,6 +78,7 @@ class FakeTelegram:
     def __init__(self):
         self.sent = []
         self.answered = []
+        self.commands = []
         self.fail = {}
         self._next_id = 1000
 
@@ -90,6 +91,9 @@ class FakeTelegram:
 
     def answer_callback(self, callback_query_id):
         self.answered.append(callback_query_id)
+
+    def set_commands(self, commands, scope):
+        self.commands.append(([c["command"] for c in commands], scope))
 
     def to(self, chat_id):
         return [m for m in self.sent if m["chat_id"] == chat_id]
@@ -192,7 +196,31 @@ def make_booking(session, driver_id, division_id, *, link=True, confirm=True, **
                               json={"division_id": division_id, "name": name})
         assert created.status_code == 201, created.text
         kw["category_id"] = created.json()["id"]
-    r = client.post("/api/admin/bookings", json=booking_body(driver_id, division_id, **kw), headers=hdr(csrf))
+    body = booking_body(driver_id, division_id, **kw)
+    now = client.app.state.clock()
+    wib = timezone(timedelta(hours=7))
+    start = datetime.fromisoformat(f"{body['start_date']}T{body.get('start_time') or '00:00'}").replace(tzinfo=wib)
+    if start < now:
+        # Booking baru tidak boleh di masa lalu (ARD 32 M6). Tes yang butuh booking yang sudah jalan membuatnya lewat
+        # layanan dengan jam sebelum mulai, seperti saat booking itu dulu dibuat.
+        from datetime import date, time
+
+        from app import bookings
+        from app.audit import Actor
+
+        data = {**body, "start_date": date.fromisoformat(body["start_date"]),
+                "end_date": date.fromisoformat(body["end_date"]) if body.get("end_date") else None}
+        for key in ("start_time", "end_time"):
+            data[key] = time.fromisoformat(body[key]) if body.get(key) else None
+        db = connect(client.app.state.settings.db_path)
+        try:
+            created = bookings.create(db, Actor.admin(1, EMAIL), start.astimezone(timezone.utc) - timedelta(hours=1),
+                                      client.app.state.notifier, data)
+        finally:
+            db.close()
+        r = type("R", (), {"status_code": 201, "text": "", "json": lambda self: created})()
+    else:
+        r = client.post("/api/admin/bookings", json=body, headers=hdr(csrf))
     assert r.status_code == 201, r.text
     out = r.json()
     if confirm:

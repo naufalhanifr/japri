@@ -27,10 +27,11 @@ def test_catalog_is_scoped_to_division_and_location_name_is_authoritative(sessio
     assert [r["name"] for r in client.get(
         "/api/admin/destination-options/category", params={"division_id": division_id}
     ).json()["items"]] == ["Kreden", "Umum"]
-    assert client.post(
+    again = client.post(
         "/api/admin/destination-options/category",
         json={"division_id": division_id, "name": "kreden"}, headers=hdr(csrf),
-    ).status_code == 409
+    )
+    assert again.status_code == 200 and again.json()["name"] == "Kreden"  # sama seperti pegawai (ARD 32 M3)
     assert client.post(
         "/api/admin/destination-options/category",
         json={"division_id": division_id, "name": "   "}, headers=hdr(csrf),

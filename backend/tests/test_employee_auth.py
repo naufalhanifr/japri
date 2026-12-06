@@ -121,11 +121,12 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
                       json={"notes": "Milik sendiri"}).status_code == 200
     assert maya.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(maya.csrf)).status_code == 200
     assert maya.get(f"/api/employee/bookings/{booking_id}").json()["status"] == "dibatalkan"
-    body.update(start_time="09:00", end_time="11:00")
+    body.update(start_date="2026-11-24", end_date="2026-11-24", start_time="09:00", end_time="11:00")
     running = maya.post("/api/employee/bookings", headers=hdr(maya.csrf), json=body)
     assert running.status_code == 201
     running_id = running.json()["booking"]["id"]
-    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (running_id,))
+    conn.execute("UPDATE booking SET status = 'active', start_at = '2026-11-23T01:00:00Z', end_at = '2026-11-23T04:00:00Z' "
+                 "WHERE id = ?", (running_id,))
     assert bima.post(f"/api/employee/bookings/{running_id}/complete", headers=hdr(bima.csrf)).status_code == 403
     done = maya.post(f"/api/employee/bookings/{running_id}/complete", headers=hdr(maya.csrf))
     assert done.status_code == 200 and done.json()["status"] == "selesai"
@@ -296,7 +297,7 @@ def test_employee_creates_category_in_own_division_only(session, conn, division_
     other_row = conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Rahasia')", (other,))
     assert "Rahasia" not in str(maya.get(path).json())
     assert admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
-                      json={"division_id": division_id, "name": "kreden"}).status_code == 409
+                      json={"division_id": division_id, "name": "kreden"}).status_code == 200
     assert other_row.lastrowid
 
 
