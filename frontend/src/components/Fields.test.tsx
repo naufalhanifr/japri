@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { DateField, SelectField } from './Fields'
+import { ComboField, DateField, SelectField } from './Fields'
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -110,5 +110,37 @@ describe('DateField inside a dialog', () => {
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     document.dispatchEvent(escape)
     expect(escape.defaultPrevented).toBe(true)
+  })
+})
+
+describe('ComboField di layar sentuh', () => {
+  it('tetap bisa memilih setelah input kehilangan fokus sebelum tap terbaca', async () => {
+    function Combo() {
+      const [value, setValue] = useState('')
+      return (
+        <Labeled label="Pemesan">
+          <ComboField id="f" labelId="f-label" value={value} placeholder="Cari" options={[{ value: '1', label: 'Sari' }, { value: '2', label: 'Budi' }]} onChange={setValue} />
+        </Labeled>
+      )
+    }
+    render(<Combo />)
+    const input = screen.getByRole('combobox')
+    await userEvent.click(input)
+    fireEvent.blur(input)
+    await userEvent.click(screen.getByRole('option', { name: 'Budi' }))
+    expect(input).toHaveValue('Budi')
+  })
+
+  it('menutup saat menyentuh di luar', async () => {
+    render(
+      <>
+        <Labeled label="Pemesan"><ComboField id="f" labelId="f-label" value="" placeholder="Cari" options={[{ value: '1', label: 'Sari' }]} onChange={() => {}} /></Labeled>
+        <button>luar</button>
+      </>,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'luar' }))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 })
