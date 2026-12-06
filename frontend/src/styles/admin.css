@@ -729,7 +729,7 @@
 }
 
 .select-field__list {
-  max-height: 280px;
+  max-height: min(280px, var(--popup-room, 280px));
   margin: 0;
   padding: 0;
   overflow-y: auto;

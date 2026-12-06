@@ -4,35 +4,33 @@ import { addDays, formatFieldDate, formatLongDate, formatShortDate } from '../li
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
 
-// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog); naik ke atas bila ruang di bawah kurang.
-// Posisi dihitung ulang langsung di DOM saat gulir atau resize, tanpa render ulang, agar tetap menempel di bawah isian.
+// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog), selalu tepat di bawah isian aktif.
+// Posisi dibaca ulang setiap frame selama terbuka: di iOS, keyboard menggeser visual viewport tanpa event gulir atau
+// resize yang bisa diandalkan, jadi posisi yang hanya dihitung saat buka tertinggal. Tidak membalik ke atas (menutupi
+// isian lain); tinggi daftar dibatasi ke ruang yang terlihat di bawah isian.
 function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>, popupRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     if (!open) return
+    let frame = 0
+    let last = ''
     const place = () => {
       const rect = rootRef.current?.getBoundingClientRect()
       const popup = popupRef.current
-      if (!rect || !popup) return
-      const below = window.innerHeight - rect.bottom
-      const flip = below < 240 && rect.top > below
-      Object.assign(popup.style, {
-        position: 'fixed',
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
-        right: 'auto',
-        top: flip ? 'auto' : `${rect.bottom + 4}px`,
-        bottom: flip ? `${window.innerHeight - rect.top + 4}px` : 'auto',
-      })
+      if (rect && popup) {
+        const vv = window.visualViewport
+        const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+        const room = Math.max(120, Math.floor(visibleBottom - rect.bottom - 12))
+        const key = `${rect.left}|${rect.bottom}|${rect.width}|${room}`
+        if (key !== last) {
+          last = key
+          Object.assign(popup.style, { position: 'fixed', left: `${rect.left}px`, width: `${rect.width}px`, right: 'auto', top: `${rect.bottom + 4}px`, bottom: 'auto' })
+          popup.style.setProperty('--popup-room', `${room}px`)
+        }
+      }
+      frame = requestAnimationFrame(place)
     }
     place()
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    window.visualViewport?.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
-      window.visualViewport?.removeEventListener('resize', place)
-    }
+    return () => cancelAnimationFrame(frame)
   }, [open, rootRef, popupRef])
 }
 

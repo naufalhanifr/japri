@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -178,5 +178,27 @@ describe('DateField di HP', () => {
     expect(options[0]).toHaveTextContent('Hari ini')
     expect(options[1]).toHaveTextContent('Senin, 7 Des 2026')
     expect(screen.getByText('Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan.')).toBeInTheDocument()
+  })
+})
+
+describe('Popup mengikuti isian', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('ikut bergeser bila posisi isian berubah tanpa event gulir atau resize', async () => {
+    let top = 100
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const isRoot = this.classList.contains('select-field')
+      return { x: 10, y: isRoot ? top : 0, left: 10, top: isRoot ? top : 0, width: 300, height: 44, right: 310, bottom: isRoot ? top + 44 : 0, toJSON: () => ({}) } as DOMRect
+    })
+    render(
+      <Labeled label="Divisi">
+        <SelectField id="f" labelId="f-label" value="" placeholder="Pilih" options={[{ value: '1', label: 'Keuangan' }]} onChange={() => {}} />
+      </Labeled>,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    const popup = document.querySelector('.select-field__popup') as HTMLElement
+    expect(popup.style.top).toBe('148px')
+    top = 300
+    await waitFor(() => expect(popup.style.top).toBe('348px'))
   })
 })
