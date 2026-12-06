@@ -9,6 +9,7 @@ import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
 import { Field, FieldError } from '../components/Fields'
 import { PasswordChangeForm } from '../components/PasswordChangeForm'
+import { TelegramCard } from '../components/TelegramCard'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
 import { usePageTitle } from '../hooks/usePageTitle'
@@ -40,6 +41,12 @@ export function Profil() {
           </div>
           <PasswordChangeForm />
         </section>
+        {state.status === 'admin' && (
+          <section className="panel" aria-labelledby="profil-telegram">
+            <h2 id="profil-telegram" className="panel__title">Telegram</h2>
+            <TelegramCard />
+          </section>
+        )}
       </div>
     </main>
   )

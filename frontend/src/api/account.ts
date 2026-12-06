@@ -27,3 +27,21 @@ export async function changePassword(role: 'admin' | 'employee', currentPassword
   await sessionRequest(`/api/${role}/change-password`, { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } })
   setCsrfToken(null)
 }
+
+export interface AdminTelegram {
+  linked: boolean
+  linked_at: string | null
+  notify_employee_bookings: boolean
+  bot_username: string | null
+}
+
+export const fetchAdminTelegram = (signal?: AbortSignal) => sessionRequest<AdminTelegram>('/api/admin/telegram', { signal })
+
+// Kode berlaku 1 jam dan sekali pakai; kode lama hangus.
+export const createTelegramLinkCode = () =>
+  sessionRequest<{ code: string; deep_link: string; expires_at: string }>('/api/admin/telegram/link-code', { method: 'POST' })
+
+export const unlinkAdminTelegram = () => sessionRequest<void>('/api/admin/telegram/link', { method: 'DELETE' })
+
+export const setTelegramNotify = (notify_employee_bookings: boolean) =>
+  sessionRequest<AdminTelegram>('/api/admin/telegram/settings', { method: 'PATCH', body: { notify_employee_bookings } })
