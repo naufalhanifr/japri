@@ -1,6 +1,7 @@
 """Penautan admin ke bot, tautan login /booking, salinan pesan ke admin, dan format pesan baru (ARD 27)."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import pytest
@@ -77,11 +78,14 @@ def token_from(tg, chat=ADMIN_CHAT):
     return re.search(r"telegram-login/(\S+)", tg.to(chat)[-1]["markup"]["inline_keyboard"][0][0]["url"])[1]
 
 
+NEUTRAL = "/login?tautan=tidak-berlaku"
+
+
 def fresh(client):
     return type(client)(client.app, base_url="https://testserver")
 
 
-def test_booking_command_gives_one_time_login_link_that_post_consumes(setup, tclient, tg, conn, clock):
+def test_booking_command_gives_one_time_link_that_get_logs_in_and_redirects(setup, tclient, tg, conn, clock):
     client, csrf = setup[0]
     link_admin(conn)
     bot(tclient, "/booking")
@@ -89,26 +93,35 @@ def test_booking_command_gives_one_time_login_link_that_post_consumes(setup, tcl
     [[button]] = reply["markup"]["inline_keyboard"]
     token = re.fullmatch(re.escape(BASE) + r"/api/admin/telegram-login/([A-Za-z0-9_-]{43,})", button["url"])[1]
     assert token not in str([tuple(r) for r in conn.execute("SELECT * FROM admin_login_token")])
-    scanner = fresh(client)
-    for _ in range(3):  # pemindai tautan: GET berulang tidak menghabiskan token
-        page = scanner.get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
-        assert page.status_code == 200 and "Lanjutkan masuk" in page.text and "set-cookie" not in page.headers
-        assert token not in page.text and page.headers["referrer-policy"] == "no-referrer"
-    assert conn.execute("SELECT used_at FROM admin_login_token").fetchone()[0] is None
-    assert scanner.get("/api/admin/me").status_code == 401
     anonymous = fresh(client)
-    r = anonymous.post(f"/api/admin/telegram-login/{token}", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/admin/booking"
-    assert r.headers["cache-control"] == "no-store" and "set-cookie" in r.headers
+    r = anonymous.get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/admin/booking" and token not in r.headers["location"]
+    assert r.headers["cache-control"] == "no-store" and r.headers["referrer-policy"] == "no-referrer"
+    assert "httponly" in r.headers["set-cookie"].lower()
     assert anonymous.get("/api/admin/me").status_code == 200
-    again = fresh(client).post(f"/api/admin/telegram-login/{token}", follow_redirects=False)
-    assert again.status_code == 303 and again.headers["location"] == "/login" and "set-cookie" not in again.headers
+    assert conn.execute("SELECT used_at FROM admin_login_token").fetchone()[0] is not None
+    again = fresh(client).get(f"/api/admin/telegram-login/{token}", follow_redirects=False)  # sekali pakai
+    assert again.status_code == 302 and again.headers["location"] == NEUTRAL and "set-cookie" not in again.headers
+    assert fresh(client).post(f"/api/admin/telegram-login/{token}").status_code == 405  # POST sudah dihapus
     bot(tclient, "/booking")
     expired = token_from(tg)
     clock.advance(minutes=6)
     for bad in (expired, "x" * 43, "pendek", "a" * 300):
-        r = fresh(client).post(f"/api/admin/telegram-login/{bad}", follow_redirects=False)
-        assert r.headers["location"] == "/login" and "set-cookie" not in r.headers
+        r = fresh(client).get(f"/api/admin/telegram-login/{bad}", follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"] == NEUTRAL and "set-cookie" not in r.headers
+
+
+def test_two_simultaneous_requests_open_only_one_session(setup, tclient, tg, conn):
+    client, _ = setup[0]
+    link_admin(conn)
+    bot(tclient, "/booking")
+    token = token_from(tg)
+    sessions = conn.execute("SELECT COUNT(*) FROM session").fetchone()[0]
+    with ThreadPoolExecutor(2) as pool:
+        got = list(pool.map(lambda c: c.get(f"/api/admin/telegram-login/{token}", follow_redirects=False),
+                            [fresh(client), fresh(client)]))
+    assert sorted(r.headers["location"] for r in got) == sorted(["/admin/booking", NEUTRAL])
+    assert conn.execute("SELECT COUNT(*) FROM session").fetchone()[0] == sessions + 1
 
 
 def test_booking_command_is_neutral_for_everyone_but_linked_admin_and_unlimited_for_admin(setup, tclient, tg, conn):
@@ -129,9 +142,9 @@ def test_booking_command_is_neutral_for_everyone_but_linked_admin_and_unlimited_
         tokens.append(token_from(tg))
     assert len(set(tokens)) == 8
     assert conn.execute("SELECT COUNT(*) FROM admin_login_token").fetchone()[0] == 8
-    r = fresh(client).post(f"/api/admin/telegram-login/{tokens[0]}", follow_redirects=False)  # token lama tetap berlaku
+    r = fresh(client).get(f"/api/admin/telegram-login/{tokens[0]}", follow_redirects=False)  # token lama tetap berlaku
     assert r.headers["location"] == "/admin/booking"
-    assert fresh(client).post(f"/api/admin/telegram-login/{tokens[-1]}", follow_redirects=False).headers["location"] == "/admin/booking"
+    assert fresh(client).get(f"/api/admin/telegram-login/{tokens[-1]}", follow_redirects=False).headers["location"] == "/admin/booking"
 
 
 def test_booking_command_needs_public_https_base_url(tsettings, setup, tclient, tg, conn):
@@ -147,8 +160,8 @@ def test_unlink_kills_open_login_tokens(setup, tclient, tg, conn):
     bot(tclient, "/booking")
     token = token_from(tg)
     assert client.delete("/api/admin/telegram/link", headers=hdr(csrf)).status_code == 204
-    r = fresh(client).post(f"/api/admin/telegram-login/{token}", follow_redirects=False)
-    assert r.headers["location"] == "/login"
+    r = fresh(client).get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert r.headers["location"] == NEUTRAL
 
 
 def test_one_account_can_be_driver_and_admin(setup, tclient, tapp, tg, conn):
