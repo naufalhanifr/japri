@@ -46,7 +46,7 @@ Telegram (SA 6, 8). Secret hanya dari environment, tidak pernah ke repo, log, AP
 | `LINK_TOKEN_TTL_HOURS` | 72 | masa berlaku tautan driver (SA A7, Needs confirmation) |
 | `TELEGRAM_API_BASE` | `https://api.telegram.org` | untuk uji |
 
-CLI Telegram: `set-admin-telegram --email ... --telegram-user-id N` (akun admin yang boleh memberi perintah booking di grup; ID dari `from.id`), `set-webhook --url https://domain/api/telegram/webhook` (mendaftarkan webhook dan daftar perintah bot). Bot Telegram, privacy mode, dan penambahan ke grup dikerjakan manusia atau DevOps (SA 13.4).
+CLI Telegram: `set-admin-telegram --email ... --telegram-user-id N` (akun admin yang boleh memberi perintah booking di grup; ID dari `from.id`), `set-webhook --url https://domain/api/telegram/webhook` (mendaftarkan webhook dan daftar perintah bot), `set-commands` (hanya menu perintah bot, webhook tidak disentuh). Bot Telegram, privacy mode, dan penambahan ke grup dikerjakan manusia atau DevOps (SA 13.4).
 Aplikasi harus berjalan sebagai satu proses (`uvicorn` tanpa `--workers`): worker pengiriman hidup di dalam proses itu dan menjaga urutan kirim per driver.
 Batas laju akses tanpa login (SA 4.4, D10) dipasang di nginx oleh DevOps (`limit_req` per IP untuk `/api/public/*`, angka awal 10 per detik burst 20, Needs confirmation), bukan di aplikasi. Aplikasi hanya membatasi ukuran halaman, rentang tanggal, dan cache dashboard.
 

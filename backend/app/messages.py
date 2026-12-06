@@ -25,7 +25,6 @@ LINK_NOT_LINKED = "Akun ini belum terhubung ke driver mana pun. Minta admin meng
 LINK_OK_ADMIN = "Akun admin {name} terhubung ke bot. Kirim /booking untuk mendapat tautan masuk ke form booking."
 BOOKING_LINK = "Tautan masuk berlaku 5 menit dan hanya bisa dipakai sekali. Jangan diteruskan."
 BOOKING_BUTTON = "Buka form booking"
-BOOKING_RATE = "Terlalu sering meminta tautan. Coba lagi beberapa menit lagi."
 BOOKING_UNAVAILABLE = "Tautan belum bisa dibuat. Hubungi pengelola sistem."
 NOT_AVAILABLE = "Perintah ini tidak tersedia untuk akun ini."
 LINK_ALREADY = "Akun Anda sudah terhubung sebagai {name}."

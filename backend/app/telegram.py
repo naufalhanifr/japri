@@ -9,12 +9,9 @@ for _name in ("httpx", "httpx2", "httpcore", "httpcore2"):
 _CODE_BY_STATUS = {400: "bad_request", 403: "forbidden", 429: "rate_limited"}
 ALLOWED_UPDATES = ["message", "callback_query"]
 COMMANDS = [
-    {"command": "selesai", "description": "Tutup booking yang sedang berjalan"},
-    {"command": "oke", "description": "Terima booking baru"},
-    {"command": "cancel", "description": "Batalkan booking, tulis alasannya"},
     {"command": "booking", "description": "Admin: tautan masuk form booking"},
-    {"command": "start", "description": "Hubungkan akun dengan kode"},
-    {"command": "help", "description": "Lihat perintah"},
+    {"command": "oke", "description": "Driver: terima booking baru"},
+    {"command": "cancel", "description": "Driver: batalkan booking, tulis alasannya"},
 ]
 
 
