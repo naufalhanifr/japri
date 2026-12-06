@@ -13,7 +13,7 @@ from .public import TTLCache
 from .routers.admin import admin_router, login_router, unified_login_router
 from .routers.employees import employee_router
 from .routers.public import public_router
-from .routers.telegram import webhook_router
+from .routers.telegram import login_link_router, webhook_router
 from .telegram import TelegramClient
 from .timeutil import utcnow
 
@@ -71,6 +71,7 @@ def create_app(settings=None, clock=utcnow, notifier=None, telegram=None):
     install_error_handlers(app)
     app.include_router(login_router)
     app.include_router(unified_login_router)
+    app.include_router(login_link_router)
     app.include_router(admin_router)
     app.include_router(employee_router)
     app.include_router(public_router)

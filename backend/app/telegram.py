@@ -12,6 +12,7 @@ COMMANDS = [
     {"command": "selesai", "description": "Tutup booking yang sedang berjalan"},
     {"command": "oke", "description": "Terima booking baru"},
     {"command": "cancel", "description": "Batalkan booking, tulis alasannya"},
+    {"command": "booking", "description": "Admin: tautan masuk form booking"},
     {"command": "start", "description": "Hubungkan akun dengan kode"},
     {"command": "help", "description": "Lihat perintah"},
 ]

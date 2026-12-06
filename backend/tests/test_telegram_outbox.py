@@ -25,7 +25,7 @@ def test_create_sends_private_and_group_message_without_phone(setup, tapp, tg, c
     assert (rows(conn)[0]["status"], rows(conn)[0]["kind"], rows(conn)[0]["to_group"]) == ("pending", "booking_confirm_request", 0)
     assert flush(tapp) == 2
     [msg] = tg.to(DRIVER_CHAT)
-    for needle in ("Konfirmasi Booking", "Senin, 23 November 2026", "14:00 sampai 16:00", "Bandara Halim", "Maya", "Operasional",
+    for needle in ("Konfirmasi Booking", "Senin, 23 November 2026", "14:00 - 16:00", "Bandara Halim", "Maya", "Operasional",
                    "Bawa dokumen", "Balas /oke untuk menerima jadwal ini."):
         assert needle in msg["text"]
     assert "0812" not in msg["text"]
@@ -46,7 +46,7 @@ def test_edit_sends_update_and_no_change_edit_sends_nothing(setup, tapp, tg, con
     assert r.json()["telegram"]["status"] == "pending"
     flush(tapp)
     text = tg.sent[-1]["text"]
-    assert "Jadwal diubah" in text and "Kantor Pusat" in text and "15:00–17:00" in text
+    assert "Jadwal Diubah" in text and "Kantor Pusat" in text and "15:00 - 17:00" in text
     assert "Tujuan" in text.split("Berubah:")[1] and "Jadwal" in text.split("Berubah:")[1]
 
 
@@ -79,7 +79,7 @@ def test_driver_change_cancels_old_and_notifies_new(setup, tapp, tg, conn):
     r = client.patch(f"/api/admin/bookings/{booking['id']}", json={"driver_id": new["id"]}, headers=hdr(csrf))
     assert r.status_code == 200
     flush(tapp)
-    assert "Jadwal dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"] and "Bandara Halim" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert "Booking Dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"] and "Bandara Halim" in tg.to(DRIVER_CHAT)[-1]["text"]
     assert "Konfirmasi Booking" in tg.to(5002)[-1]["text"]
 
 
@@ -89,7 +89,7 @@ def test_cancel_sends_cancel_message(setup, tapp, tg):
     flush(tapp)
     assert client.post(f"/api/admin/bookings/{booking['id']}/cancel", headers=hdr(csrf)).status_code == 200
     flush(tapp)
-    assert "Jadwal dibatalkan" in tg.sent[-1]["text"]
+    assert "Booking Dibatalkan" in tg.sent[-1]["text"]
 
 
 def test_cancel_before_sending_skips_stale_message_but_sends_cancel(setup, tapp, tg, conn):
@@ -98,7 +98,7 @@ def test_cancel_before_sending_skips_stale_message_but_sends_cancel(setup, tapp,
     client.post(f"/api/admin/bookings/{booking['id']}/cancel", headers=hdr(csrf))
     flush(tapp)
     assert [r["status"] for r in rows(conn)] == ["skipped", "skipped", "sent"]
-    assert len(tg.sent) == 1 and "dibatalkan" in tg.sent[0]["text"]
+    assert len(tg.sent) == 1 and "Dibatalkan" in tg.sent[0]["text"]
 
 
 def test_unlinked_driver_cannot_be_booked_and_nothing_is_queued(tsession, tapp, tg, conn, division_id):
@@ -158,7 +158,8 @@ def test_messages_sent_in_order_per_driver(setup, tapp, tg):
     flush(tapp)
     assert "Konfirmasi Booking" in tg.sent[0]["text"]
     changed = tg.sent[2]["text"]
-    assert changed.startswith("<b>Jadwal diubah, mohon konfirmasi</b>\nBerubah: Tujuan\n")
+    assert changed.startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>\n\n---\nDriver:")
+    assert "\nBerubah: Tujuan\n\n---\nPembuat:" in changed
     assert changed.endswith("Balas /oke untuk menerima jadwal ini.")
 
 

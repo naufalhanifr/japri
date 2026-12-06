@@ -1,0 +1,241 @@
+"""Penautan admin ke bot, tautan login /booking, salinan pesan ke admin, dan format pesan baru (ARD 27)."""
+
+import re
+from dataclasses import replace
+
+import pytest
+
+from app import migrate
+from app.db import connect
+from conftest import (
+    BOT_TOKEN, BOT_USERNAME, DRIVER_CHAT, GROUP_ID, WEBHOOK_SECRET, booking_body, flush, hdr, link_driver, make_booking,
+    make_driver, message_update, post_update,
+)
+from test_employee_auth import _ready_employee
+
+ADMIN_CHAT = 7001
+BASE = "https://japri.test"
+
+
+@pytest.fixture
+def tsettings(settings):
+    return replace(settings, telegram_bot_token=BOT_TOKEN, telegram_webhook_secret=WEBHOOK_SECRET,
+                   telegram_bot_username=BOT_USERNAME, telegram_group_chat_id=GROUP_ID, public_base_url=BASE)
+
+
+@pytest.fixture
+def setup(tsession, conn, division_id):
+    driver = make_driver(tsession)
+    link_driver(conn, driver["id"])
+    return tsession, driver, division_id
+
+
+def link_admin(conn, chat=ADMIN_CHAT, admin_id=1):
+    conn.execute("UPDATE admin SET telegram_user_id = ?, telegram_chat_id = ?, telegram_linked_at = '2026-11-22T00:00:00Z' WHERE id = ?",
+                 (chat, chat, admin_id))
+
+
+def bot(tclient, text, user=ADMIN_CHAT):
+    assert post_update(tclient, message_update(text, user=user)).status_code == 200
+
+
+def test_link_code_flow_status_unlink_and_audit(tsession, tclient, tg, conn):
+    client, csrf = tsession
+    assert client.get("/api/admin/telegram").json() == {
+        "linked": False, "linked_at": None, "notify_employee_bookings": False, "bot_username": BOT_USERNAME}
+    assert client.post("/api/admin/telegram/link-code").status_code == 403
+    code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()
+    assert code["deep_link"] == f"https://t.me/{BOT_USERNAME}?start={code['code']}"
+    assert conn.execute("SELECT COUNT(*) FROM admin_telegram_code WHERE token_hash = ?", (code["code"],)).fetchone()[0] == 0
+    bot(tclient, f"/start {code['code']}")
+    assert "terhubung" in tg.to(ADMIN_CHAT)[-1]["text"]
+    assert client.get("/api/admin/telegram").json()["linked"] is True
+    bot(tclient, f"/start {code['code']}", user=7002)  # kode sekali pakai
+    assert "tidak berlaku" in tg.to(7002)[-1]["text"]
+    on = client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"notify_employee_bookings": True})
+    assert on.json()["notify_employee_bookings"] is True
+    assert client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"x": 1}).status_code == 422
+    assert client.delete("/api/admin/telegram/link", headers=hdr(csrf)).status_code == 204
+    assert client.get("/api/admin/telegram").json()["linked"] is False
+    actions = [r[0] for r in conn.execute("SELECT action FROM audit_log WHERE entity_type = 'account' ORDER BY id")]
+    assert actions == ["link", "link", "update", "unlink"]
+    assert code["code"] not in str([tuple(r) for r in conn.execute("SELECT * FROM audit_log")])
+    assert client.get("/api/admin/telegram").status_code == 200
+
+
+def test_admin_code_cannot_take_account_linked_elsewhere(tsession, tclient, tg, conn):
+    client, csrf = tsession
+    driver = make_driver(tsession)
+    link_driver(conn, driver["id"], chat_id=7001)
+    code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
+    bot(tclient, f"/start {code}", user=7001)  # akun Telegram 7001 sudah milik driver
+    assert "sudah terhubung ke driver lain" in tg.to(7001)[-1]["text"]
+    assert client.get("/api/admin/telegram").json()["linked"] is False
+
+
+def test_booking_command_gives_one_time_login_link(setup, tclient, tg, conn, clock):
+    client, csrf = setup[0]
+    link_admin(conn)
+    bot(tclient, "/booking")
+    [reply] = tg.to(ADMIN_CHAT)
+    [[button]] = reply["markup"]["inline_keyboard"]
+    token = re.fullmatch(re.escape(BASE) + r"/api/admin/telegram-login/([A-Za-z0-9_-]{43,})", button["url"])[1]
+    assert conn.execute("SELECT token_hash FROM admin_login_token").fetchone()[0] != token
+    assert token not in str([tuple(r) for r in conn.execute("SELECT * FROM admin_login_token")])
+    anonymous = type(client)(client.app, base_url="https://testserver")
+    r = anonymous.get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert r.status_code == 302 and r.headers["location"] == "/admin/booking"
+    assert r.headers["cache-control"] == "no-store" and "japri_session" in r.headers["set-cookie"] or "session" in r.headers["set-cookie"]
+    assert anonymous.get("/api/admin/me").status_code == 200
+    again = type(client)(client.app, base_url="https://testserver").get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert again.status_code == 302 and again.headers["location"] == "/login" and "set-cookie" not in again.headers
+    # kedaluwarsa dan tak dikenal ditolak sama
+    bot(tclient, "/booking")
+    expired = re.search(r"telegram-login/(\S+)", tg.to(ADMIN_CHAT)[-1]["markup"]["inline_keyboard"][0][0]["url"])[1]
+    clock.advance(minutes=6)
+    for bad in (expired, "x" * 43):
+        r = type(client)(client.app, base_url="https://testserver").get(f"/api/admin/telegram-login/{bad}", follow_redirects=False)
+        assert r.headers["location"] == "/login" and "set-cookie" not in r.headers
+
+
+def test_booking_command_is_neutral_for_everyone_but_linked_admin_and_rate_limited(setup, tclient, tg, conn):
+    link_admin(conn)
+    bot(tclient, "/booking", user=9999)  # tak dikenal
+    bot(tclient, "/booking", user=DRIVER_CHAT)  # driver tertaut
+    assert tg.to(9999)[-1]["text"] == tg.to(DRIVER_CHAT)[-1]["text"]
+    assert tg.to(9999)[-1]["markup"] is None
+    conn.execute("UPDATE admin SET is_active = 0 WHERE id = 1")
+    bot(tclient, "/booking")
+    assert tg.to(ADMIN_CHAT)[-1]["text"] == tg.to(9999)[-1]["text"]
+    conn.execute("UPDATE admin SET is_active = 1 WHERE id = 1")
+    for _ in range(3):
+        bot(tclient, "/booking")
+        assert tg.to(ADMIN_CHAT)[-1]["markup"]
+    bot(tclient, "/booking")
+    assert tg.to(ADMIN_CHAT)[-1]["markup"] is None and "Terlalu sering" in tg.to(ADMIN_CHAT)[-1]["text"]
+    assert conn.execute("SELECT COUNT(*) FROM admin_login_token").fetchone()[0] == 3
+
+
+def test_booking_command_needs_public_https_base_url(tsettings, setup, tclient, tg, conn):
+    link_admin(conn)
+    tclient.app.state.settings = replace(tsettings, public_base_url="")
+    bot(tclient, "/booking")
+    assert tg.to(ADMIN_CHAT)[-1]["markup"] is None and conn.execute("SELECT COUNT(*) FROM admin_login_token").fetchone()[0] == 0
+
+
+def test_unlink_kills_open_login_tokens(setup, tclient, tg, conn):
+    client, csrf = setup[0]
+    link_admin(conn)
+    bot(tclient, "/booking")
+    token = re.search(r"telegram-login/(\S+)", tg.to(ADMIN_CHAT)[-1]["markup"]["inline_keyboard"][0][0]["url"])[1]
+    assert client.delete("/api/admin/telegram/link", headers=hdr(csrf)).status_code == 204
+    r = type(client)(client.app, base_url="https://testserver").get(f"/api/admin/telegram-login/{token}", follow_redirects=False)
+    assert r.headers["location"] == "/login"
+
+
+def messages_to_admin(conn):
+    return [dict(r) for r in conn.execute("SELECT * FROM telegram_message WHERE admin_id IS NOT NULL ORDER BY id")]
+
+
+def test_exact_message_format_and_admin_copy_for_admin_booking(setup, tclient, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup
+    link_admin(conn)
+    r = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(
+        driver["id"], division_id, notes="Bawa <dokumen>", end_date=None, end_time=None))
+    assert r.status_code == 201
+    flush(tapp)
+    category = conn.execute("SELECT name FROM destination_category WHERE id = ?", (division_id.category_id,)).fetchone()[0]
+    detail = (f"Driver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - selesai\nPemesan: Maya (Operasional)\n"
+              f"Kategori Tujuan: {category}\nTujuan: Bandara Halim\nCatatan: Bawa &lt;dokumen&gt;")
+    footer = "\n\n---\nPembuat: Admin Uji (admin)"
+    assert tg.to(DRIVER_CHAT)[0]["text"] == f"<b>Konfirmasi Booking</b>\n\n---\n{detail}{footer}\n\nBalas /oke untuk menerima jadwal ini."
+    assert tg.to(GROUP_ID)[0]["text"] == f"<b>Booking Dibuat</b>\n\n---\n{detail}{footer}"
+    assert tg.to(ADMIN_CHAT)[0]["text"] == tg.to(GROUP_ID)[0]["text"]
+    assert "Balas /oke" not in tg.to(GROUP_ID)[0]["text"] and "Balas /oke" not in tg.to(ADMIN_CHAT)[0]["text"]
+    bot(tclient, "/oke", user=DRIVER_CHAT)
+    bot(tclient, "/cancel Mobil rusak", user=DRIVER_CHAT)
+    flush(tapp)
+    titles = [re.match(r"<b>(.+?)</b>", m["text"])[1] for m in tg.to(ADMIN_CHAT)]
+    assert titles == ["Booking Dibuat", "Jadwal Diterima", "Booking Dibatalkan"]
+    assert "Alasan: Mobil rusak\n\n---\nPembuat" in tg.to(ADMIN_CHAT)[-1]["text"]
+    assert [m["kind"] for m in messages_to_admin(conn)] == ["booking_created", "booking_confirmed", "booking_cancelled_by_driver"]
+
+
+def test_admin_copy_on_driver_completion_and_failures_are_visible(setup, tclient, tapp, tg, conn, clock):
+    (client, csrf), driver, division_id = setup
+    link_admin(conn)
+    tg.fail[ADMIN_CHAT] = __import__("app.telegram", fromlist=["TelegramError"]).TelegramError("forbidden", "blocked")
+    made = make_booking(setup[0], driver["id"], division_id)
+    clock.advance(days=1, hours=3)
+    flush(tapp)
+    bot(tclient, "Selesai", user=DRIVER_CHAT)
+    flush(tapp)
+    kinds = [(m["kind"], m["status"]) for m in messages_to_admin(conn)]
+    assert ("booking_completed_by_driver", "failed") in kinds
+    failed = conn.execute("SELECT error_code FROM telegram_message WHERE admin_id IS NOT NULL AND status = 'failed'").fetchall()
+    assert [r[0] for r in failed] and made["booking"]["id"]
+    from app.routers.telegram import list_messages
+
+    listed = list_messages(status="failed", driver_id=None, booking_id=None, page=1, page_size=20, conn=conn)
+    assert {i["recipient"] for i in listed["items"]} == {"admin"} and listed["items"][0]["admin"]["id"] == 1
+
+
+def test_no_recipient_booking_still_succeeds_and_other_admin_gets_nothing(setup, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup
+    r = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(driver["id"], division_id))
+    assert r.status_code == 201
+    flush(tapp)
+    assert messages_to_admin(conn) == []
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at, telegram_user_id, telegram_chat_id) "
+                 "VALUES ('b@example.test', 'h', 'Admin Dua', 'x', 8002, 8002)")
+    client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(driver["id"], division_id, start_time="17:00", end_time="18:00"))
+    assert messages_to_admin(conn) == []  # admin lain tidak menerima booking buatan admin
+
+
+def test_employee_booking_copy_only_for_admins_who_opted_in(setup, tclient, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup
+    link_admin(conn)
+    maya, token = _ready_employee(client, csrf, division_id)
+    body = booking_body(driver["id"], division_id)
+    for field in ("requester_name", "division_id", "requester_employee_id"):
+        body.pop(field)
+    assert maya.post("/api/employee/bookings", headers=token, json=body).status_code == 201
+    flush(tapp)
+    assert messages_to_admin(conn) == []  # nilai awal mati
+    client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"notify_employee_bookings": True})
+    body.update(start_time="17:00", end_time="18:00")
+    assert maya.post("/api/employee/bookings", headers=token, json=body).status_code == 201
+    flush(tapp)
+    [copy] = messages_to_admin(conn)
+    assert copy["chat_id"] == ADMIN_CHAT and copy["kind"] == "booking_created"
+    assert tg.to(ADMIN_CHAT)[-1]["text"].endswith("Pembuat: Maya (pegawai)")
+    assert "Maya (pegawai)" in tg.to(DRIVER_CHAT)[-1]["text"]
+
+
+def test_group_created_booking_names_the_creating_admin(setup, tclient, tapp, tg, conn):
+    from conftest import ADMIN_TG, group_update
+
+    (client, csrf), driver, division_id = setup
+    conn.execute("UPDATE admin SET telegram_user_id = ? WHERE id = 1", (ADMIN_TG,))
+    alias = driver["command_alias"]
+    assert post_update(tclient, group_update(f"/{alias} Bandara; 23 Nov 14:00-16:00; Maya; Operasional")).status_code == 200
+    flush(tapp)
+    assert tg.to(DRIVER_CHAT)[-1]["text"].endswith("Pembuat: Admin Uji (admin)\n\nBalas /oke untuk menerima jadwal ini.")
+
+
+def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
+    conn = connect(str(tmp_path / "adm.db"))
+    migrate.up(conn, target=14)
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('a@example.test', 'h', 'A', 'x')")
+    before = [tuple(r) for r in conn.execute("SELECT id, email FROM admin")]
+    assert migrate.up(conn) == [15]
+    conn.execute("UPDATE admin SET notify_employee_bookings = 1")
+    with pytest.raises(Exception, match="down_ditolak_tautan_atau_salinan_admin_tersimpan"):
+        migrate.down(conn)
+    conn.execute("UPDATE admin SET notify_employee_bookings = 0")
+    assert migrate.down(conn) == [15]
+    assert [tuple(r) for r in conn.execute("SELECT id, email FROM admin")] == before
+    assert "admin_id" not in [r[1] for r in conn.execute("PRAGMA table_info(telegram_message)")]
+    assert migrate.up(conn) == [15]
+    assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"

@@ -171,7 +171,7 @@ def test_admin_cancel_of_pending_booking_tells_only_the_driver(grp, tclient, tap
     bid = bookings(conn)[0]["id"]
     client.post(f"/api/admin/bookings/{bid}/cancel", headers=hdr(csrf))
     flush(tapp)
-    assert "Jadwal dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert "Booking Dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"]
     assert len(tg.to(GROUP_ID)) == 1  # hanya balasan langsung saat perintah dicatat
 
 

@@ -115,13 +115,13 @@ def test_account_audit_migration_preserves_old_rows_and_rejects_loss(tmp_path):
                     action="create", now=now,
                     after={"name": "Driver"})
     old_row = tuple(conn.execute("SELECT * FROM audit_log").fetchone())
-    assert migrate.up(conn) == [14]
+    assert migrate.up(conn, target=14) == [14]
     assert tuple(conn.execute("SELECT * FROM audit_log").fetchone()) == old_row
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert migrate.down(conn) == [14]
     assert tuple(conn.execute("SELECT * FROM audit_log").fetchone()) == old_row
-    assert migrate.up(conn) == [14]
+    assert migrate.up(conn, target=14) == [14]
     with transaction(conn):
         audit.write(conn, actor=Actor.admin(1, "Admin"), entity_type="account", entity_id=1,
                     action="reset_password", now=now,

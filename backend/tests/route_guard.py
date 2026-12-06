@@ -4,7 +4,8 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 # Satu-satunya route admin tanpa sesi, dan webhook yang dijaga secret header sendiri (langkah berikutnya).
-SESSION_EXEMPT = {("POST", "/api/login"), ("POST", "/api/admin/login"), ("POST", "/api/employee/login")}
+SESSION_EXEMPT = {("POST", "/api/login"), ("POST", "/api/admin/login"), ("POST", "/api/employee/login"),
+                  ("GET", "/api/admin/telegram-login/{token}")}
 WEBHOOK_PATH = "/api/telegram/webhook"
 
 
