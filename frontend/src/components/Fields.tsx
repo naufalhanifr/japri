@@ -1,8 +1,31 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MAX_RANGE_DAYS } from '../config'
 import { formatFieldDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
+
+// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog); naik ke atas bila ruang di bawah kurang.
+function usePopupStyle(open: boolean, rootRef: RefObject<HTMLElement | null>): CSSProperties | undefined {
+  const [style, setStyle] = useState<CSSProperties>()
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const rect = rootRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const below = window.innerHeight - rect.bottom
+      const flip = below < 240 && rect.top > below
+      setStyle({ position: 'fixed', left: rect.left, width: rect.width, right: 'auto', ...(flip ? { bottom: window.innerHeight - rect.top + 4, top: 'auto' } : { top: rect.bottom + 4 }) })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open, rootRef])
+  return open ? style : undefined
+}
 
 // Label + isian. `id` isian dipakai juga sebagai dasar aria-labelledby SelectField/DateField (`${id}-label`).
 export function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
@@ -63,6 +86,7 @@ export function SelectField({
   const [active, setActive] = useState(0)
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
+  const popupStyle = usePopupStyle(open, rootRef)
   const selected = options.find((o) => o.value === value)
 
   useEffect(() => {
@@ -134,7 +158,7 @@ export function SelectField({
         <Icon name="chevron" size={16} />
       </button>
       {open && (
-        <div className="select-field__popup">
+        <div className="select-field__popup" style={popupStyle}>
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
             {options.map((option, index) => (
               <li
@@ -180,6 +204,8 @@ export function ComboField({
   const [typed, setTyped] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const comboRef = useRef<HTMLDivElement>(null)
+  const popupStyle = usePopupStyle(open, comboRef)
   const listId = useId()
   const selected = options.find((o) => o.value === value)
   const needle = (typed ?? '').trim().toLowerCase()
@@ -221,7 +247,7 @@ export function ComboField({
   }
 
   return (
-    <div className="select-field">
+    <div ref={comboRef} className="select-field">
       <input
         id={id}
         type="text"
@@ -247,7 +273,7 @@ export function ComboField({
         onKeyDown={onKeyDown}
       />
       {open && (
-        <div className="select-field__popup">
+        <div className="select-field__popup" style={popupStyle}>
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
             {matches.length === 0 && <li className="select-field__empty">{emptyText}</li>}
             {matches.map((option, index) => (

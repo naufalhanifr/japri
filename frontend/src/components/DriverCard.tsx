@@ -37,7 +37,12 @@ export function DriverCard({ card, today, onOpen }: Props) {
             <>
               {next && (
                 <span className="driver-card__line">
-                  <FactText label="Berikutnya">{formatWhen(next.start_at, today)} · {next.requester_name}</FactText>
+                  <FactText label="Berikutnya">{formatWhen(next.start_at, today)}</FactText>
+                </span>
+              )}
+              {next && (
+                <span className="driver-card__line">
+                  <FactText label="Pemesan">{next.requester_name}</FactText>
                 </span>
               )}
               <span className="driver-card__line">{card.trip_total ?? 0} perjalanan</span>

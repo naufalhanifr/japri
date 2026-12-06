@@ -28,6 +28,15 @@ const filled: BookingFormValues = {
   destination: 'Bandara Soekarno-Hatta',
 }
 
+describe('validateBooking batas waktu', () => {
+  const base = { ...emptyBooking('2026-11-23'), driver_id: '1', requester_employee_id: '1', category_id: '1', division_id: '1', destination: 'X', start_date: '2026-11-23' }
+  it('menolak jam mulai yang sudah lewat hari ini saja', () => {
+    expect(validateBooking({ ...base, start_time: '08:00' }, '2026-11-23', true, '09:30').start_time).toBe('Jam mulai sudah lewat.')
+    expect(validateBooking({ ...base, start_time: '09:30' }, '2026-11-23', true, '09:30').start_time).toBeUndefined()
+    expect(validateBooking({ ...base, start_date: '2026-11-24', start_time: '08:00' }, '2026-11-23', true, '09:30').start_time).toBeUndefined()
+  })
+})
+
 describe('validateBooking', () => {
   it('uses the S5 messages for empty fields, and the end time is optional', () => {
     expect(validateBooking(emptyBooking('2026-11-23'), '2026-11-23')).toEqual({

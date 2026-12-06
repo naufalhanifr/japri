@@ -102,7 +102,6 @@ describe('Jadwal booking (S5)', () => {
     expect(within(rows[0]).getByText('Tidak ada aksi')).toBeInTheDocument()
     expect(within(rows[1]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan', 'Tandai'])
     expect(within(rows[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
-    expect(within(rows[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
   })
 

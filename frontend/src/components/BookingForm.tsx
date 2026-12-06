@@ -30,7 +30,7 @@ import { ComboField, DateField, Field, FieldError, SelectField, type SelectOptio
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
-import { formatLongDate } from '../lib/date'
+import { formatClock, formatLongDate } from '../lib/date'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
   'driver_id', 'requester_employee_id', 'division_id', 'category_id', 'destination', 'start_date', 'start_time', 'end_time', 'notes',
@@ -39,6 +39,7 @@ const FIELD_ORDER: (keyof BookingFormValues)[] = [
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
 function serverFieldError(code: string | null): BookingFormErrors | null {
   if (code === 'booking_in_past') return { start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.' }
+  if (code === 'start_in_past') return { start_date: 'Waktu mulai sudah lewat. Pilih tanggal atau jam yang akan datang.' }
   if (code === 'driver_start_too_early') return { start_time: 'Jam mulai lebih awal dari jam tersedia driver.' }
   if (code === 'driver_on_leave') return { driver_id: 'Driver sedang Cuti. Pilih driver lain.' }
   if (code === 'driver_inactive' || code === 'driver_not_found') return { driver_id: 'Driver tidak aktif. Pilih driver lain.' }
@@ -139,7 +140,7 @@ export function BookingForm({
     setCreating(true)
     setCreateError(null)
     try {
-      const created = await api.createCategory(name)
+      const created = await api.createCategory(name, values.division_id)
       setOptions((current) => (current && !current.categories.some((c) => c.id === created.id)
         ? { ...current, categories: [...current.categories, created] }
         : current))
@@ -203,7 +204,7 @@ export function BookingForm({
     event.preventDefault()
     if (saving) return
     // Saat mengubah, tanggal lampau hanya ditolak bila tanggal mulai diganti (sama dengan server).
-    const found = validateBooking(values, today, !original || values.start_date !== original.start_date)
+    const found = validateBooking(values, today, !original || values.start_date !== original.start_date || values.start_time !== original.start_time, formatClock(new Date().toISOString()))
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
     if (saveDisabled) return
@@ -356,7 +357,7 @@ export function BookingForm({
               placeholder="Pilih atau ketik kategori"
               emptyText="Kategori tidak ditemukan."
               onChange={(value) => set('category_id', value)}
-              onCreate={creating ? undefined : (name) => void createCategory(name)}
+              onCreate={creating || !values.division_id ? undefined : (name) => void createCategory(name)}
             />
           ) : (
             <SelectField {...customProps('category_id')} value={values.category_id} options={(currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))} placeholder="Pilih kategori" onChange={(value) => set('category_id', value)} />

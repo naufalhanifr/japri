@@ -8,6 +8,7 @@ import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { PAGE_SIZE } from '../config'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { todayWib } from '../lib/date'
 
@@ -25,6 +26,7 @@ export function AdminBookings() {
   const [pending, setPending] = useState<PendingAction | null>(null)
   const driverList = drivers.state.status === 'ready' ? drivers.state.data.items : null
   const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : null
+  const categoryNames = useCategoryNames(divisionList)
   const refresh = () => {
     schedule.reload()
     drivers.reload()
@@ -85,8 +87,7 @@ export function AdminBookings() {
               <>
                 <AdminBookingTable
                   bookings={schedule.state.data.result.items}
-                  now={schedule.state.data.now}
-                  today={today}
+                  categories={categoryNames}
                   onAction={(action, booking) => setPending({ action, booking })}
                 />
                 <Pagination
