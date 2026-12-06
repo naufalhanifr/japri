@@ -20,9 +20,6 @@ export function Masuk() {
   const location = useLocation()
   const locationState = (location.state ?? {}) as { from?: unknown; expired?: unknown }
   const returnTo = safeReturnPath(locationState.from)
-  // Hasil tautan /booking dari Telegram: BE mengalihkan ke /login?tautan=kedaluwarsa|terpakai.
-  const tautanParam = new URLSearchParams(location.search).get('tautan')
-  const tautan = tautanParam === 'kedaluwarsa' || tautanParam === 'terpakai' ? tautanParam : null
 
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
@@ -90,11 +87,6 @@ export function Masuk() {
           <p className="auth-card__lead">Masuk menggunakan akun Anda.</p>
         </div>
 
-        {tautan && (
-          <Banner tone="warning" icon="scheduled" title={tautan === 'terpakai' ? 'Tautan Sudah Dipakai' : 'Tautan Kedaluwarsa'}>
-            {tautan === 'terpakai' ? 'Tautan dari Telegram hanya bisa dipakai sekali.' : 'Tautan dari Telegram berlaku 5 menit.'} Kirim /booking ke bot lagi untuk tautan baru, atau login di sini.
-          </Banner>
-        )}
         {locationState.expired === true && !failure && (
           <Banner tone="warning" icon="scheduled" title="Sesi berakhir">
             Sesi berakhir, silakan login lagi. Isian yang belum disimpan tidak ikut tersimpan.
