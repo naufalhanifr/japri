@@ -392,7 +392,8 @@
 }
 
 .booking-table th {
-  padding: var(--jp-space-2) var(--jp-space-3);
+  padding: var(--jp-space-2) var(--jp-space-4);
+  white-space: nowrap;
   border-bottom: 1px solid var(--jp-line);
   color: var(--jp-ink2);
   font-size: var(--jp-font-caption);
@@ -401,7 +402,8 @@
 }
 
 .booking-table td {
-  padding: var(--jp-space-3);
+  padding: var(--jp-space-3) var(--jp-space-4);
+  white-space: nowrap;
   border-bottom: 1px solid var(--jp-line);
   vertical-align: middle;
 }
@@ -419,7 +421,22 @@
   min-width: 104px;
 }
 
+/* Kolom isi bebas (Tujuan, Kategori tujuan, Masalah) menyerap sisa lebar; kolom terakhir rata kanan sampai ujung (ARD 37 H9). */
+.booking-table .col-grow {
+  width: 100%;
+  white-space: normal;
+}
+
 @media (min-width: 640px) {
+  .booking-table th:last-child,
+  .booking-table td:last-child {
+    text-align: right;
+  }
+
+  .booking-table td:last-child .booking-table__actions {
+    justify-content: flex-end;
+  }
+
   /* Ubah dan Batalkan tetap sebaris; Tandai selesai boleh turun bila kolom sempit. */
   .booking-table td[data-label="Aksi"] {
     min-width: 200px;

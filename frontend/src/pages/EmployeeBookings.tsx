@@ -191,7 +191,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
             <table className="booking-table">
               <thead>
                 <tr>
-                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Kategori Tujuan</th><th scope="col">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
+                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Kategori Tujuan</th><th scope="col" className="col-grow">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -206,7 +206,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
                       <td data-label="Jam" className="booking-table__time">{bookingTimeRange(booking)}</td>
                       <td data-label="Driver">{booking.driver.name}</td>
                       <td data-label="Kategori Tujuan">{category ?? '-'}</td>
-                      <td data-label="Tujuan">{booking.destination}</td>
+                      <td data-label="Tujuan" className="col-grow">{booking.destination}</td>
                       <td data-label="Status"><StatusBadge kind={booking.status} label={HISTORY_STATUS_LABEL[booking.status]} /></td>
                       <td data-label="Aksi">
                         {actions.length === 0 ? <span className="field__hint">Tidak ada aksi</span> : actions.map((action) => (

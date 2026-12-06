@@ -123,8 +123,10 @@ describe('S4 Login', () => {
 
     expect(await screen.findByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/admin/booking')
-    expect(screen.getByRole('link', { name: 'Kelola Driver' })).toHaveAttribute('href', '/admin/driver')
-    expect(screen.getByRole('link', { name: 'Kelola Kategori Tujuan' })).toHaveAttribute('href', '/admin/kategori')
+    await userEvent.click(screen.getByRole('button', { name: 'Kelola' }))
+    expect(screen.getByRole('link', { name: 'Driver' })).toHaveAttribute('href', '/admin/driver')
+    expect(screen.getByRole('link', { name: 'Pegawai' })).toHaveAttribute('href', '/admin/pegawai')
+    expect(screen.getByRole('link', { name: 'Kategori Tujuan' })).toHaveAttribute('href', '/admin/kategori')
     expect(screen.getByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
 
@@ -377,6 +379,6 @@ describe('Login satu kolom', () => {
     expect(screen.getByRole('link', { name: 'Profil' })).toHaveAttribute('href', '/profil')
     expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/pegawai/booking')
     expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/pegawai/riwayat')
-    expect(screen.queryByRole('link', { name: 'Kelola Pegawai' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Kelola' })).not.toBeInTheDocument()
   })
 })

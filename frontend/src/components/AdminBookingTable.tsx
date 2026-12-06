@@ -37,7 +37,7 @@ export function AdminBookingTable({
             <th scope="col">Driver</th>
             <th scope="col">Pemesan</th>
             <th scope="col">Kategori Tujuan</th>
-            <th scope="col">Tujuan</th>
+            <th scope="col" className="col-grow">Tujuan</th>
             <th scope="col">Status</th>
             <th scope="col">Aksi</th>
           </tr>
@@ -56,7 +56,7 @@ export function AdminBookingTable({
                 <td data-label="Driver">{booking.driver.name}</td>
                 <td data-label="Pemesan">{booking.requester_name}</td>
                 <td data-label="Kategori Tujuan">{(booking.category_id != null && categories.get(booking.category_id)) || '-'}</td>
-                <td data-label="Tujuan">{booking.destination}</td>
+                <td data-label="Tujuan" className="col-grow">{booking.destination}</td>
                 <td data-label="Status" title={cancelled ? [cancelled.by, cancelled.reason && `Alasan: ${cancelled.reason}`].filter(Boolean).join('. ') : undefined}>
                   <StatusBadge kind={kind} label={history && kind in HISTORY_STATUS_LABEL ? HISTORY_STATUS_LABEL[kind as keyof typeof HISTORY_STATUS_LABEL] : undefined} />
                 </td>
