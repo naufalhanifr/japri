@@ -61,7 +61,7 @@ export function DriverDetailDialog({ card, onClose, chatHref }: Props) {
               <p>
                 {state === 'cuti'
                   ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
-                  : 'Driver bisa dipesan. Hubungi Alvin lewat telegram untuk memesan.'}
+                  : 'Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.'}
               </p>
             </div>
           ) : (

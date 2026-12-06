@@ -45,7 +45,7 @@ describe('DriverDetailDialog', () => {
   it('says there are no trips today, with the booking hint for Standby and the leave wording for Cuti', () => {
     const { unmount } = renderDialog({ state: 'standby', trips: [], trip_total: 0 })
     expect(screen.getByText('Tidak Ada Perjalanan Hari Ini')).toBeInTheDocument()
-    expect(screen.getByText('Driver bisa dipesan. Hubungi Alvin lewat telegram untuk memesan.')).toBeInTheDocument()
+    expect(screen.getByText('Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.')).toBeInTheDocument()
     unmount()
     renderDialog({ state: 'cuti', trips: [], trip_total: 0 })
     expect(screen.getByText(/sedang cuti dan tidak bisa dipesan/)).toBeInTheDocument()

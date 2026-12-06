@@ -1,13 +1,21 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AuthProvider, useAuth } from '../auth/AuthContext'
 import { ToastProvider } from '../components/Toast'
 import { adminBooking } from '../test-fixtures'
 import { EmployeeBookings } from './EmployeeBookings'
 
-afterEach(() => vi.unstubAllGlobals())
+// Jam sekarang dikunci pagi hari WIB: jam mulai yang sudah lewat dinonaktifkan, jadi tes tidak boleh bergantung pada jam jalan.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-06T01:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const sari = { id: 1, display_name: 'Sari', npp: '100245', division_id: 1, must_change_password: false }

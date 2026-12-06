@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminBooking, adminDriver } from '../test-fixtures'
 import { ToastProvider } from '../components/Toast'
 import { AdminBookings } from './AdminBookings'
@@ -84,7 +84,15 @@ function renderAt(url = '/admin/booking') {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+// Jam sekarang dikunci pagi hari WIB: jam mulai yang sudah lewat dinonaktifkan, jadi tes tidak boleh bergantung pada jam jalan.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-06T01:00:00Z'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('Jadwal booking (S5)', () => {
   it('lists bookings with status and the actions each status allows', async () => {
@@ -281,6 +289,14 @@ describe('Form booking (S5)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
     expect(await screen.findByText('Booking belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Lokasi tujuan' })).toHaveValue('Bandara Halim')
+  })
+
+  it('menonaktifkan jam mulai yang sudah lewat untuk hari ini', async () => {
+    stubApi({ drivers: [budi] })
+    renderAt()
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Jam mulai' }))
+    expect(screen.getByRole('option', { name: '07:45' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('option', { name: '08:15' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('shows the driver start-time rejection on the time field', async () => {

@@ -37,12 +37,7 @@ export function DriverCard({ card, today, onOpen }: Props) {
             <>
               {next && (
                 <span className="driver-card__line">
-                  <FactText label="Berikutnya">{formatWhen(next.start_at, today)}</FactText>
-                </span>
-              )}
-              {next && (
-                <span className="driver-card__line">
-                  <FactText label="Pemesan">{next.requester_name}</FactText>
+                  <span className="fact__label">Berikutnya:</span> {formatWhen(next.start_at, today).replace(':', '.')} · {next.requester_name}
                 </span>
               )}
               <span className="driver-card__line">{card.trip_total ?? 0} perjalanan</span>
@@ -83,7 +78,7 @@ function LiveBody({ card }: { card: DriverCardData }) {
         </span>
       )}
       {state === 'standby' && (
-        <span className="driver-card__line">Driver bisa dipesan. Hubungi Alvin lewat telegram untuk memesan.</span>
+        <span className="driver-card__line">Hubungi Alvin lewat telegram atau Login untuk memesan.</span>
       )}
       {state === 'cuti' && <span className="driver-card__line">Sedang Cuti</span>}
     </span>

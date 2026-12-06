@@ -143,4 +143,21 @@ describe('ComboField di layar sentuh', () => {
     await userEvent.click(screen.getByRole('button', { name: 'luar' }))
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
+
+  it('tidak menutup saat gulir sentuh (pointercancel atau bergeser jauh) di luar', async () => {
+    render(
+      <>
+        <Labeled label="Pemesan"><ComboField id="f" labelId="f-label" value="" placeholder="Cari" options={[{ value: '1', label: 'Sari' }]} onChange={() => {}} /></Labeled>
+        <p>luar</p>
+      </>,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    const outside = screen.getByText('luar')
+    fireEvent.pointerDown(outside, { clientX: 5, clientY: 5 })
+    fireEvent(document, new Event('pointercancel'))
+    fireEvent.pointerUp(outside, { clientX: 5, clientY: 5 })
+    fireEvent.pointerDown(outside, { clientX: 5, clientY: 5 })
+    fireEvent.pointerUp(outside, { clientX: 5, clientY: 80 })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+  })
 })
