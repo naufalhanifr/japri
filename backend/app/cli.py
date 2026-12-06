@@ -7,7 +7,7 @@ from pathlib import Path
 from . import auth, divisions, migrate
 from .config import Settings
 from .db import connect
-from .telegram import TelegramClient, TelegramError
+from .telegram import TelegramClient, TelegramError, apply_menus
 from .timeutil import utcnow
 
 
@@ -35,29 +35,28 @@ def _set_webhook(settings, url, transport=None):
     client = TelegramClient(settings.telegram_bot_token, settings.telegram_api_base, transport=transport)
     try:
         client.set_webhook(url, settings.telegram_webhook_secret)
-        client.set_commands()
     except TelegramError as exc:
         print(f"Gagal: Telegram menolak ({exc.code}).", file=sys.stderr)
         return 1
     finally:
         client.close()
-    print("Webhook dan daftar perintah bot terdaftar.")
+    print("Webhook terdaftar. Menu perintah: japri-cli set-commands.")
     return 0
 
 
-def _set_commands(settings, transport=None):
+def _set_commands(settings, conn, transport=None):
     if not settings.telegram_bot_token:
         print("Gagal: JAPRI_TELEGRAM_BOT_TOKEN belum diisi.", file=sys.stderr)
         return 1
     client = TelegramClient(settings.telegram_bot_token, settings.telegram_api_base, transport=transport)
     try:
-        client.set_commands()
+        chats = apply_menus(conn, client)
     except TelegramError as exc:
         print(f"Gagal: Telegram menolak ({exc.code}).", file=sys.stderr)
         return 1
     finally:
         client.close()
-    print("Daftar perintah bot terdaftar. Webhook tidak diubah.")
+    print(f"Menu perintah bot terdaftar ({chats} chat). Webhook tidak diubah.")
     return 0
 
 
@@ -99,12 +98,12 @@ def main(argv=None, env=None):
 
     args = parser.parse_args(argv)
     settings = Settings.from_env(env if env is not None else os.environ)
-    if args.command == "set-commands":
-        return _set_commands(settings)
     if args.command == "set-webhook":
         return _set_webhook(settings, args.url)
     conn = _connect(settings)
     try:
+        if args.command == "set-commands":
+            return _set_commands(settings, conn)
         if args.command == "migrate":
             print("Migrasi diterapkan:", migrate.up(conn, args.to) or "tidak ada")
         elif args.command == "migrate-down":

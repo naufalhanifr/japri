@@ -43,7 +43,7 @@ def test_oke_confirms_web_booking_and_tells_the_group(setup, tclient, tapp, tg, 
     audit = conn.execute("SELECT actor_type, actor_driver_id FROM audit_log WHERE action = 'confirm'").fetchone()
     assert tuple(audit) == ("driver", setup[1]["id"])
     flush(tapp)
-    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Jadwal Diterima</b>\n\n---\nDriver: Budi Santoso")
+    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Jadwal Diterima</b>\n---\nDriver: Budi Santoso")
     kinds = [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message ORDER BY id")]
     assert kinds == ["booking_confirm_request", "booking_created", "booking_confirmed"]
 
@@ -148,9 +148,9 @@ def test_cancel_by_driver_stores_reason_tells_group_and_hides_it_from_public(set
     flush(tapp)
     text = tg.to(GROUP_ID)[-1]["text"]
     assert text == (
-        "<b>Booking Dibatalkan</b>\n\n---\nDriver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - 16:00\n"
+        "<b>Booking Dibatalkan</b>\n---\nDriver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - 16:00\n"
         "Pemesan: Maya (Operasional)\nKategori Tujuan: Uji 2\nTujuan: Bandara Halim\nCatatan: -\n"
-        "Alasan: Mobil &lt;sedang&gt; di bengkel &amp; rusak\n\n---\nPembuat: Admin Uji (admin)")
+        "Alasan: Mobil &lt;sedang&gt; di bengkel &amp; rusak\n---\nPembuat: Admin Uji (admin)")
     admin = session[0].get(f"/api/admin/bookings/{b['id']}").json()
     assert (admin["status"], admin["cancelled_by"], admin["cancel_reason"]) == ("dibatalkan", "driver", "Mobil <sedang> di bengkel & rusak")
     for url in ("/dashboard", "/schedule?from=2026-11-01&to=2026-11-30", "/history", "/history?status=dibatalkan"):
@@ -316,8 +316,8 @@ def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, 
     post_update(tclient, callback_update(f"done:{by_driver['id']}"))
     session[0].post(f"/api/admin/bookings/{by_admin['id']}/complete", headers=hdr(session[1]))
     flush(tapp)
-    assert tg.to(GROUP_ID)[-2]["text"].startswith("<b>Booking Selesai</b>\n\n---\nDriver: Budi Santoso")
-    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Booking Selesai</b>\n\n---\nDriver: Budi Santoso")
+    assert tg.to(GROUP_ID)[-2]["text"].startswith("<b>Booking Selesai</b>\n---\nDriver: Budi Santoso")
+    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Booking Selesai</b>\n---\nDriver: Budi Santoso")
     assert "Booking Selesai" in tg.to(DRIVER_CHAT)[-1]["text"]
     kinds = [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message WHERE status != 'skipped' ORDER BY id")]
     assert kinds == ["booking_created", "booking_created",

@@ -38,6 +38,8 @@ def _flush(client, actions):
         try:
             if action[0] == "answer":
                 client.answer_callback(action[1])
+            elif action[0] == "commands":
+                client.set_commands(action[2], {"type": "chat", "chat_id": action[1]})
             else:
                 client.send_message(action[1], action[2], action[3])
         except Exception as exc:

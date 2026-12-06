@@ -7,6 +7,7 @@ from datetime import date, datetime, time, timedelta
 from . import admin_telegram, bookings, messages, telegram_link
 from .audit import Actor
 from .errors import AppError
+from .telegram import chat_commands
 from .timeutil import WIB, to_db
 
 _COMMAND = re.compile(r"^/([A-Za-z0-9_]+)(?:@([A-Za-z0-9_]+))?(?:\s+(.*))?$", re.DOTALL)
@@ -24,7 +25,7 @@ _WHEN = re.compile(
     re.IGNORECASE,
 )
 _BOOKING_ERRORS = {
-    "booking_in_past": "Booking tidak bisa untuk tanggal yang sudah lewat.",
+    "start_in_past": "Booking tidak bisa untuk waktu yang sudah lewat.",
     "invalid_range": "Jam selesai harus setelah jam mulai.",
     "multi_day_not_allowed": "Booking hanya bisa untuk satu hari.",
 }
@@ -124,8 +125,10 @@ def _link(ctx, chat_id, sender, code):
     if result == "invalid":
         result, admin_name = admin_telegram.link_account(ctx.conn, ctx.now, code, chat_id, sender["id"])
         if result == "ok":
+            ctx.out.append(("commands", chat_id, chat_commands(ctx.conn, chat_id)))
             return ctx.send(chat_id, messages.LINK_OK_ADMIN.format(name=_esc(admin_name)))
     if result == "ok":
+        ctx.out.append(("commands", chat_id, chat_commands(ctx.conn, chat_id)))
         ctx.send(chat_id, messages.LINK_OK.format(name=_esc(driver_name)))
     else:
         ctx.send(chat_id, messages.LINK_TAKEN if result == "taken" else messages.LINK_INVALID)

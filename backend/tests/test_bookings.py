@@ -60,10 +60,25 @@ def test_division_required_and_valid(session, driver, division_id, conn):
     assert conn.execute("SELECT COUNT(*) FROM booking").fetchone()[0] == 0
 
 
-def test_past_date_rejected_today_earlier_hour_allowed(session, driver, division_id):
+def test_past_date_and_earlier_hour_today_rejected_future_hour_allowed(session, driver, division_id):
+    # jam sekarang 10:00 WIB (ARD 32 M6)
     body = booking_body(driver["id"], division_id)
-    assert error(post(session, {**body, "start_date": "2026-11-22", "end_date": "2026-11-22"})) == (422, "booking_in_past")
-    assert post(session, {**body, **RUNNING}).status_code == 201
+    assert error(post(session, {**body, "start_date": "2026-11-22", "end_date": "2026-11-22"})) == (422, "start_in_past")
+    assert error(post(session, {**body, **RUNNING})) == (422, "start_in_past")
+    assert error(post(session, {**body, "start_time": "09:59", "end_time": "11:00"})) == (422, "start_in_past")
+    assert post(session, {**body, "start_time": "10:01", "end_time": "11:00"}).status_code == 201
+
+
+def test_moving_booking_into_the_past_is_rejected_but_other_edits_are_not(session, driver, division_id):
+    client, csrf = session
+    b = make_booking(session, driver["id"], division_id, start_time="14:00", end_time="16:00")["booking"]
+    url = f"/api/admin/bookings/{b['id']}"
+    assert error(client.patch(url, json={"start_time": "09:00"}, headers=hdr(csrf))) == (422, "start_in_past")
+    assert error(client.patch(url, json={"start_date": "2026-11-22", "end_date": "2026-11-22"},
+                              headers=hdr(csrf))) == (422, "start_in_past")
+    assert client.patch(url, json={"start_time": "13:00"}, headers=hdr(csrf)).status_code == 200
+    started = make_booking(session, driver["id"], division_id, start_time="08:00", end_time="09:00")["booking"]
+    assert client.patch(f"/api/admin/bookings/{started['id']}", json={"notes": "Tetap bisa"}, headers=hdr(csrf)).status_code == 200
 
 
 @pytest.mark.parametrize(
@@ -404,7 +419,7 @@ def test_edit_updates_audits_and_hooks(session, conn, driver, division_id, notif
     assert [x["action"] for x in rows] == ["create", "update"]
     assert json.loads(rows[1]["changed_fields"]) == ["destination", "end_at", "notes"]
     assert json.loads(rows[1]["before_json"])["destination"] == "Bandara Halim"
-    assert notifier.kinds == ["booking_updated"]
+    assert notifier.kinds == ["booking_updated", "booking_updated"]  # pribadi dan grup (ARD 32 M4)
     cleared = client.patch(f"/api/admin/bookings/{b['id']}", json={"notes": ""}, headers=hdr(csrf)).json()["booking"]
     assert cleared["notes"] is None
 
@@ -466,12 +481,12 @@ def test_edit_past_date_rejected_but_unchanged_start_date_allowed(session, conn,
     client, csrf = session
     b = make_booking(session, driver["id"], division_id)["booking"]
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"start_date": "2026-11-22", "end_date": "2026-11-22"}, headers=hdr(csrf))
-    assert error(r) == (422, "booking_in_past")
+    assert error(r) == (422, "start_in_past")
     conn.execute("UPDATE booking SET start_at = '2026-11-22T03:00:00Z', end_at = '2026-11-22T08:00:00Z' WHERE id = ?", (b["id"],))
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"end_time": "17:00", "destination": "Susulan"}, headers=hdr(csrf))
     assert r.status_code == 200 and r.json()["booking"]["start_at"] == "2026-11-22T10:00:00+07:00"
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"start_date": "2026-11-21", "end_date": "2026-11-21"}, headers=hdr(csrf))
-    assert error(r) == (422, "booking_in_past")
+    assert error(r) == (422, "start_in_past")
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"start_date": "2026-11-24", "end_date": "2026-11-23"}, headers=hdr(csrf))
     assert error(r) == (422, "invalid_range")
 
@@ -506,7 +521,8 @@ def test_edit_driver_swap_returns_booking_to_pending_and_notifies_both(session, 
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"driver_id": new["id"]}, headers=hdr(csrf)).json()
     assert r["booking"]["driver"]["id"] == new["id"] and r["warnings"] == []
     assert (r["booking"]["status"], r["booking"]["ack_at"]) == ("menunggu_konfirmasi", None)
-    assert notifier.calls == [("booking_cancelled", b["id"], driver["id"]), ("booking_confirm_request", b["id"], new["id"])]
+    assert notifier.calls == [("booking_cancelled", b["id"], driver["id"]), ("booking_confirm_request", b["id"], new["id"]),
+                              ("booking_updated", b["id"], new["id"])]
     done = make_booking(session, driver["id"], division_id, **{**RUNNING, "start_time": "08:00", "end_time": "09:00"})["booking"]
     client.post(f"/api/admin/bookings/{done['id']}/complete", headers=hdr(csrf))
     assert error(client.patch(f"/api/admin/bookings/{done['id']}", json={"driver_id": new["id"]}, headers=hdr(csrf))) == (
@@ -580,7 +596,7 @@ def test_driver_state_follows_booking_lifecycle(session, driver, division_id):
 def test_every_mutation_has_exactly_one_audit_row_and_failures_none(session, conn, driver, division_id):
     client, csrf = session
     before = len(audit_rows(conn))
-    assert error(post(session, booking_body(driver["id"], division_id, start_date="2026-11-01", end_date="2026-11-01"))) == (422, "booking_in_past")
+    assert error(post(session, booking_body(driver["id"], division_id, start_date="2026-11-01", end_date="2026-11-01"))) == (422, "start_in_past")
     assert client.post("/api/admin/bookings/999/cancel", headers=hdr(csrf)).status_code == 404
     assert len(audit_rows(conn)) == before
     b = make_booking(session, driver["id"], division_id)["booking"]

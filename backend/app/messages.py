@@ -9,15 +9,6 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt",
 _MONTHS_LONG = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
 
 ASK_OKE = "Balas /oke untuk menerima jadwal ini."
-FIELD_LABELS = {
-    "requester_name": "Pemesan",
-    "division_id": "Divisi",
-    "destination": "Tujuan",
-    "notes": "Catatan",
-    "schedule_type": "Jenis jadwal",
-    "start_at": "Jadwal",
-    "end_at": "Jadwal",
-}
 
 LINK_OK = "Akun Anda terhubung sebagai {name}. Jadwal tugas akan dikirim ke sini. Setelah tugas selesai, kirim kata <b>Selesai</b>."
 LINK_INVALID = "Kode atau tautan ini tidak berlaku. Minta admin membuat tautan baru."
@@ -86,7 +77,6 @@ def _booking_notice(title, booking, extra=(), ask=False):
     role = "pegawai" if booking["creator_role"] == "employee" else "admin"
     lines = [
         f"<b>{title}</b>",
-        "",
         "---",
         f"Driver: {escape(booking['driver_name'])}",
         f"Hari: {_DAYS[start.weekday()]}, {start.day} {_MONTHS_LONG[start.month - 1]} {start.year}",
@@ -96,7 +86,6 @@ def _booking_notice(title, booking, extra=(), ask=False):
         f"Tujuan: {escape(booking['destination'])}",
         f"Catatan: {escape(booking['notes'] or '-')}",
         *extra,
-        "",
         "---",
         f"Pembuat: {escape(booking['admin_name'] or 'Admin')} ({role})",
     ]
@@ -110,6 +99,7 @@ def _reason(booking):
 
 
 def private_text(kind, booking, changed=()):
+    """`changed`: baris "Berubah: ..." dari change_lines."""
     """Pesan ke chat pribadi driver (T2 sampai T5b). Tanpa nomor telepon driver."""
     if kind == "booking_confirm_request":
         return _booking_notice("Konfirmasi Booking", booking, ask=True)
@@ -119,23 +109,53 @@ def private_text(kind, booking, changed=()):
         return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
     if kind == "booking_completed_by_admin":
         return _booking_notice("Booking Selesai", booking)
-    labels = list(dict.fromkeys(FIELD_LABELS[f] for f in changed if f in FIELD_LABELS))
-    extra = [f"Berubah: {', '.join(labels)}"] if labels else []
     if booking["status"] == "pending":
-        return _booking_notice("Jadwal Diubah, Mohon Konfirmasi", booking, extra, ask=True)
-    return _booking_notice("Jadwal Diubah", booking, extra)
+        return _booking_notice("Jadwal Diubah, Mohon Konfirmasi", booking, changed, ask=True)
+    return _booking_notice("Jadwal Diubah", booking, changed)
+
+
+def _slot(start_at, end_at, schedule_type):
+    start = from_db(start_at).astimezone(WIB)
+    end = from_db(end_at).astimezone(WIB) if end_at else None
+    hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
+    return f"{start.day} {_MONTHS[start.month - 1]} {start.year} {hours}"
+
+
+def change_lines(before, after, names):
+    """Satu baris per bagian yang berubah (ARD 32 M5). `before`: snapshot lama, `after`: baris booking sekarang,
+    `names`: nama lama {driver, division, category} karena snapshot hanya memuat id."""
+    pairs = []
+    if before["driver_id"] != after["driver_id"]:
+        pairs.append(("Driver", names["driver"], after["driver_name"]))
+    if before["requester_name"] != after["requester_name"]:
+        pairs.append(("Pemesan", before["requester_name"], after["requester_name"]))
+    if before["division_id"] != after["division_id"]:
+        pairs.append(("Divisi", names["division"], after["division_name"]))
+    if before["destination"] != after["destination"]:
+        pairs.append(("Tujuan", before["destination"], after["destination"]))
+    if before["category_id"] != after["category_id"]:
+        pairs.append(("Kategori", names["category"] or "-", after["category_name"] or "-"))
+    if (before["start_at"], before["end_at"], before["schedule_type"]) != (
+            after["start_at"], after["end_at"], after["schedule_type"]):
+        pairs.append(("Jadwal", _slot(before["start_at"], before["end_at"], before["schedule_type"]),
+                      _slot(after["start_at"], after["end_at"], after["schedule_type"])))
+    if (before["notes"] or None) != (after["notes"] or None):
+        pairs.append(("Catatan", before["notes"] or "-", after["notes"] or "-"))
+    return [f"Berubah: {label} dari {escape(old)} jadi {escape(new)}" for label, old, new in pairs]
 
 
 def summary(booking):
     return f"{escape(when(booking))} · {escape(booking['destination'])}"
 
 
-def group_text(kind, booking):
+def group_text(kind, booking, changed=()):
     """Pesan bot di grup dan salinan ke admin: kejadian booking (ARD 27 K4). Tanpa mention driver."""
     if kind == "booking_created":
         return _booking_notice("Booking Dibuat", booking)
     if kind in ("booking_completed_by_admin", "booking_completed_by_driver"):
         return _booking_notice("Booking Selesai", booking)
+    if kind == "booking_updated":
+        return _booking_notice("Jadwal Diubah", booking, changed)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
     if kind == "booking_cancelled_by_driver":

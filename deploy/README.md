@@ -87,7 +87,7 @@ sudo editor /etc/japri/japri.env
    `sudo /srv/japri/deploy/japri-cli set-admin-telegram --email <email-admin> --telegram-user-id <id>`
 6. Setelah nginx dan HTTPS jalan (bagian 5), pasang webhook:
    `sudo /srv/japri/deploy/japri-cli set-webhook --url https://<domain>/api/telegram/webhook`
-   Menu perintah bot (`/booking`, `/oke`, `/selesai`, `/cancel`) saja, tanpa menyentuh webhook:
+   Menu perintah bot per chat (driver: `/oke`, `/selesai`, `/cancel`; admin: `/booking`; grup lengkap), tanpa menyentuh webhook:
    `sudo /srv/japri/deploy/japri-cli set-commands`
 7. Jika token bocor: kirim `/revoke` di BotFather, isi token baru, `systemctl restart japri`, lalu ulangi langkah 6.
 

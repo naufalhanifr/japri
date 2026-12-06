@@ -42,7 +42,8 @@ def test_earliest_start_is_enforced_on_create_and_reschedule(session, conn, divi
     assert response.status_code == 422 and response.json()["error"]["code"] == "driver_start_too_early"
     response = client.post(
         "/api/admin/bookings",
-        json={**booking_body(driver_id, division_id), "schedule_type": "full_day", "start_time": None, "end_time": None},
+        json={**booking_body(driver_id, division_id, start_date="2026-11-24", end_date="2026-11-24"), "schedule_type": "full_day",
+              "start_time": None, "end_time": None},
         headers=hdr(csrf),
     )
     assert response.status_code == 422 and response.json()["error"]["code"] == "driver_start_too_early"
