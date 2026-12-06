@@ -397,7 +397,7 @@ export function BookingForm({
                 <SelectField
                   {...customProps('start_time')}
                   value={values.start_time}
-                  options={timeChoices(START_TIMES, values.start_time).map((t) => ({ value: t, label: t }))}
+                  options={timeChoices(START_TIMES, values.start_time).map((t) => ({ value: t, label: t, disabled: values.start_date === today && t < formatClock(new Date().toISOString()) && t !== original?.start_time }))}
                   placeholder="Pilih jam"
                   onChange={(v) => set('start_time', v)}
                 />

@@ -85,9 +85,9 @@ describe('Dashboard (S1)', () => {
     // Bagian Driver: judul, lalu jumlah driver aktif sebagai deskripsi.
     expect(screen.getByRole('heading', { name: 'Driver', level: 2 })).toBeInTheDocument()
     expect(screen.getByText('3 Driver Aktif')).toBeInTheDocument()
-    // Kartu: Berikutnya dan Pemesan di baris sendiri, jumlah memakai kata perjalanan, kartu Cuti tanpa hitungan.
-    expect(screen.getByText('Rudi')).toBeInTheDocument()
-    expect(screen.getByText('Rudi')).toBeInTheDocument()
+    // Kartu: Berikutnya: jam dengan titik dan pemesan, jumlah memakai kata perjalanan, kartu Cuti tanpa hitungan.
+    expect(screen.getByText(/Berikutnya:/).parentElement).toHaveTextContent('Berikutnya: 15.00 · Rudi')
+    expect(screen.getByText(/Berikutnya:/).parentElement).toHaveTextContent('Berikutnya: 15.00 · Rudi')
     expect(screen.getByText('1 perjalanan')).toBeInTheDocument()
     expect(screen.getByText('0 perjalanan')).toBeInTheDocument()
     expect(screen.getByText('Tidak bisa dipesan selama Cuti')).toBeInTheDocument()

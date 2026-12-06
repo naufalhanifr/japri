@@ -4,7 +4,7 @@ export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
   | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
-  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check'
+  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -60,6 +60,12 @@ const GLYPHS: Record<IconName, ReactNode> = {
     <>
       <path d="M6.5 2.5H2.5v11h4" {...LINE} strokeWidth={1.6} />
       <path d="M6.5 8h7M10.8 5.2L13.6 8l-2.8 2.8" {...LINE} strokeWidth={1.6} />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M2.5 5h11M2.5 11h11" {...LINE} strokeWidth={1.4} />
+      <path d="M5 3v4M11 9v4" {...LINE} strokeWidth={1.4} />
     </>
   ),
   chevron: <path d="M4 6l4 4 4-4" {...LINE} strokeWidth={1.6} />,

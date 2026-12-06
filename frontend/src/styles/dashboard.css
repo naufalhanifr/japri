@@ -276,6 +276,46 @@ button.driver-card:hover {
 }
 
 /* Timeline */
+.tl-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+  margin-bottom: var(--jp-space-2);
+}
+
+.tl-zoom__label {
+  margin-right: auto;
+  color: var(--jp-ink2);
+  font-size: var(--jp-font-caption);
+}
+
+.tl-zoom__btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--jp-line-strong);
+  border-radius: var(--jp-radius-control);
+  background: var(--jp-card);
+  color: var(--jp-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tl-zoom__btn:hover:not(:disabled) {
+  background: var(--jp-hover-row);
+}
+
+.tl-zoom__btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tl-zoom__value {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .tl-scroll {
   overflow-x: auto;
   border: 1px solid var(--jp-line);
@@ -288,7 +328,7 @@ button.driver-card:hover {
   --tl-hour-w: 68px;
   /* Ruang di kanan garis 24:00 agar labelnya yang berpusat di garis tidak terpotong. */
   --tl-gutter: 24px;
-  min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w) + var(--tl-gutter));
+  min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w) * var(--tl-zoom, 1) + var(--tl-gutter));
 }
 
 @media (min-width: 1024px) {
@@ -683,6 +723,7 @@ button.driver-card:hover {
 .detail__actions {
   display: flex;
   justify-content: flex-end;
+  gap: var(--jp-space-4);
 }
 
 .detail__content + .detail__actions {
@@ -697,6 +738,10 @@ button.driver-card:hover {
     max-height: 88dvh;
     margin: auto 0 0;
     border-radius: var(--jp-radius-card) var(--jp-radius-card) 0 0;
+  }
+
+  .detail__actions {
+    flex-direction: column;
   }
 
   .detail__actions .btn {

@@ -108,14 +108,14 @@ export function AdminEmployees() {
               <div className="booking-table-wrap">
                 <table className="booking-table">
                   <thead>
-                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col">Aksi</th></tr>
+                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col" className="col-grow">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col">Aksi</th></tr>
                   </thead>
                   <tbody>
                     {pageItems.map((employee, index) => (
                       <tr key={employee.id}>
                         <td data-label="No" className="col-no">{index + 1}</td>
                         <td data-label="NPP">{employee.npp}</td>
-                        <td data-label="Nama">{employee.display_name}</td>
+                        <td data-label="Nama" className="col-grow">{employee.display_name}</td>
                         <td data-label="Divisi">{divisionName(employee.division_id)}</td>
                         <td data-label="Password">{employee.must_change_password ? 'Sementara' : 'Sudah diganti'}</td>
                         <td data-label="Aksi">

@@ -121,6 +121,38 @@
   font-weight: var(--jp-weight-medium);
 }
 
+/* Menu induk Kelola: tombol selebar tautan, chevron di kanan, submenu menjorok 38. */
+.sidebar__parent {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar__chevron {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.sidebar__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.sidebar__sub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-1);
+  margin: var(--jp-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar__link--sub {
+  padding-left: 38px;
+}
+
 @media (min-width: 1024px) {
   .shell__col {
     margin-left: var(--jp-size-sidebar);

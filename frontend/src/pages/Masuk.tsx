@@ -47,8 +47,9 @@ export function Masuk() {
     return () => clearInterval(timer)
   }, [locked])
 
-  if (state.status === 'admin') return <Navigate to={returnTo} replace />
-  if (state.status === 'employee') return <Navigate to={state.employee.must_change_password ? '/ganti-sandi' : '/pegawai/booking'} replace />
+  // Tautan gagal: tetap tampilkan pesannya walau sesi sudah ada, jangan dialihkan diam-diam.
+  if (state.status === 'admin' && !linkFailed) return <Navigate to={returnTo} replace />
+  if (state.status === 'employee' && !linkFailed) return <Navigate to={state.employee.must_change_password ? '/ganti-sandi' : '/pegawai/booking'} replace />
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()

@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import type { PublicBooking, PublicDriver } from '../api/types'
 import { formatClock, formatHour } from '../lib/date'
 import { layoutTimeline } from '../lib/timeline'
@@ -8,6 +8,7 @@ import { StatusBadge } from './StatusBadge'
 import { TimelineBar } from './TimelineBar'
 
 const LANE_HEIGHT = 44
+const ZOOM_STEPS = [100, 150, 200] as const // ARD 37 H10: langkah 50%, maksimum 200%
 const LEGEND = ['berjalan', 'terjadwal', 'selesai', 'overdue'] as const
 
 interface Props {
@@ -22,10 +23,12 @@ interface Props {
 }
 
 export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: Props) {
+  const [zoom, setZoom] = useState<number>(ZOOM_STEPS[0])
   const layout = useMemo(() => layoutTimeline(items, date, nowIso), [items, date, nowIso])
   const spanHours = layout.endHour - layout.startHour
   const rowById = new Map(layout.rows.map((r) => [r.driverId, r]))
-  const style = { '--tl-hours': spanHours } as CSSProperties
+  const style = { '--tl-hours': spanHours, '--tl-zoom': zoom / 100 } as CSSProperties
+  const zoomBy = (step: 1 | -1) => setZoom((z) => ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, ZOOM_STEPS.indexOf(z as (typeof ZOOM_STEPS)[number]) + step))])
 
   return (
     <section className="panel" aria-labelledby="timeline-title">
@@ -38,6 +41,12 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
         </ul>
       </div>
       <p className="panel__hint">Geser ke samping untuk melihat seluruh jam</p>
+      <div className="tl-zoom" role="group" aria-label="Perbesar jadwal (maks 200%)">
+        <span className="tl-zoom__label" aria-hidden="true">Perbesar jadwal (maks 200%)</span>
+        <button type="button" className="tl-zoom__btn" aria-label="Perkecil jadwal" disabled={zoom === ZOOM_STEPS[0]} onClick={() => zoomBy(-1)}>−</button>
+        <output className="tl-zoom__value" aria-live="polite">{zoom}%</output>
+        <button type="button" className="tl-zoom__btn" aria-label="Perbesar jadwal" disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]} onClick={() => zoomBy(1)}>+</button>
+      </div>
       <div className="tl-scroll" role="region" aria-label="Jadwal driver per jam" tabIndex={0}>
         <div className="tl" style={style}>
           <div className="tl-row tl-row--axis">

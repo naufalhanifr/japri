@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { initials } from '../lib/format'
@@ -12,11 +12,15 @@ const DASHBOARD: NavItem = { to: '/', label: 'Dashboard', icon: 'dashboard', end
 const ADMIN_LINKS: NavItem[] = [
   DASHBOARD,
   { to: '/admin/booking', label: 'Booking', icon: 'calendar' },
-  { to: '/admin/driver', label: 'Kelola Driver', icon: 'car' },
-  { to: '/admin/pegawai', label: 'Kelola Pegawai', icon: 'users' },
-  { to: '/admin/kategori', label: 'Kelola Kategori Tujuan', icon: 'tag' },
   { to: '/riwayat', label: 'Riwayat', icon: 'clock' },
 ]
+// Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Booking, Kelola, Riwayat.
+const KELOLA: { to: string; label: string }[] = [
+  { to: '/admin/driver', label: 'Driver' },
+  { to: '/admin/pegawai', label: 'Pegawai' },
+  { to: '/admin/kategori', label: 'Kategori Tujuan' },
+]
+const KELOLA_AFTER = '/admin/booking'
 const EMPLOYEE_LINKS: NavItem[] = [
   DASHBOARD,
   { to: '/pegawai/booking', label: 'Booking', icon: 'calendar' },
@@ -39,6 +43,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation()
   const [open, setOpen] = useState(false)
   const [lastPath, setLastPath] = useState(location.pathname)
+  // null: ikuti halaman (terbuka bila submenu aktif); true/false: pilihan pengguna sampai pindah halaman.
+  const [kelolaOpen, setKelolaOpen] = useState<boolean | null>(null)
+  const kelolaId = useId()
+  const kelolaActive = KELOLA.some((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
+  const kelolaExpanded = kelolaOpen ?? kelolaActive
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawerId = useId()
   const links = state.status === 'admin' ? ADMIN_LINKS : state.status === 'employee' && !state.employee.must_change_password ? EMPLOYEE_LINKS : [DASHBOARD]
@@ -46,6 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (lastPath !== location.pathname) {
     setLastPath(location.pathname)
     setOpen(false)
+    setKelolaOpen(null)
   }
 
   useEffect(() => {
@@ -88,12 +98,38 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav aria-label="Menu utama">
           <ul className="sidebar__list">
             {links.map((link) => (
-              <li key={link.to}>
-                <NavLink to={link.to} end={link.end} className="sidebar__link">
-                  <Icon name={link.icon} size={16} />
-                  {link.label}
-                </NavLink>
-              </li>
+              <Fragment key={link.to}>
+                <li>
+                  <NavLink to={link.to} end={link.end} className="sidebar__link">
+                    <Icon name={link.icon} size={16} />
+                    {link.label}
+                  </NavLink>
+                </li>
+                {state.status === 'admin' && link.to === KELOLA_AFTER && (
+                  <li>
+                    <button
+                      type="button"
+                      className={`sidebar__link sidebar__parent${kelolaActive ? ' active' : ''}`}
+                      aria-expanded={kelolaExpanded}
+                      aria-controls={kelolaId}
+                      onClick={() => setKelolaOpen(!kelolaExpanded)}
+                    >
+                      <Icon name="sliders" size={16} />
+                      Kelola
+                      <span className={`sidebar__chevron${kelolaExpanded ? ' is-open' : ''}`}><Icon name="chevron" size={16} /></span>
+                    </button>
+                    {kelolaExpanded && (
+                      <ul id={kelolaId} className="sidebar__sub">
+                        {KELOLA.map((item) => (
+                          <li key={item.to}>
+                            <NavLink to={item.to} className="sidebar__link sidebar__link--sub">{item.label}</NavLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                )}
+              </Fragment>
             ))}
           </ul>
         </nav>

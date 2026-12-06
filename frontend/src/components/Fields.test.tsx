@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ComboField, DateField, SelectField } from './Fields'
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
@@ -142,5 +142,41 @@ describe('ComboField di layar sentuh', () => {
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'luar' }))
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('tidak menutup saat gulir sentuh (pointercancel atau bergeser jauh) di luar', async () => {
+    render(
+      <>
+        <Labeled label="Pemesan"><ComboField id="f" labelId="f-label" value="" placeholder="Cari" options={[{ value: '1', label: 'Sari' }]} onChange={() => {}} /></Labeled>
+        <p>luar</p>
+      </>,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    const outside = screen.getByText('luar')
+    fireEvent.pointerDown(outside, { clientX: 5, clientY: 5 })
+    fireEvent(document, new Event('pointercancel'))
+    fireEvent.pointerUp(outside, { clientX: 5, clientY: 5 })
+    fireEvent.pointerDown(outside, { clientX: 5, clientY: 5 })
+    fireEvent.pointerUp(outside, { clientX: 5, clientY: 80 })
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+  })
+})
+
+describe('DateField di HP', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('memakai daftar tanggal dari hari ini ke depan, bukan kalender', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    render(
+      <Labeled label="Tanggal">
+        <DateField id="f" labelId="f-label" value="2026-12-06" today="2026-12-06" minDate="2026-12-06" onChange={() => {}} />
+      </Labeled>,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    const options = screen.getAllByRole('option')
+    expect(options[0]).toHaveTextContent('Minggu, 6 Des 2026')
+    expect(options[0]).toHaveTextContent('Hari ini')
+    expect(options[1]).toHaveTextContent('Senin, 7 Des 2026')
+    expect(screen.getByText('Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan.')).toBeInTheDocument()
   })
 })

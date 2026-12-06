@@ -1,30 +1,69 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { MAX_RANGE_DAYS } from '../config'
-import { formatFieldDate } from '../lib/date'
+import { addDays, formatFieldDate, formatLongDate, formatShortDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
 
 // Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog); naik ke atas bila ruang di bawah kurang.
-function usePopupStyle(open: boolean, rootRef: RefObject<HTMLElement | null>): CSSProperties | undefined {
-  const [style, setStyle] = useState<CSSProperties>()
+// Posisi dihitung ulang langsung di DOM saat gulir atau resize, tanpa render ulang, agar tetap menempel di bawah isian.
+function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>, popupRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     if (!open) return
     const place = () => {
       const rect = rootRef.current?.getBoundingClientRect()
-      if (!rect) return
+      const popup = popupRef.current
+      if (!rect || !popup) return
       const below = window.innerHeight - rect.bottom
       const flip = below < 240 && rect.top > below
-      setStyle({ position: 'fixed', left: rect.left, width: rect.width, right: 'auto', ...(flip ? { bottom: window.innerHeight - rect.top + 4, top: 'auto' } : { top: rect.bottom + 4 }) })
+      Object.assign(popup.style, {
+        position: 'fixed',
+        left: `${rect.left}px`,
+        width: `${rect.width}px`,
+        right: 'auto',
+        top: flip ? 'auto' : `${rect.bottom + 4}px`,
+        bottom: flip ? `${window.innerHeight - rect.top + 4}px` : 'auto',
+      })
     }
     place()
     window.addEventListener('resize', place)
     window.addEventListener('scroll', place, true)
+    window.visualViewport?.addEventListener('resize', place)
     return () => {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
+      window.visualViewport?.removeEventListener('resize', place)
+    }
+  }, [open, rootRef, popupRef])
+}
+
+// Menutup hanya saat ketuk di luar: tekan dan lepas di tempat yang sama. Gulir sentuh berakhir sebagai pointercancel
+// atau bergeser jauh, jadi tidak dihitung sebagai ketuk.
+const TAP_SLOP = 10
+function useOutsideTap(open: boolean, rootRef: RefObject<HTMLElement | null>, close: () => void) {
+  const closeRef = useRef(close)
+  useEffect(() => {
+    closeRef.current = close
+  })
+  useEffect(() => {
+    if (!open) return
+    let start: { x: number; y: number; outside: boolean } | null = null
+    const down = (e: PointerEvent) => {
+      start = { x: e.clientX, y: e.clientY, outside: !rootRef.current?.contains(e.target as Node) }
+    }
+    const up = (e: PointerEvent) => {
+      if (start?.outside && Math.hypot(e.clientX - start.x, e.clientY - start.y) < TAP_SLOP) closeRef.current()
+      start = null
+    }
+    const cancel = () => { start = null }
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('pointerup', up)
+    document.addEventListener('pointercancel', cancel)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      document.removeEventListener('pointerup', up)
+      document.removeEventListener('pointercancel', cancel)
     }
   }, [open, rootRef])
-  return open ? style : undefined
 }
 
 // Label + isian. `id` isian dipakai juga sebagai dasar aria-labelledby SelectField/DateField (`${id}-label`).
@@ -86,17 +125,10 @@ export function SelectField({
   const [active, setActive] = useState(0)
   const listId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
-  const popupStyle = usePopupStyle(open, rootRef)
+  const popupRef = useRef<HTMLDivElement>(null)
+  usePopupPlacement(open, rootRef, popupRef)
+  useOutsideTap(open, rootRef, () => setOpen(false))
   const selected = options.find((o) => o.value === value)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointer)
-    return () => document.removeEventListener('pointerdown', onPointer)
-  }, [open])
 
   // Daftar panjang (jam 15 menit): opsi aktif selalu terlihat saat membuka dan saat memakai panah.
   useEffect(() => {
@@ -158,7 +190,7 @@ export function SelectField({
         <Icon name="chevron" size={16} />
       </button>
       {open && (
-        <div className="select-field__popup" style={popupStyle}>
+        <div ref={popupRef} className="select-field__popup">
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
             {options.map((option, index) => (
               <li
@@ -205,7 +237,8 @@ export function ComboField({
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const comboRef = useRef<HTMLDivElement>(null)
-  const popupStyle = usePopupStyle(open, comboRef)
+  const popupRef = useRef<HTMLDivElement>(null)
+  usePopupPlacement(open, comboRef, popupRef)
   const listId = useId()
   const selected = options.find((o) => o.value === value)
   const needle = (typed ?? '').trim().toLowerCase()
@@ -223,14 +256,7 @@ export function ComboField({
     setTyped(null)
   }
   // Tidak menutup lewat onBlur: di layar sentuh blur datang sebelum klik pilihan dan popup hilang sebelum tap terbaca.
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent) => {
-      if (!comboRef.current?.contains(event.target as Node)) close()
-    }
-    document.addEventListener('pointerdown', onPointer)
-    return () => document.removeEventListener('pointerdown', onPointer)
-  }, [open])
+  useOutsideTap(open, comboRef, close)
   const choose = (index: number) => {
     const option = matches[index]
     if (!option || option.disabled) return
@@ -282,7 +308,7 @@ export function ComboField({
         onKeyDown={onKeyDown}
       />
       {open && (
-        <div className="select-field__popup" style={popupStyle}>
+        <div ref={popupRef} className="select-field__popup">
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
             {matches.length === 0 && <li className="select-field__empty">{emptyText}</li>}
             {matches.map((option, index) => (
@@ -309,7 +335,21 @@ export function ComboField({
   )
 }
 
+const PHONE_QUERY = '(max-width: 639px)'
+const subscribePhone = (notify: () => void) => {
+  const query = window.matchMedia?.(PHONE_QUERY)
+  query?.addEventListener('change', notify)
+  return () => query?.removeEventListener('change', notify)
+}
+const isPhone = () => window.matchMedia?.(PHONE_QUERY).matches ?? false
+
+// Tanggal ke depan yang bisa dipilih di HP. shortcut: 120 hari, tambah bila booking jauh ke depan diperlukan.
+const PHONE_DATE_DAYS = 120
+// "Selasa, 24 Nov 2026" (ARD 37 H2).
+const phoneDateLabel = (date: string) => `${formatLongDate(date).split(',')[0]}, ${formatShortDate(date)} ${date.slice(0, 4)}`
+
 // 05 "Tanggal": tombol berisi tanggal terpilih, membuka Kalender satu tanggal.
+// Di HP dengan batas awal (form booking) kalender diganti daftar tanggal dari hari ini ke depan (H2).
 export function DateField({
   id,
   labelId,
@@ -320,6 +360,25 @@ export function DateField({
   minDate,
   onChange,
 }: FieldA11y & { value: string; today: string; minDate?: string; onChange: (date: string) => void }) {
+  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false)
+  if (phone && minDate) {
+    const first = minDate > today ? minDate : today
+    const dates = Array.from({ length: PHONE_DATE_DAYS }, (_, i) => addDays(first, i))
+    if (value && !dates.includes(value)) dates.unshift(value)
+    return (
+      <SelectField
+        id={id}
+        labelId={labelId}
+        invalid={invalid}
+        describedBy={describedBy}
+        value={value}
+        placeholder="Pilih tanggal"
+        options={dates.map((date) => ({ value: date, label: phoneDateLabel(date), badge: date === today ? 'Hari ini' : undefined }))}
+        footer="Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan."
+        onChange={onChange}
+      />
+    )
+  }
   return (
     <div className="picker">
       <DateRangePopover
