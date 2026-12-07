@@ -49,8 +49,8 @@ export function EmployeeImport({ onImported, onClose }: { onImported: (created: 
           <Banner tone="danger" title="Impor ditolak">Tidak ada akun yang dibuat. Perbaiki file, lalu unggah ulang.</Banner>
           <div className="booking-table-wrap">
             <table className="booking-table">
-              <thead><tr><th scope="col">Baris</th><th scope="col" className="col-grow">Masalah</th></tr></thead>
-              <tbody><tr><td data-label="Baris">{problem.row ?? 'File'}</td><td data-label="Masalah" className="col-grow">{problem.message}</td></tr></tbody>
+              <thead><tr><th scope="col" className="col-no">Baris</th><th scope="col" className="col-grow">Masalah</th></tr></thead>
+              <tbody><tr><td data-label="Baris" className="col-no">{problem.row ?? 'File'}</td><td data-label="Masalah" className="col-grow">{problem.message}</td></tr></tbody>
             </table>
           </div>
         </>

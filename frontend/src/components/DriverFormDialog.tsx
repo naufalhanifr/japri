@@ -208,7 +208,7 @@ export function DriverFormDialog({
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={`${idBase}-earliest`}>Jam mulai dapat dibooking</label>
+          <label className="field__label" htmlFor={`${idBase}-earliest`}>Jam mulai dapat dipesan</label>
           <input id={`${idBase}-earliest`} className="field__input" type="time" value={earliestStart} onChange={(event) => setEarliestStart(event.target.value)} />
         </div>
 

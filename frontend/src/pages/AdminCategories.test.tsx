@@ -75,7 +75,7 @@ describe('Kelola Kategori Tujuan', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Hapus Operasional' }))
     const dialog = screen.getByRole('dialog', { name: 'Hapus Kategori?' })
-    expect(within(dialog).getByText(/Booking lama tetap menampilkan kategorinya/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Pesanan lama tetap menampilkan kategorinya/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Hapus kategori' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true)

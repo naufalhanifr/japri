@@ -47,7 +47,7 @@ function useFormData() {
 }
 
 function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
-  usePageTitle('Booking')
+  usePageTitle('Pesan Driver')
   const toast = useToast()
   const today = useMemo(() => todayWib(), [])
   const { drivers, divisions } = useFormData()
@@ -65,8 +65,8 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__titles">
-        <h1 className="page__title">Booking</h1>
-        <p className="page__lead page__lead--wide">Buat booking atas nama Anda. Booking dikirim ke driver lewat Telegram dan menunggu konfirmasi.</p>
+        <h1 className="page__title">Pesan Driver</h1>
+        <p className="page__lead page__lead--wide">Buat pesanan atas nama Anda. Pesanan dikirim ke driver lewat Telegram dan menunggu konfirmasi.</p>
       </div>
       <div className="booking-layout">
         {loadError ? (
@@ -81,7 +81,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
             api={employeeBookingApi}
             requester={requester}
             onSaved={({ booking }) => {
-              toast(`Booking dikirim ke ${booking.driver.name}. Menunggu konfirmasi driver.`)
+              toast(`Pesanan dikirim ke ${booking.driver.name}. Menunggu konfirmasi driver.`)
               dashboard.retry()
             }}
           />
@@ -95,13 +95,13 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
               ? <Banner tone="danger" title="Jadwal Belum Bisa Dimuat" action={<Button onClick={dashboard.retry}>Coba lagi</Button>}>Coba lagi sebentar lagi.</Banner>
               : <p className="field__hint" aria-busy="true">Memuat jadwal...</p>
           ) : trips.length === 0 ? (
-            <p className="field__hint">Belum ada booking hari ini.</p>
+            <p className="field__hint">Belum ada pesanan hari ini.</p>
           ) : (
             <>
-              <p className="field__hint">{trips.length} booking · urut jam mulai</p>
+              <p className="field__hint">{trips.length} pesanan · urut jam mulai</p>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Pemesan</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Pemesan</th><th scope="col">Status</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
                   <tbody>
                     {trips.map((trip, index) => (
                       <tr key={trip.id}>
@@ -112,7 +112,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
                         <td data-label="Driver">{trip.driver.name}</td>
                         <td data-label="Pemesan">{trip.requester_name}</td>
                         <td data-label="Status"><StatusBadge kind={trip.status} /></td>
-                        <td data-label="Aksi">
+                        <td data-label="Aksi" className="col-aksi">
                           <IconButton icon="eye" label={`Detail pesanan ${trip.driver.name} ${formatClock(trip.start_at)}`} onClick={() => setDetail(trip)} />
                         </td>
                       </tr>
@@ -132,7 +132,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
 }
 
 function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
-  usePageTitle('Riwayat Booking')
+  usePageTitle('Pesanan')
   const today = useMemo(() => todayWib(), [])
   const [window, setWindow] = useState(() => defaultWindow(today))
   const [status, setStatus] = useState('')
@@ -170,8 +170,8 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__titles">
-        <h1 className="page__title">Riwayat Booking</h1>
-        <p className="page__lead page__lead--wide">Hanya booking milik Anda.</p>
+        <h1 className="page__title">Pesanan</h1>
+        <p className="page__lead page__lead--wide">Hanya pesanan milik Anda.</p>
       </div>
       <section className="panel" aria-label="Filter riwayat">
         <div className="filters">
@@ -193,14 +193,14 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
         <Banner tone="danger" title="Riwayat Belum Bisa Dimuat" action={<Button onClick={bookings.reload}>Coba lagi</Button>}>Coba lagi sebentar lagi.</Banner>
       )}
       {bookings.state.status === 'ready' && (bookings.state.data.items.length === 0 ? (
-        <section className="panel"><p className="field__hint">Belum ada booking pada rentang ini.</p></section>
+        <section className="panel"><p className="field__hint">Belum ada pesanan pada rentang ini.</p></section>
       ) : (
         <section className="panel">
           <div className="booking-table-wrap">
             <table className="booking-table">
               <thead>
                 <tr>
-                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Kategori Tujuan</th><th scope="col" className="col-grow">Tujuan</th><th scope="col">Status</th><th scope="col">Aksi</th>
+                  <th scope="col" className="col-no">No</th><th scope="col">Tanggal</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Kategori Tujuan</th><th scope="col" className="col-grow">Tujuan</th><th scope="col">Status</th><th scope="col" className="col-aksi">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -217,10 +217,10 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
                       <td data-label="Kategori Tujuan">{category ?? '-'}</td>
                       <td data-label="Tujuan" className="col-grow">{booking.destination}</td>
                       <td data-label="Status"><StatusBadge kind={booking.status} label={HISTORY_STATUS_LABEL[booking.status]} /></td>
-                      <td data-label="Aksi">
+                      <td data-label="Aksi" className="col-aksi">
                         <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`} onClick={() => setDetail(booking)} />
                         {actions.map((action) => (
-<IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} booking ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
+<IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} pesanan ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
                         ))}
                       </td>
                     </tr>
@@ -229,7 +229,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
               </tbody>
             </table>
           </div>
-          <Pagination page={bookings.state.data.page} pageSize={bookings.state.data.page_size} total={bookings.state.data.total} itemsOnPage={bookings.state.data.items.length} noun="booking" label="Halaman booking" onPage={setPage} />
+          <Pagination page={bookings.state.data.page} pageSize={bookings.state.data.page_size} total={bookings.state.data.total} itemsOnPage={bookings.state.data.items.length} noun="pesanan" label="Halaman pesanan" onPage={setPage} />
           {detail && (
             <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
           )}
@@ -245,7 +245,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
           api={employeeBookingApi}
           requester={requester}
           onClose={() => setPending(null)}
-          onChanged={() => { bookings.reload(); if (pending?.action === 'cancel') toast('Booking dibatalkan') }}
+          onChanged={() => { bookings.reload(); if (pending?.action === 'cancel') toast('Pesanan dibatalkan') }}
         />
       )}
     </main>

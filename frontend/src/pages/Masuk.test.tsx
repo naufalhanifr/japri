@@ -93,7 +93,7 @@ describe('S4 Login', () => {
     renderApp()
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     expect(screen.getByLabelText('NPP')).toHaveFocus()
-    expect(screen.queryByRole('link', { name: 'Booking' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Pesan Driver' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Dashboard' })).toBeInTheDocument()
   })
 
@@ -128,7 +128,7 @@ describe('S4 Login', () => {
     await fillAndSubmit('Admin@Contoh.id', 'rahasia-benar')
 
     expect(await screen.findByRole('button', { name: /^Menu profil/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/admin/booking')
+    expect(screen.getByRole('link', { name: 'Pesan Driver' })).toHaveAttribute('href', '/admin/booking')
     await userEvent.click(screen.getByRole('button', { name: 'Kelola' }))
     expect(screen.getByRole('link', { name: 'Driver' })).toHaveAttribute('href', '/admin/driver')
     expect(screen.getByRole('link', { name: 'Pegawai' })).toHaveAttribute('href', '/admin/pegawai')
@@ -226,7 +226,7 @@ describe('S4 Login', () => {
     renderApp('/admin/booking')
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument()
     await fillAndSubmit()
-    expect(await screen.findByRole('heading', { name: 'Booking' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Pesan Driver' })).toBeInTheDocument()
   })
 
   it('goes straight to the page when a session already exists', async () => {
@@ -273,7 +273,7 @@ describe('Keluar', () => {
     const logout = server.calls.find((c) => c.path === '/api/admin/logout')!
     expect(logout.method).toBe('POST')
     expect(logout.csrf).toBe('csrf-abc')
-    expect(screen.queryByRole('link', { name: 'Booking' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Pesan Driver' })).not.toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Login' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
     expect(server.sessionActive).toBe(false)
@@ -287,7 +287,7 @@ describe('Keluar', () => {
     await user.click(screen.getByRole('button', { name: 'Keluar' }))
     expect(await screen.findByRole('link', { name: 'Login' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Login' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Booking' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Pesan Driver' })).not.toBeInTheDocument()
   })
 
   it('stays in Mode Admin and says so when logout fails', async () => {
@@ -345,7 +345,7 @@ describe('S12 Sesi berakhir', () => {
   it('shows the dialog over an admin page without redirecting before the user acknowledges', async () => {
     const server = stubServer({ sessionActive: true })
     renderApp('/admin/booking')
-    await screen.findByRole('heading', { name: 'Booking' })
+    await screen.findByRole('heading', { name: 'Pesan Driver' })
     server.sessionActive = false
     await act(async () => {
       await sessionRequest('/api/admin/bookings').catch(() => {})
@@ -358,7 +358,7 @@ describe('S12 Sesi berakhir', () => {
     expect(screen.getByText(/Sesi berakhir, silakan login lagi/)).toBeInTheDocument()
     server.sessionActive = true
     await fillAndSubmit()
-    expect(await screen.findByRole('heading', { name: 'Booking' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Pesan Driver' })).toBeInTheDocument()
   })
 })
 
@@ -383,8 +383,8 @@ describe('Login satu kolom', () => {
     const user = await fillAndSubmit('100245', 'rahasia-benar-sekali')
     await user.click(await screen.findByRole('button', { name: /^Menu profil Sari Wulandari/ }))
     expect(screen.getByRole('link', { name: 'Profil' })).toHaveAttribute('href', '/profil')
-    expect(screen.getByRole('link', { name: 'Booking' })).toHaveAttribute('href', '/pegawai/booking')
-    expect(screen.getByRole('link', { name: 'Riwayat' })).toHaveAttribute('href', '/pegawai/riwayat')
+    expect(screen.getByRole('link', { name: 'Pesan Driver' })).toHaveAttribute('href', '/pegawai/booking')
+    expect(screen.getByRole('link', { name: 'Pesanan' })).toHaveAttribute('href', '/pegawai/riwayat')
     expect(screen.queryByRole('button', { name: 'Kelola' })).not.toBeInTheDocument()
   })
 })

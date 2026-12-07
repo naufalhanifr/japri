@@ -93,7 +93,7 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   if (!v.category_id) e.category_id = 'Pilih kategori tujuan.'
   if (!v.division_id) e.division_id = 'Pilih divisi.'
   if (!v.start_date) e.start_date = 'Pilih tanggal.'
-  else if (checkPast && v.start_date < today) e.start_date = 'Booking tidak bisa untuk tanggal yang sudah lewat.'
+  else if (checkPast && v.start_date < today) e.start_date = 'Pesanan tidak bisa untuk tanggal yang sudah lewat.'
   if (isFullDay(v) || v.end_time || isMultiDay(v)) {
     if (!v.end_date) e.end_date = 'Pilih tanggal selesai.'
     else if (v.start_date && v.end_date < v.start_date) e.end_date = 'Tanggal selesai sebelum tanggal mulai.'

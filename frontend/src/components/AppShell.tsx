@@ -11,10 +11,10 @@ interface NavItem { to: string; label: string; icon: IconName; end?: boolean }
 const DASHBOARD: NavItem = { to: '/', label: 'Dashboard', icon: 'dashboard', end: true }
 const ADMIN_LINKS: NavItem[] = [
   DASHBOARD,
-  { to: '/admin/booking', label: 'Booking', icon: 'calendar' },
-  { to: '/riwayat', label: 'Riwayat', icon: 'clock' },
+  { to: '/admin/booking', label: 'Pesan Driver', icon: 'calendar' },
+  { to: '/riwayat', label: 'Pesanan', icon: 'clock' },
 ]
-// Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Booking, Kelola, Riwayat.
+// Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Pesan Driver, Kelola, Pesanan.
 const KELOLA: { to: string; label: string; superadminOnly?: boolean }[] = [
   { to: '/admin/driver', label: 'Driver' },
   { to: '/admin/pegawai', label: 'Pegawai' },
@@ -26,8 +26,8 @@ const KELOLA: { to: string; label: string; superadminOnly?: boolean }[] = [
 const KELOLA_AFTER = '/admin/booking'
 const EMPLOYEE_LINKS: NavItem[] = [
   DASHBOARD,
-  { to: '/pegawai/booking', label: 'Booking', icon: 'calendar' },
-  { to: '/pegawai/riwayat', label: 'Riwayat', icon: 'clock' },
+  { to: '/pegawai/booking', label: 'Pesan Driver', icon: 'calendar' },
+  { to: '/pegawai/riwayat', label: 'Pesanan', icon: 'clock' },
 ]
 
 function Brand() {

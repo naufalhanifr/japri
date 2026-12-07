@@ -90,7 +90,7 @@ export function AdminAdmins() {
                   <th scope="col">Email</th>
                   <th scope="col">Peran</th>
                   <th scope="col">Status</th>
-                  <th scope="col">Aksi</th>
+                  <th scope="col" className="col-aksi">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,7 +101,7 @@ export function AdminAdmins() {
                     <td data-label="Email">{admin.email}</td>
                     <td data-label="Peran">{roleLabel(admin)}</td>
                     <td data-label="Status">{admin.is_active ? 'Aktif' : 'Nonaktif'}</td>
-                    <td data-label="Aksi">
+                    <td data-label="Aksi" className="col-aksi">
                       <span className="booking-table__actions">
                         <IconButton icon="edit" label={`Ubah ${admin.display_name}`} onClick={() => setPending({ kind: 'edit', admin })} />
                         <IconButton icon="key" label={`Atur ulang sandi ${admin.display_name}`} onClick={() => setPending({ kind: 'reset', admin })} />

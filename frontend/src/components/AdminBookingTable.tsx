@@ -45,7 +45,7 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
             <th scope="col">Kategori Tujuan</th>
             <th scope="col" className="col-grow">Tujuan</th>
             <th scope="col">Status</th>
-            <th scope="col">Aksi</th>
+            <th scope="col" className="col-aksi">Aksi</th>
           </tr>
         </thead>
         <tbody>
@@ -66,7 +66,7 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
                 <td data-label="Status" title={cancelled ? [cancelled.by, cancelled.reason && `Alasan: ${cancelled.reason}`].filter(Boolean).join('. ') : undefined}>
                   <StatusBadge kind={kind} label={history && kind in HISTORY_STATUS_LABEL ? HISTORY_STATUS_LABEL[kind as keyof typeof HISTORY_STATUS_LABEL] : undefined} />
                 </td>
-                <td data-label="Aksi">
+                <td data-label="Aksi" className="col-aksi">
                   {actions.length === 0 && !onDetail ? (
                     <span className="field__hint">Tidak ada aksi</span>
                   ) : (
@@ -79,7 +79,7 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
                           key={action}
                           icon={ACTION_ICONS[action]}
                           tone={action === 'cancel' || action === 'delete' ? 'danger' : 'default'}
-                          label={`${ACTION_LABELS[action]} booking ${booking.driver.name} ${bookingTimeRange(booking)}`}
+                          label={`${ACTION_LABELS[action]} pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`}
                           onClick={() => onAction(action, booking)}
                         />
                       ))}

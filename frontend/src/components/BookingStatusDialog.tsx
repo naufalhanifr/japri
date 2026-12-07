@@ -6,13 +6,13 @@ import { bookingTimeRange } from '../lib/bookings'
 import { Banner } from './Banner'
 import { ConfirmDialog } from './ConfirmDialog'
 
-const FAILED = 'Belum berhasil. Status booking tidak berubah. Coba lagi.'
+const FAILED = 'Belum berhasil. Status pesanan tidak berubah. Coba lagi.'
 
 // 409 dari server: status booking sudah berubah di tempat lain (E5). Daftar dimuat ulang oleh pemanggil.
 function conflictMessage(code: string | null): string | null {
-  if (code === 'booking_completed') return 'Booking sudah Selesai dan tidak bisa dibatalkan. Daftar jadwal sudah dimuat ulang.'
-  if (code === 'booking_not_active') return 'Booking ini sudah Dibatalkan. Daftar jadwal sudah dimuat ulang.'
-  if (code === 'booking_not_started') return 'Booking belum berjalan, jadi belum bisa ditandai selesai. Daftar jadwal sudah dimuat ulang.'
+  if (code === 'booking_completed') return 'Pesanan sudah Selesai dan tidak bisa dibatalkan. Daftar jadwal sudah dimuat ulang.'
+  if (code === 'booking_not_active') return 'Pesanan ini sudah Dibatalkan. Daftar jadwal sudah dimuat ulang.'
+  if (code === 'booking_not_started') return 'Pesanan belum berjalan, jadi belum bisa ditandai selesai. Daftar jadwal sudah dimuat ulang.'
   return null
 }
 
@@ -36,7 +36,7 @@ export function BookingStatusDialog({
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState<string | null>(null)
   const cancel = action === 'cancel'
-  const title = cancel ? 'Batalkan Booking?' : 'Tandai Selesai?'
+  const title = cancel ? 'Batalkan Pesanan?' : 'Tandai Selesai?'
 
   const confirm = async () => {
     setBusy(true)
@@ -68,7 +68,7 @@ export function BookingStatusDialog({
   return (
     <ConfirmDialog
       title={title}
-      confirmLabel={cancel ? 'Batalkan booking' : 'Tandai selesai'}
+      confirmLabel={cancel ? 'Batalkan pesanan' : 'Tandai selesai'}
       busyLabel={cancel ? 'Membatalkan...' : 'Memproses...'}
       cancelLabel={cancel ? 'Jangan batalkan' : 'Batal'}
       tone={cancel ? 'danger' : 'primary'}
@@ -77,22 +77,22 @@ export function BookingStatusDialog({
       onConfirm={confirm}
       onCancel={onClose}
     >
-      <p>{cancel ? 'Batalkan booking ini? Driver akan menerima pesan pembatalan.' : 'Booking Selesai tidak bisa dibatalkan atau dibuka kembali.'}</p>
+      <p>{cancel ? 'Batalkan pesanan ini? Driver akan menerima pesan pembatalan.' : 'Pesanan Selesai tidak bisa dibatalkan atau dibuka kembali.'}</p>
       <div className="booking-summary">
         <p className="booking-summary__title">{bookingTimeRange(booking)} · {booking.destination}</p>
         <p className="field__hint">{booking.driver.name} · Pemesan {booking.requester_name} ({booking.division})</p>
       </div>
       {cancel && booking.status === 'menunggu_konfirmasi' && (
         <Banner tone="warning" title="Masih menunggu konfirmasi">
-          Booking ini masih Menunggu konfirmasi driver. Pembatalan tetap mengirim pesan pembatalan ke driver.
+          Pesanan ini masih Menunggu konfirmasi driver. Pembatalan tetap mengirim pesan pembatalan ke driver.
         </Banner>
       )}
       {cancel && booking.status === 'berjalan' && (
-        <Banner tone="warning" title="Booking sedang berjalan">
-          Booking ini sedang berjalan. Driver akan menerima pesan pembatalan sekarang.
+        <Banner tone="warning" title="Pesanan sedang berjalan">
+          Pesanan ini sedang berjalan. Driver akan menerima pesan pembatalan sekarang.
         </Banner>
       )}
-      {!cancel && <p>Driver menerima pesan bahwa booking ditandai selesai oleh admin.</p>}
+      {!cancel && <p>Driver menerima pesan bahwa pesanan ditandai selesai oleh admin.</p>}
     </ConfirmDialog>
   )
 }

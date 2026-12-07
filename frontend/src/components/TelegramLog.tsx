@@ -68,7 +68,7 @@ export function TelegramLog({
       {result.state.status === 'ready' && result.state.data.items.length === 0 && (
         <div className="state-panel state-panel--center state-panel--flat">
           <h3 className="state-panel__title">{onlyFailed ? 'Tidak Ada Pesan Gagal' : 'Belum Ada Pesan Terkirim'}</h3>
-          <p className="state-panel__body">Pesan ke driver muncul di sini setelah booking disimpan.</p>
+          <p className="state-panel__body">Pesan ke driver muncul di sini setelah pesanan disimpan.</p>
         </div>
       )}
       {result.state.status === 'ready' && result.state.data.items.length > 0 && (

@@ -84,7 +84,7 @@ export function AdminEmployees() {
         <section className="state-panel state-panel--center">
           <span className="state-panel__icon"><Icon name="users" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Pegawai</h2>
-          <p className="state-panel__body">Tambahkan pegawai atau impor dari Excel agar mereka bisa membuat booking.</p>
+          <p className="state-panel__body">Tambahkan pegawai atau impor dari Excel agar mereka bisa membuat pesanan.</p>
           <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah pegawai</Button>
         </section>
       )}
@@ -108,7 +108,7 @@ export function AdminEmployees() {
               <div className="booking-table-wrap">
                 <table className="booking-table">
                   <thead>
-                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col" className="col-grow">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col">Aksi</th></tr>
+                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col" className="col-grow">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col" className="col-aksi">Aksi</th></tr>
                   </thead>
                   <tbody>
                     {pageItems.map((employee, index) => (
@@ -118,7 +118,7 @@ export function AdminEmployees() {
                         <td data-label="Nama" className="col-grow">{employee.display_name}</td>
                         <td data-label="Divisi">{divisionName(employee.division_id)}</td>
                         <td data-label="Password">{employee.must_change_password ? 'Sementara' : 'Sudah diganti'}</td>
-                        <td data-label="Aksi">
+                        <td data-label="Aksi" className="col-aksi">
                           <span className="booking-table__actions">
                             <IconButton icon="edit" label={`Ubah ${employee.display_name}`} onClick={() => setPending({ kind: 'edit', employee })} />
                             <IconButton icon="key" label={`Atur ulang password ${employee.display_name}`} onClick={() => setPending({ kind: 'reset', employee })} />
@@ -147,7 +147,7 @@ export function AdminEmployees() {
       {pending?.kind === 'reset' && <ResetPasswordDialog employee={pending.employee} onCancel={close} onDone={() => saved('Password diatur ulang')} />}
       {pending?.kind === 'delete' && (
         <ConfirmDialog title="Hapus Pegawai?" confirmLabel="Hapus pegawai" busyLabel="Menghapus..." cancelLabel="Jangan hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.employee)} onCancel={close}>
-          <p>Akun dihapus dan tidak bisa login lagi. Riwayat booking tetap tersimpan atas nama pegawai.</p>
+          <p>Akun dihapus dan tidak bisa login lagi. Riwayat pesanan tetap tersimpan atas nama pegawai.</p>
           <p><strong>{pending.employee.display_name}</strong><br />NPP {pending.employee.npp} · {divisionName(pending.employee.division_id)}</p>
         </ConfirmDialog>
       )}

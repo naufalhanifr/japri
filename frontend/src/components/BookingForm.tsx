@@ -43,7 +43,7 @@ const FIELD_ORDER: (keyof BookingFormValues)[] = [
 
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
 function serverFieldError(code: string | null): BookingFormErrors | null {
-  if (code === 'booking_in_past') return { start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.' }
+  if (code === 'booking_in_past') return { start_date: 'Pesanan tidak bisa untuk tanggal yang sudah lewat.' }
   if (code === 'start_in_past') return { start_date: 'Waktu mulai sudah lewat. Pilih tanggal atau jam yang akan datang.' }
   if (code === 'driver_start_too_early') return { start_time: 'Jam mulai lebih awal dari jam tersedia driver.' }
   if (code === 'driver_on_leave') return { driver_id: 'Driver sedang Cuti. Pilih driver lain.' }
@@ -64,7 +64,7 @@ export interface BookingDriver {
   linked: boolean
 }
 
-// Pegawai yang membuat booking atas namanya sendiri: pemesan dan divisi tidak bisa diganti.
+// Pegawai yang membuat pesanan atas namanya sendiri: pemesan dan divisi tidak bisa diganti.
 export interface SelfRequester {
   id: number
   name: string
@@ -269,7 +269,7 @@ export function BookingForm({
   // Booking baru dan booking yang pindah driver meminta /oke driver; booking menunggu konfirmasi yang diubah juga (messages.py).
   const asksConfirm = !booking || driverChanged || booking.status === 'menunggu_konfirmasi'
   const previewTitle = !booking || driverChanged
-    ? 'Konfirmasi Booking'
+    ? 'Konfirmasi Pesanan'
     : asksConfirm
       ? 'Jadwal diubah, mohon konfirmasi'
       : 'Jadwal diubah'
@@ -301,7 +301,7 @@ export function BookingForm({
   }
 
   const conflictBanner = conflictOnSave && (
-    <Banner tone="danger" title={booking ? 'Perubahan belum tersimpan' : 'Booking belum tersimpan'}>
+    <Banner tone="danger" title={booking ? 'Perubahan belum tersimpan' : 'Pesanan belum tersimpan'}>
       <span className="booking-form__overlap">{conflictOnSave.message}</span>
       {conflictOnSave.bookings.map((b) => (
         <span key={b.id} className="booking-form__overlap">{overlapLine(b)}</span>
@@ -312,13 +312,13 @@ export function BookingForm({
   const form = (
       <form className="booking-form__fields" onSubmit={submit} noValidate>
         {cancelledElsewhere && (
-          <Banner tone="danger" title="Perubahan belum tersimpan">Booking ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.</Banner>
+          <Banner tone="danger" title="Perubahan belum tersimpan">Pesanan ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.</Banner>
         )}
         {failed &&
           (booking ? (
             <Banner tone="danger" title="Perubahan belum tersimpan">Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.</Banner>
           ) : (
-            <Banner tone="danger" title="Booking belum tersimpan">Booking belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
+            <Banner tone="danger" title="Pesanan belum tersimpan">Pesanan belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
           ))}
         {booking && conflictBanner}
 
@@ -352,8 +352,8 @@ export function BookingForm({
         </Field>
 
         <Field label="Divisi" htmlFor={id('division_id')}>
-          <input {...fieldProps('division_id', `${id('division_id')}-hint`)} className="field__input" value={division?.name ?? ''} readOnly />
-          <p id={`${id('division_id')}-hint`} className="field__hint">{requester ? 'Divisi dari profil Anda.' : 'Otomatis dari pemesan.'}</p>
+          <input {...fieldProps('division_id', `${id('division_id')}-hint`)} className="field__input" value={division?.name ?? ''} disabled />
+          <p id={`${id('division_id')}-hint`} className="field__hint">{requester ? 'Divisi dari profil Anda.' : 'Terisi otomatis dari pemesan. Tidak bisa diubah.'}</p>
           {error('division_id')}
         </Field>
 
@@ -462,7 +462,7 @@ export function BookingForm({
         </Field>
 
         {blocked && (
-          <Banner tone="danger" title="Driver sudah punya booking pada waktu ini.">
+          <Banner tone="danger" title="Driver sudah punya pesanan pada waktu ini.">
             {overlaps.map((b) => (
               <span key={b.id} className="booking-form__overlap">{overlapLine(b)}</span>
             ))}
@@ -499,14 +499,14 @@ export function BookingForm({
   if (!booking) {
     return (
       <section className="panel booking-form" aria-labelledby={`${idBase}-title`}>
-        <h2 id={`${idBase}-title`} className="panel__title">Booking Baru</h2>
+        <h2 id={`${idBase}-title`} className="panel__title">Pesanan Baru</h2>
         {form}
       </section>
     )
   }
   return (
     <EditDialog
-      title="Ubah Booking"
+      title="Ubah Pesanan"
       subtitle={`${shortDay(booking.start_at.slice(0, 10))} · ${booking.driver.name}`}
       busy={saving}
       onCancel={() => onCancel?.()}
@@ -519,11 +519,11 @@ export function BookingForm({
 export function NoActiveDriver() {
   return (
     <section className="panel booking-form" aria-labelledby="no-driver-title">
-      <h2 className="panel__title">Booking Baru</h2>
+      <h2 className="panel__title">Pesanan Baru</h2>
       <div className="state-panel state-panel--center state-panel--flat">
         <span className="state-panel__icon"><Icon name="car" size={20} /></span>
         <h3 id="no-driver-title" className="state-panel__title">Belum Ada Driver Aktif</h3>
-        <p className="state-panel__body">Tambahkan atau aktifkan driver dulu sebelum membuat booking.</p>
+        <p className="state-panel__body">Tambahkan atau aktifkan driver dulu sebelum membuat pesanan.</p>
         <Link className="btn btn--primary" to="/admin/driver">Ke Kelola Driver</Link>
       </div>
     </section>

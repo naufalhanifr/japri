@@ -63,7 +63,7 @@ export function TelegramCard() {
 
       {telegram.linked ? (
         <>
-          <p className="field__hint">Kirim /booking ke bot di chat pribadi untuk membuka form Booking lewat tautan sekali pakai.</p>
+          <p className="field__hint">Kirim /booking ke bot di chat pribadi untuk membuka form pesanan lewat tautan sekali pakai.</p>
           <div className="telegram-card__actions">
             <Button className="btn--danger-line" disabled={busy} onClick={() => setConfirmUnlink(true)}>Putuskan tautan</Button>
           </div>
@@ -85,7 +85,7 @@ export function TelegramCard() {
             </>
           ) : (
             <>
-              <p className="field__hint">{expired ? 'Kode kedaluwarsa. Buat kode baru lalu kirim ke bot.' : 'Tautkan Telegram agar bisa membuka form Booking dari bot dan menerima salinan notifikasi.'}</p>
+              <p className="field__hint">{expired ? 'Kode kedaluwarsa. Buat kode baru lalu kirim ke bot.' : 'Tautkan Telegram agar bisa membuka form pesanan dari bot dan menerima salinan notifikasi.'}</p>
               <div className="telegram-card__actions">
                 <Button variant="primary" disabled={busy} onClick={() => void makeCode()}>{expired ? 'Buat kode baru' : 'Buat kode'}</Button>
               </div>

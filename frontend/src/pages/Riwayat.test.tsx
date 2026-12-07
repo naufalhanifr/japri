@@ -90,15 +90,15 @@ describe('Riwayat Booking', () => {
         ]),
     })
     renderAt()
-    expect(await screen.findByText('4 booking · terbaru di atas')).toBeInTheDocument()
+    expect(await screen.findByText('4 pesanan · terbaru di atas')).toBeInTheDocument()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['No', 'Tanggal', 'Jam', 'Driver', 'Pemesan', 'Kategori Tujuan', 'Tujuan', 'Status', 'Aksi'])
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getByText('Booking')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Pesanan')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
     expect(within(rows[1]).getByText('09:00 - selesai')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Dibatalkan').closest('td')).toHaveAttribute('title', 'Dibatalkan oleh driver. Alasan: Ban bocor')
-    expect(within(rows[2]).getByRole('button', { name: /^Ubah booking Budi Santoso/ })).toBeInTheDocument()
-    expect(within(rows[2]).getByRole('button', { name: /^Hapus booking Budi Santoso/ })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: /^Ubah pesanan Budi Santoso/ })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: /^Hapus pesanan Budi Santoso/ })).toBeInTheDocument()
     expect(within(rows[3]).getByText('Menunggu Konfirmasi')).toBeInTheDocument()
     expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail', 'Ubah', 'Batalkan'])
     expect(within(rows[0]).getByText('Budi Santoso')).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('Riwayat Booking', () => {
   it('numbers the pages from the total and requests the chosen one', async () => {
     const calls = stubApi({ bookings: (url) => page([adminBooking(1)], 23, Number(url.searchParams.get('page'))) })
     renderAt()
-    expect(await screen.findByText('Menampilkan 1-1 dari 23 booking')).toBeInTheDocument()
+    expect(await screen.findByText('Menampilkan 1-1 dari 23 pesanan')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Halaman 3' }))
     await waitFor(() => expect(bookingCalls(calls).some((c) => c.searchParams.get('page') === '3')).toBe(true))
   })
@@ -137,7 +137,7 @@ describe('Riwayat Booking', () => {
   it('deletes a history row after confirmation and reloads the list', async () => {
     const calls = stubApi({ bookings: () => page([adminBooking(1, { status: 'selesai' })]) })
     renderAt()
-    await userEvent.click(await screen.findByRole('button', { name: /^Hapus booking Budi Santoso/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Hapus pesanan Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Hapus riwayat Budi Santoso?' })
     const before = bookingCalls(calls).length
     await userEvent.click(within(dialog).getByRole('button', { name: 'Hapus' }))
@@ -148,10 +148,10 @@ describe('Riwayat Booking', () => {
   it('cancels from the Aksi column and reloads the list', async () => {
     const calls = stubApi({ bookings: () => page([adminBooking(1, { status: 'terjadwal' })]) })
     renderAt()
-    await userEvent.click(await screen.findByRole('button', { name: /^Batalkan booking Budi Santoso/ }))
-    const dialog = screen.getByRole('dialog', { name: 'Batalkan Booking?' })
+    await userEvent.click(await screen.findByRole('button', { name: /^Batalkan pesanan Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Batalkan Pesanan?' })
     const before = bookingCalls(calls).length
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan booking' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan pesanan' }))
     await waitFor(() => expect(calls.posts).toEqual(['/api/admin/bookings/1/cancel']))
     await waitFor(() => expect(bookingCalls(calls).length).toBeGreaterThan(before))
   })
@@ -169,7 +169,7 @@ describe('Riwayat Booking', () => {
     renderAt()
     expect(await screen.findByText('Riwayat Belum Bisa Dimuat')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
-    expect(await screen.findByText('1 booking · terbaru di atas')).toBeInTheDocument()
+    expect(await screen.findByText('1 pesanan · terbaru di atas')).toBeInTheDocument()
   })
 })
 

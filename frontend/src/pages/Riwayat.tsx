@@ -30,12 +30,12 @@ import {
 } from '../lib/historyQuery'
 
 const TABS: { id: HistoryTab; label: string }[] = [
-  { id: 'booking', label: 'Booking' },
+  { id: 'booking', label: 'Pesanan' },
   { id: 'telegram', label: 'Pesan Telegram' },
 ]
 
 export function Riwayat() {
-  usePageTitle('Riwayat')
+  usePageTitle('Pesanan')
   const [search, setSearch] = useSearchParams()
   const today = useMemo(() => todayWib(), [])
   const params = useMemo(() => parseHistorySearch(search), [search])
@@ -120,8 +120,8 @@ export function Riwayat() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div>
-        <h1 className="page__title">Riwayat</h1>
-        <p className="page__lead">Booking dan pesan Telegram ke driver, terbaru di atas.</p>
+        <h1 className="page__title">Pesanan</h1>
+        <p className="page__lead">Pesanan dan pesan Telegram ke driver, terbaru di atas.</p>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Isi riwayat">
@@ -177,9 +177,9 @@ export function Riwayat() {
 
           <section className="panel" aria-labelledby="results-title" aria-busy={schedule.state.status === 'loading'}>
             <div className="panel__titles">
-              <h2 id="results-title" className="panel__title">Riwayat Booking</h2>
+              <h2 id="results-title" className="panel__title">Riwayat Pesanan</h2>
               {schedule.state.status === 'ready' && schedule.state.data && schedule.state.data.result.total > 0 && (
-                <p className="panel__meta">{schedule.state.data.result.total} booking · terbaru di atas</p>
+                <p className="panel__meta">{schedule.state.data.result.total} pesanan · terbaru di atas</p>
               )}
             </div>
 
@@ -280,7 +280,7 @@ function ResultBody({
       <div className="state-panel state-panel--center state-panel--flat">
         <h3 className="state-panel__title">{filtered ? 'Tidak Ada Riwayat untuk Filter Ini' : 'Belum Ada Riwayat'}</h3>
         <p className="state-panel__body">
-          {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Booking yang sudah dibuat akan muncul di sini.'}
+          {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Pesanan yang sudah dibuat akan muncul di sini.'}
         </p>
         {filtered && <Button variant="primary" onClick={onReset}>Hapus filter</Button>}
       </div>
@@ -303,8 +303,8 @@ function ResultBody({
         pageSize={result.page_size}
         total={result.total}
         itemsOnPage={result.items.length}
-        noun="booking"
-        label="Halaman riwayat booking"
+        noun="pesanan"
+        label="Halaman riwayat pesanan"
         onPage={onPage}
       />
     </>

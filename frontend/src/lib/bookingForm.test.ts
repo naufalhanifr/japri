@@ -52,7 +52,7 @@ describe('validateBooking', () => {
   })
   it('rejects past dates, an end before the start, and long notes', () => {
     expect(validateBooking({ ...filled, start_date: '2026-11-20', end_date: '2026-11-20', end_time: '12:00', notes: 'x'.repeat(501) }, '2026-11-23')).toEqual({
-      start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.',
+      start_date: 'Pesanan tidak bisa untuk tanggal yang sudah lewat.',
       end_time: 'Jam selesai harus setelah jam mulai.',
       notes: 'Catatan maksimal 500 karakter.',
     })

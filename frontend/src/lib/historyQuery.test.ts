@@ -27,7 +27,7 @@ describe('historyQuery', () => {
     expect(HISTORY_STATUS_OPTIONS.map((o) => [o.value, o.label])).toEqual([
       ['', 'Semua'],
       ['menunggu_konfirmasi', 'Menunggu Konfirmasi'],
-      ['terjadwal', 'Booking'],
+      ['terjadwal', 'Pesanan'],
       ['berjalan', 'Sedang Jalan'],
       ['selesai', 'Selesai'],
       ['dibatalkan', 'Dibatalkan'],

@@ -62,7 +62,7 @@ export function AdminCategories() {
       <div className="page__head">
         <div className="page__titles">
           <h1 className="page__title">Kelola Kategori Tujuan</h1>
-          <p className="page__lead">Kategori dipilih pegawai saat membuat booking. Batas mingguan dihitung per kategori.</p>
+          <p className="page__lead">Kategori dipilih pegawai saat membuat pesanan. Batas mingguan dihitung per kategori.</p>
         </div>
         <div className="page__actions">
           <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!loaded}>Tambah kategori</Button>
@@ -80,7 +80,7 @@ export function AdminCategories() {
         <section className="state-panel state-panel--center">
           <span className="state-panel__icon"><Icon name="tag" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Kategori Tujuan</h2>
-          <p className="state-panel__body">Tambahkan kategori untuk tiap divisi agar pegawai bisa membuat booking.</p>
+          <p className="state-panel__body">Tambahkan kategori untuk tiap divisi agar pegawai bisa membuat pesanan.</p>
           <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah kategori</Button>
         </section>
       )}
@@ -103,14 +103,14 @@ export function AdminCategories() {
             <>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Kategori tujuan</th><th scope="col">Divisi</th><th scope="col">Aksi</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Kategori tujuan</th><th scope="col">Divisi</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
                   <tbody>
                     {pageItems.map((category, index) => (
                       <tr key={category.id}>
                         <td data-label="No" className="col-no">{index + 1}</td>
                         <td data-label="Kategori tujuan" className="col-grow">{category.name}</td>
                         <td data-label="Divisi">{divisionName(category.division_id)}</td>
-                        <td data-label="Aksi">
+                        <td data-label="Aksi" className="col-aksi">
                           <span className="booking-table__actions">
                             <IconButton icon="edit" label={`Ubah ${category.name}`} onClick={() => setPending({ kind: 'edit', category })} />
                             <IconButton icon="trash" tone="danger" label={`Hapus ${category.name}`} onClick={() => setPending({ kind: 'delete', category })} />
@@ -137,7 +137,7 @@ export function AdminCategories() {
       )}
       {pending?.kind === 'delete' && (
         <ConfirmDialog title="Hapus Kategori?" confirmLabel="Hapus kategori" busyLabel="Menghapus..." cancelLabel="Jangan hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.category)} onCancel={close}>
-          <p>Kategori dihapus dari pilihan booking. Booking lama tetap menampilkan kategorinya.</p>
+          <p>Kategori dihapus dari pilihan pesanan. Pesanan lama tetap menampilkan kategorinya.</p>
           <p><strong>{pending.category.name}</strong><br />{divisionName(pending.category.division_id)}</p>
         </ConfirmDialog>
       )}
