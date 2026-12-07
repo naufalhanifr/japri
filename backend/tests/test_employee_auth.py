@@ -65,7 +65,7 @@ def test_employee_creation_validates_division_and_duplicate_npp(session, divisio
 def test_employee_migration_down_blocks_account_loss(conn, division_id):
     conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
                  "VALUES ('e@x.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'E', 'employee', ?, 'x')", (division_id,))
-    assert migrate.down(conn, steps=6) == [17, 16, 15, 14, 13, 12]
+    assert migrate.down(conn, steps=7) == [18, 17, 16, 15, 14, 13, 12]
     with pytest.raises(Exception, match="down_ditolak_akun_pegawai_tersimpan"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 11
@@ -163,7 +163,7 @@ def test_employee_booking_migration_down_preserves_requester(conn, division_id):
                  "VALUES (?, 'E', ?, 'Tujuan', 'per_jam', '2026-12-03T00:00:00Z', 'pending', ?, 'x', 'x', ?)",
                  (driver_id, division_id, employee_id, employee_id))
     with pytest.raises(Exception, match="down_ditolak_pemesan_pegawai_tersimpan"):
-        migrate.down(conn, steps=6)
+        migrate.down(conn, steps=7)
     assert migrate.current_version(conn) == 12
 
 
@@ -319,3 +319,26 @@ def test_driver_chat_redirect_hides_number_everywhere(session, conn, division_id
     for body in (admin.get("/api/admin/drivers").text, admin.get(f"/api/admin/drivers/{driver['id']}").text,
                  maya.get("/api/employee/drivers").text):
         assert "phone" not in body and "081234567890" not in body
+
+
+def test_employee_list_order_desc_for_jadwal_hari_ini(session, conn, division_id):
+    admin, csrf = session
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    client, token = _ready_employee(admin, csrf, division_id)
+    category = admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
+                          json={"division_id": division_id, "name": "Kreden"}).json()["id"]
+    ids = []
+    for hour in (11, 13, 15):
+        body = booking_body(driver["id"], division_id, category_id=category,
+                            start_time=f"{hour:02}:00", end_time=f"{hour + 1:02}:00")
+        for field in ("requester_name", "division_id", "requester_employee_id"):
+            body.pop(field)
+        created = client.post("/api/employee/bookings", headers=token, json=body)
+        assert created.status_code == 201, created.text
+        ids.append(created.json()["booking"]["id"])
+    day = {"from": "2026-11-23", "to": "2026-11-23"}
+    asc = client.get("/api/employee/bookings", params=day).json()
+    desc = client.get("/api/employee/bookings", params={**day, "order": "desc"}).json()
+    assert [i["id"] for i in asc["items"]] == ids and [i["id"] for i in desc["items"]] == ids[::-1]
+    assert client.get("/api/employee/bookings", params={"order": "naik"}).status_code == 422

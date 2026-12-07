@@ -5,17 +5,17 @@ export type ErrorKind = 'not_found' | 'rate_limited' | 'failed'
 const COPY: Record<ErrorKind, { code: string; title: string; body: string }> = {
   not_found: {
     code: '404',
-    title: 'Halaman tidak ditemukan',
+    title: 'Halaman Tidak Ditemukan',
     body: 'Alamat yang Anda buka tidak ada atau sudah dipindahkan.',
   },
   rate_limited: {
     code: '429',
-    title: 'Terlalu banyak permintaan',
+    title: 'Terlalu Banyak Permintaan',
     body: 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.',
   },
   failed: {
     code: 'Galat',
-    title: 'Halaman belum bisa dimuat',
+    title: 'Halaman Belum Bisa Dimuat',
     body: 'Terjadi gangguan saat mengambil data. Periksa koneksi Anda, lalu coba lagi.',
   },
 }

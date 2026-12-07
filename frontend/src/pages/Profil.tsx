@@ -31,12 +31,12 @@ export function Profil() {
       </div>
       <div className="profile-grid">
         <section className="panel" aria-labelledby="profil-data">
-          <h2 id="profil-data" className="panel__title">Data diri</h2>
+          <h2 id="profil-data" className="panel__title">Data Diri</h2>
           {state.status === 'admin' ? <AdminData profile={state.admin} /> : <EmployeeData profile={state.employee} />}
         </section>
         <section className="panel" aria-labelledby="profil-sandi">
           <div>
-            <h2 id="profil-sandi" className="panel__title">Ganti password</h2>
+            <h2 id="profil-sandi" className="panel__title">Ganti Password</h2>
             <p className="field__hint">Setelah diganti, Anda perlu login ulang.</p>
           </div>
           <PasswordChangeForm />
@@ -98,7 +98,7 @@ function AdminData({ profile }: { profile: AdminProfile }) {
   }
   return (
     <form className="profile-form" onSubmit={submit} noValidate>
-      {form.failed && <Banner tone="danger" title="Profil belum tersimpan">Profil belum tersimpan. Coba lagi.</Banner>}
+      {form.failed && <Banner tone="danger" title="Profil Belum Tersimpan">Profil belum tersimpan. Coba lagi.</Banner>}
       <Field label="Nama" htmlFor={`${base}-name`}>
         <input id={`${base}-name`} className="field__input" value={name} maxLength={100} aria-invalid={form.errors.name ? true : undefined} onChange={(e) => setName(e.target.value)} />
         {form.errors.name && <FieldError id={`${base}-name-error`}>{form.errors.name}</FieldError>}
@@ -107,7 +107,7 @@ function AdminData({ profile }: { profile: AdminProfile }) {
         <input id={`${base}-login`} type="email" className="field__input" value={email} maxLength={254} aria-invalid={form.errors.login ? true : undefined} aria-describedby={form.errors.login ? undefined : `${base}-login-hint`} onChange={(e) => setEmail(e.target.value)} />
         {form.errors.login ? <FieldError id={`${base}-login-error`}>{form.errors.login}</FieldError> : <p id={`${base}-login-hint`} className="field__hint">Dipakai untuk login.</p>}
       </Field>
-      <Button type="submit" variant="primary" disabled={form.busy} aria-busy={form.busy}>Simpan perubahan</Button>
+      <Button type="submit" variant="primary" disabled={form.busy} aria-busy={form.busy}>Simpan Perubahan</Button>
     </form>
   )
 }
@@ -132,7 +132,7 @@ function EmployeeData({ profile }: { profile: EmployeeProfile }) {
   }
   return (
     <form className="profile-form" onSubmit={submit} noValidate>
-      {form.failed && <Banner tone="danger" title="Profil belum tersimpan">Profil belum tersimpan. Coba lagi.</Banner>}
+      {form.failed && <Banner tone="danger" title="Profil Belum Tersimpan">Profil belum tersimpan. Coba lagi.</Banner>}
       <Field label="Nama" htmlFor={`${base}-name`}>
         <input id={`${base}-name`} className="field__input" value={name} maxLength={100} aria-invalid={form.errors.name ? true : undefined} onChange={(e) => setName(e.target.value)} />
         {form.errors.name && <FieldError id={`${base}-name-error`}>{form.errors.name}</FieldError>}
@@ -145,7 +145,7 @@ function EmployeeData({ profile }: { profile: EmployeeProfile }) {
         <input id={`${base}-login`} className="field__input" value={npp} maxLength={20} autoCapitalize="characters" aria-invalid={form.errors.login ? true : undefined} aria-describedby={form.errors.login ? undefined : `${base}-login-hint`} onChange={(e) => setNpp(e.target.value)} />
         {form.errors.login ? <FieldError id={`${base}-login-error`}>{form.errors.login}</FieldError> : <p id={`${base}-login-hint`} className="field__hint">Dipakai untuk login.</p>}
       </Field>
-      <Button type="submit" variant="primary" disabled={form.busy} aria-busy={form.busy}>Simpan perubahan</Button>
+      <Button type="submit" variant="primary" disabled={form.busy} aria-busy={form.busy}>Simpan Perubahan</Button>
     </form>
   )
 }

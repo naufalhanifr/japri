@@ -13,7 +13,9 @@ export const PASSWORD_MIN = 8
 type Errors = Partial<Record<'current' | 'next' | 'confirm', string>>
 
 // Server mencabut semua sesi setelah sandi diganti, jadi sesudah berhasil pengguna login ulang (BE 03, change-password).
-export function PasswordChangeForm({ currentLabel = 'Password saat ini' }: { currentLabel?: string }) {
+export function PasswordChangeForm({ currentLabel = 'Password Saat Ini' }: { currentLabel?: string }) {
+  // Kalimat pesan memakai huruf kecil untuk label, kecuali huruf pertama.
+  const sentenceLabel = currentLabel.charAt(0) + currentLabel.slice(1).toLowerCase()
   const { changePassword } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
@@ -30,7 +32,7 @@ export function PasswordChangeForm({ currentLabel = 'Password saat ini' }: { cur
     event.preventDefault()
     if (busy) return
     const found: Errors = {}
-    if (!current) found.current = `${currentLabel} wajib diisi.`
+    if (!current) found.current = `${sentenceLabel} wajib diisi.`
     if (next.length < PASSWORD_MIN) found.next = `Password baru minimal ${PASSWORD_MIN} karakter.`
     if (confirm !== next) found.confirm = 'Konfirmasi tidak sama dengan password baru.'
     setErrors(found)
@@ -43,7 +45,7 @@ export function PasswordChangeForm({ currentLabel = 'Password saat ini' }: { cur
       navigate('/login', { replace: true })
     } catch (error) {
       const code = error instanceof ApiError ? error.code : null
-      if (code === 'invalid_credentials') setErrors({ current: `${currentLabel} salah.` })
+      if (code === 'invalid_credentials') setErrors({ current: `${sentenceLabel} salah.` })
       else if (code === 'password_unchanged') setErrors({ next: 'Password baru harus berbeda dari yang lama.' })
       else if (code === 'password_invalid') setErrors({ next: `Password baru belum memenuhi syarat. Minimal ${PASSWORD_MIN} karakter.` })
       else setFailed(true)
@@ -59,21 +61,21 @@ export function PasswordChangeForm({ currentLabel = 'Password saat ini' }: { cur
 
   return (
     <form className="profile-form" onSubmit={submit} noValidate>
-      {failed && <Banner tone="danger" title="Password belum diganti">Password belum diganti. Periksa koneksi, lalu coba lagi.</Banner>}
+      {failed && <Banner tone="danger" title="Password Belum Diganti">Password belum diganti. Periksa koneksi, lalu coba lagi.</Banner>}
       <Field label={currentLabel} htmlFor={id('current')}>
         <PasswordField {...props('current')} autoComplete="current-password" value={current} onChange={setCurrent} />
         {errors.current && <FieldError id={`${id('current')}-error`}>{errors.current}</FieldError>}
       </Field>
-      <Field label="Password baru" htmlFor={id('next')}>
+      <Field label="Password Baru" htmlFor={id('next')}>
         <PasswordField {...props('next', `${id('next')}-hint`)} autoComplete="new-password" value={next} onChange={setNext} />
         {errors.next ? <FieldError id={`${id('next')}-error`}>{errors.next}</FieldError> : <p id={`${id('next')}-hint`} className="field__hint">Minimal {PASSWORD_MIN} karakter.</p>}
       </Field>
-      <Field label="Konfirmasi password baru" htmlFor={id('confirm')}>
+      <Field label="Konfirmasi Password Baru" htmlFor={id('confirm')}>
         <PasswordField {...props('confirm')} autoComplete="new-password" value={confirm} onChange={setConfirm} />
         {errors.confirm && <FieldError id={`${id('confirm')}-error`}>{errors.confirm}</FieldError>}
       </Field>
       <Button type="submit" variant="primary" disabled={busy} aria-busy={busy}>
-        {busy ? <><span className="spinner" aria-hidden="true" />Memproses...</> : 'Ganti password'}
+        {busy ? <><span className="spinner" aria-hidden="true" />Memproses...</> : 'Ganti Password'}
       </Button>
     </form>
   )

@@ -35,7 +35,7 @@ class DaySlot(BaseModel):
     model_config = ConfigDict(extra="forbid")
     date: date
     start_time: time
-    end_time: time
+    end_time: Optional[time] = None  # kosong: hari itu belum ada jam selesai, tidak memblokir (PRD 18 T3)
 
 
 DaySlots = Annotated[Optional[list[DaySlot]], Field(default=None, max_length=366)]

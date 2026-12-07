@@ -67,7 +67,7 @@ export function AdminEmployees() {
         </div>
         <div className="page__actions">
           <Button onClick={() => setImporting((v) => !v)} aria-expanded={importing}>Impor Excel</Button>
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah pegawai</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah Pegawai</Button>
         </div>
       </div>
 
@@ -75,7 +75,7 @@ export function AdminEmployees() {
 
       {employees.state.status === 'loading' && <div className="skeleton skeleton--block" aria-busy="true" />}
       {employees.state.status === 'error' && (
-        <Banner tone="danger" title="Pegawai belum bisa dimuat" action={<Button onClick={employees.reload}>Coba lagi</Button>}>
+        <Banner tone="danger" title="Pegawai Belum Bisa Dimuat" action={<Button onClick={employees.reload}>Coba Lagi</Button>}>
           Periksa koneksi, lalu coba lagi.
         </Banner>
       )}
@@ -85,7 +85,7 @@ export function AdminEmployees() {
           <span className="state-panel__icon"><Icon name="users" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Pegawai</h2>
           <p className="state-panel__body">Tambahkan pegawai atau impor dari Excel agar mereka bisa membuat pesanan.</p>
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah pegawai</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah Pegawai</Button>
         </section>
       )}
 
@@ -98,7 +98,7 @@ export function AdminEmployees() {
             </div>
             <div className="field">
               <label id="employee-division-label" className="field__label" htmlFor="employee-division">Divisi</label>
-              <SelectField id="employee-division" labelId="employee-division-label" value={division} options={[{ value: '', label: 'Semua divisi' }, ...divisionList.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
+              <SelectField id="employee-division" labelId="employee-division-label" value={division} options={[{ value: '', label: 'Semua Divisi' }, ...divisionList.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua Divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
             </div>
           </div>
           {shown.length === 0 ? (
@@ -146,7 +146,7 @@ export function AdminEmployees() {
       )}
       {pending?.kind === 'reset' && <ResetPasswordDialog employee={pending.employee} onCancel={close} onDone={() => saved('Password diatur ulang')} />}
       {pending?.kind === 'delete' && (
-        <ConfirmDialog title="Hapus Pegawai?" confirmLabel="Hapus pegawai" busyLabel="Menghapus..." cancelLabel="Jangan hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.employee)} onCancel={close}>
+        <ConfirmDialog title="Hapus Pegawai?" confirmLabel="Hapus Pegawai" busyLabel="Menghapus..." cancelLabel="Jangan Hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.employee)} onCancel={close}>
           <p>Akun dihapus dan tidak bisa login lagi. Riwayat pesanan tetap tersimpan atas nama pegawai.</p>
           <p><strong>{pending.employee.display_name}</strong><br />NPP {pending.employee.npp} · {divisionName(pending.employee.division_id)}</p>
         </ConfirmDialog>

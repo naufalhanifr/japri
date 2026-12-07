@@ -36,7 +36,7 @@ export function PasswordField({
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
       />
-      <button type="button" className="password-field__toggle" aria-label={shown ? 'Sembunyikan password' : 'Tampilkan password'} aria-pressed={shown} onClick={() => setShown((v) => !v)}>
+      <button type="button" className="password-field__toggle" aria-label={shown ? 'Sembunyikan Password' : 'Tampilkan Password'} aria-pressed={shown} onClick={() => setShown((v) => !v)}>
         <Icon name={shown ? 'eye-off' : 'eye'} size={16} />
       </button>
     </div>

@@ -1,9 +1,9 @@
+import type { ReactNode } from 'react'
 import { HISTORY_MAX_RANGE_DAYS } from '../config'
 import type { ResourceState } from '../hooks/useResource'
 import type { AdminDriversData } from '../api/types'
 import type { HistoryFilters as Filters, HistoryStatus } from '../lib/historyQuery'
-import { dateFilterLabel, hasFilters, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
-import { Button } from './Button'
+import { dateFilterLabel, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
 import { DateRangePopover } from './DateRangePopover'
 import { SelectField, type SelectOption } from './Fields'
 import { Icon } from './Icon'
@@ -16,7 +16,8 @@ interface Props {
   today: string
   rangeProblem: string | null
   onChange: (next: Filters) => void
-  onReset: () => void
+  // Tombol di bawah filter, mis. Ekspor Excel dan Tambah Perjalanan (PRD 18 T11). Tidak ada Hapus Filter di sini.
+  actions?: ReactNode
   onRetryDrivers: () => void
 }
 
@@ -24,7 +25,7 @@ interface Props {
 const TRIGGER = 'btn btn--secondary btn--block field__trigger'
 
 function driverOptions(drivers: Props['drivers'], selected: number | null): SelectOption[] {
-  const options: SelectOption[] = [{ value: '', label: 'Semua driver' }]
+  const options: SelectOption[] = [{ value: '', label: 'Semua Driver' }]
   if (drivers.status === 'ready') {
     for (const d of drivers.data.items) options.push({ value: String(d.id), label: `${d.name}${d.is_active ? '' : ' (nonaktif)'}` })
   } else if (selected !== null) {
@@ -33,7 +34,7 @@ function driverOptions(drivers: Props['drivers'], selected: number | null): Sele
   return options
 }
 
-export function HistoryFilters({ filters, range, drivers, today, rangeProblem, onChange, onReset, onRetryDrivers }: Props) {
+export function HistoryFilters({ filters, range, drivers, today, rangeProblem, onChange, actions, onRetryDrivers }: Props) {
   return (
     <section className="panel" aria-label="Filter riwayat">
       <div className="filters">
@@ -44,7 +45,7 @@ export function HistoryFilters({ filters, range, drivers, today, rangeProblem, o
             labelId="filter-driver-label"
             value={filters.driverId === null ? '' : String(filters.driverId)}
             options={driverOptions(drivers, filters.driverId)}
-            placeholder="Semua driver"
+            placeholder="Semua Driver"
             triggerClassName={TRIGGER}
             onChange={(v) => onChange({ ...filters, driverId: v ? Number(v) : null })}
           />
@@ -52,7 +53,7 @@ export function HistoryFilters({ filters, range, drivers, today, rangeProblem, o
             <p className="field__error" role="alert">
               <Icon name="overdue" size={14} />
               Daftar driver belum bisa dimuat.
-              <button type="button" className="text-link text-link--button" onClick={onRetryDrivers}>Coba lagi</button>
+              <button type="button" className="text-link text-link--button" onClick={onRetryDrivers}>Coba Lagi</button>
             </p>
           )}
         </div>
@@ -97,10 +98,8 @@ export function HistoryFilters({ filters, range, drivers, today, rangeProblem, o
           />
         </div>
 
-        <div className="field filters__reset">
-          <Button variant="secondary" disabled={!hasFilters(filters)} onClick={onReset}>Hapus filter</Button>
-        </div>
       </div>
+      {actions && <div className="filters__actions">{actions}</div>}
     </section>
   )
 }

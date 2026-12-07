@@ -449,8 +449,15 @@
       "PublicSegment": {
         "properties": {
           "end_at": {
-            "title": "End At",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End At"
           },
           "start_at": {
             "title": "Start At",

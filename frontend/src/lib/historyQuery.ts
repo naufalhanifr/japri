@@ -4,10 +4,10 @@ import type { AdminBookingStatus } from '../api/types'
 
 export type HistoryStatus = AdminBookingStatus
 
-// Label khusus Riwayat (PRD Q10): terjadwal tampil "Pesanan", berjalan "Sedang Jalan". Tempat lain tidak berubah.
+// Label khusus Riwayat: terjadwal tampil "Terkonfirmasi" (PRD 18 T8), berjalan "Sedang Jalan". Nilai kode tidak berubah.
 export const HISTORY_STATUS_LABEL: Record<HistoryStatus, string> = {
   menunggu_konfirmasi: 'Menunggu Konfirmasi',
-  terjadwal: 'Pesanan',
+  terjadwal: 'Terkonfirmasi',
   berjalan: 'Sedang Jalan',
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',
@@ -35,7 +35,6 @@ export interface HistoryFilters {
 
 export interface HistoryParams extends HistoryFilters {
   tab: HistoryTab
-  failedOnly: boolean
   page: number
   rangeProblem: string | null
 }
@@ -61,7 +60,6 @@ export function parseHistorySearch(search: URLSearchParams): HistoryParams {
   const check = from && to ? validateRange(from, to, HISTORY_MAX_RANGE_DAYS) : null
   return {
     tab: search.get('tab') === 'telegram' ? 'telegram' : 'booking',
-    failedOnly: search.get('failed') === '1',
     driverId: Number.isInteger(rawDriver) && rawDriver > 0 ? rawDriver : null,
     from,
     to,

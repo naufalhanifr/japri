@@ -178,6 +178,7 @@ def get_work_hours(date_: date = Query(alias="date"), session=Depends(require_em
 @employee_router.get("/bookings")
 def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optional[date] = None,
                   page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+                  order: Literal["asc", "desc"] = "asc",
                   conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_employee_ready)):
     if (from_ is None) != (to is None):
         raise AppError(422, "validation_error", "Isi from dan to sekaligus.")
@@ -185,7 +186,7 @@ def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optiona
     bookings.check_date(from_ or day, "from")
     bookings.check_date(to or day, "to")
     result = bookings.list_page(conn, now, from_ or day, to or day, None, None, page, page_size,
-                                owner_employee_id=session.admin.id)
+                                newest_first=order == "desc", owner_employee_id=session.admin.id)
     result["items"] = [_booking_view(item) for item in result["items"]]
     return result
 

@@ -147,23 +147,12 @@ export function Riwayat() {
       {params.tab === 'telegram' ? (
         <div id="panel-telegram" role="tabpanel" aria-labelledby="tab-telegram" className="tabs__panel">
           <TelegramLog
-            onlyFailed={params.failedOnly}
             page={params.page}
-            onFilter={(onlyFailed) => setSearch(new URLSearchParams({ tab: 'telegram', ...(onlyFailed ? { failed: '1' } : {}) }))}
-            onPage={(page) =>
-              setSearch(new URLSearchParams({ tab: 'telegram', ...(params.failedOnly ? { failed: '1' } : {}), ...(page > 1 ? { page: String(page) } : {}) }))
-            }
+            onPage={(page) => setSearch(new URLSearchParams({ tab: 'telegram', ...(page > 1 ? { page: String(page) } : {}) }))}
           />
         </div>
       ) : (
         <div id="panel-booking" role="tabpanel" aria-labelledby="tab-booking" className="tabs__panel">
-          {isAdmin && (
-            <div className="page__actions">
-              <Button onClick={() => setExporting(true)}>Ekspor Excel</Button>
-              <Button variant="primary" onClick={() => setHistoryForm('new')}>Tambah perjalanan</Button>
-            </div>
-          )}
-
           <HistoryFilters
             filters={filters}
             range={range}
@@ -171,7 +160,12 @@ export function Riwayat() {
             today={today}
             rangeProblem={params.rangeProblem}
             onChange={(next) => go(next)}
-            onReset={reset}
+            actions={isAdmin ? (
+              <>
+                <Button onClick={() => setExporting(true)}>Ekspor Excel</Button>
+                <Button variant="primary" onClick={() => setHistoryForm('new')}>Tambah Perjalanan</Button>
+              </>
+            ) : undefined}
             onRetryDrivers={drivers.reload}
           />
 
@@ -189,7 +183,7 @@ export function Riwayat() {
               <div className="state-panel state-panel--center state-panel--flat" role="alert">
                 <h3 className="state-panel__title">Riwayat Belum Bisa Dimuat</h3>
                 <p className="state-panel__body">Filter Anda tetap tersimpan. Periksa koneksi, lalu coba lagi.</p>
-                <Button variant="primary" onClick={schedule.reload}>Coba lagi</Button>
+                <Button variant="primary" onClick={schedule.reload}>Coba Lagi</Button>
               </div>
             )}
             {!blocked && schedule.state.status === 'ready' && schedule.state.data && (
@@ -219,7 +213,8 @@ export function Riwayat() {
             <HistoryExportDialog today={today} drivers={driverList} onDone={() => setExporting(false)} onCancel={() => setExporting(false)} />
           )}
           {isAdmin && detail && (
-            <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+            <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} actions={historyActions(detail)}
+              onAction={(action) => { setDetail(null); onAction(action, detail) }} onClose={() => setDetail(null)} />
           )}
           {isAdmin && deleting && (
             <ConfirmDialog
@@ -282,7 +277,7 @@ function ResultBody({
         <p className="state-panel__body">
           {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Pesanan yang sudah dibuat akan muncul di sini.'}
         </p>
-        {filtered && <Button variant="primary" onClick={onReset}>Hapus filter</Button>}
+        {filtered && <Button variant="primary" onClick={onReset}>Hapus Filter</Button>}
       </div>
     )
   }
@@ -291,7 +286,7 @@ function ResultBody({
       <div className="state-panel state-panel--center state-panel--flat">
         <h3 className="state-panel__title">Halaman Ini Kosong</h3>
         <p className="state-panel__body">Hasil hanya sampai halaman {Math.ceil(result.total / result.page_size)}.</p>
-        <Button variant="primary" onClick={() => onPage(1)}>Ke halaman pertama</Button>
+        <Button variant="primary" onClick={() => onPage(1)}>Ke Halaman Pertama</Button>
       </div>
     )
   }

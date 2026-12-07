@@ -5,7 +5,7 @@ import { formatClock } from '../lib/date'
 
 const STATUS_TEXT = {
   berjalan: 'Sedang Jalan',
-  terjadwal: 'Terjadwal',
+  terjadwal: 'Terkonfirmasi',
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',
 } as const
@@ -34,7 +34,8 @@ export function TimelineBar({
     left: `calc(${bar.leftPct}% + var(--tl-inset))`,
     width: `calc(${bar.widthPct}% - 2 * var(--tl-inset))`,
   }
-  const classes = `tl-bar tl-bar--${status}`
+  // Satu gaya per status (PRD 18 T7): pesanan yang lewat jam selesai oranye, apa pun status lainnya.
+  const classes = `tl-bar tl-bar--${booking.overdue && status === 'berjalan' ? 'overdue' : status}`
 
   return (
     <>

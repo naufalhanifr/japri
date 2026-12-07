@@ -17,10 +17,10 @@ export function ChangePassword() {
     <main id="main" className="page page--auth" tabIndex={-1}>
       <div className="auth-card">
         <div>
-          <h1 className="auth-card__title">Ganti password</h1>
+          <h1 className="auth-card__title">Ganti Password</h1>
           <p className="auth-card__lead">Password sementara harus diganti sebelum Anda memakai JAPRI. Setelah diganti, login kembali.</p>
         </div>
-        <PasswordChangeForm currentLabel="Password sementara" />
+        <PasswordChangeForm currentLabel="Password Sementara" />
         <Button onClick={() => void logout()}>Keluar</Button>
       </div>
     </main>

@@ -80,7 +80,7 @@ describe('Dashboard (S1)', () => {
     expect(summary.querySelectorAll('dt svg')).toHaveLength(4)
     expect(screen.getAllByText('Melewati Jam Selesai').length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Jadwal driver per jam' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Jadwal Driver Per Jam' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Sari, 09:00 - 11:00, Tujuan Bandara/ })).toHaveTextContent('Sari')
     // Bagian Driver: judul, lalu jumlah driver aktif sebagai deskripsi.
     expect(screen.getByRole('heading', { name: 'Driver', level: 2 })).toBeInTheDocument()
@@ -93,8 +93,8 @@ describe('Dashboard (S1)', () => {
     expect(screen.getByText('Tidak bisa dipesan selama Cuti')).toBeInTheDocument()
     expect(screen.queryByText(/booking belum selesai/)).not.toBeInTheDocument()
     // Garis waktu memakai Sedang Jalan di legenda dan menampilkan label 24:00.
-    expect(within(screen.getByRole('list', { name: 'Keterangan warna' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Sedang Jalan', 'Terjadwal', 'Selesai',
+    expect(within(screen.getByRole('list', { name: 'Keterangan Warna' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Sedang Jalan', 'Terkonfirmasi', 'Selesai',
     ])
     expect(screen.getByText('24:00')).toBeInTheDocument()
     // Riwayat terbaru dan pemilih tanggal sudah tidak ada.
@@ -109,16 +109,16 @@ describe('Dashboard (S1)', () => {
     const user = userEvent.setup()
     const api = stubApi(() => json({ error: { code: 'x', message: 'x', details: null } }, 500))
     renderAt()
-    expect(await screen.findByText('Dashboard belum bisa dimuat')).toBeInTheDocument()
+    expect(await screen.findByText('Dashboard Belum Bisa Dimuat')).toBeInTheDocument()
     api.mockImplementation(async () => json(dashboard()))
-    await user.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    await user.click(screen.getByRole('button', { name: 'Coba Lagi' }))
     expect(await screen.findByText(/Terakhir diperbarui 10:00/)).toBeInTheDocument()
   })
 
   it('shows the 429 copy', async () => {
     stubApi(() => new Response('{}', { status: 429, headers: { 'Retry-After': '30' } }))
     renderAt()
-    expect(await screen.findByText('Terlalu banyak permintaan')).toBeInTheDocument()
+    expect(await screen.findByText('Terlalu Banyak Permintaan')).toBeInTheDocument()
     expect(screen.getByText('Coba lagi sebentar lagi.')).toBeInTheDocument()
   })
 
