@@ -50,8 +50,8 @@ export function HistoryExportDialog({ today, drivers, onDone, onCancel }: {
         {error && <FieldError id={`${base}-month-error`}>{error}</FieldError>}
       </Field>
       <Field label="Driver (opsional)" htmlFor={`${base}-driver`}>
-        <SelectField id={`${base}-driver`} labelId={`${base}-driver-label`} value={driverId} placeholder="Semua driver"
-          options={[{ value: '', label: 'Semua driver' }, ...drivers.map((d) => ({ value: String(d.id), label: d.name }))]}
+        <SelectField id={`${base}-driver`} labelId={`${base}-driver-label`} value={driverId} placeholder="Semua Driver"
+          options={[{ value: '', label: 'Semua Driver' }, ...drivers.map((d) => ({ value: String(d.id), label: d.name }))]}
           onChange={setDriverId} />
       </Field>
     </FormDialog>

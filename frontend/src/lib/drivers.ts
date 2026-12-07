@@ -11,7 +11,7 @@ export function driverActions(driver: AdminDriver): { action: DriverAction; labe
   if (!driver.is_active) {
     return [
       { action: 'edit', label: 'Ubah' },
-      { action: 'activate', label: 'Aktifkan kembali' },
+      { action: 'activate', label: 'Aktifkan Kembali' },
     ]
   }
   const leave = driver.is_on_leave
@@ -19,9 +19,9 @@ export function driverActions(driver: AdminDriver): { action: DriverAction; labe
     : { action: 'leave_start' as const, label: 'Atur Cuti' }
   const deactivate = { action: 'deactivate' as const, label: 'Nonaktifkan' }
   if (!driver.telegram.linked) {
-    return [{ action: 'telegram', label: 'Buat tautan Telegram' }, { action: 'edit', label: 'Ubah' }, leave, deactivate]
+    return [{ action: 'telegram', label: 'Buat Tautan Telegram' }, { action: 'edit', label: 'Ubah' }, leave, deactivate]
   }
-  return [{ action: 'edit', label: 'Ubah' }, leave, { action: 'telegram', label: 'Hubungkan ulang' }, deactivate]
+  return [{ action: 'edit', label: 'Ubah' }, leave, { action: 'telegram', label: 'Hubungkan Ulang' }, deactivate]
 }
 
 export function formatPhone(phone: string): string {

@@ -41,13 +41,13 @@ export function TelegramCard() {
       setConfirmUnlink(false)
       setCode(null)
       status.reload()
-      toast('Tautan Telegram diputuskan')
+      toast('Tautan Telegram Diputuskan')
     }
   }
 
   if (status.state.status === 'loading') return <p className="field__hint" aria-busy="true">Memuat status Telegram...</p>
   if (status.state.status === 'error') {
-    return <Banner tone="danger" title="Status Telegram belum bisa dimuat" action={<Button onClick={status.reload}>Coba lagi</Button>}>Coba lagi sebentar lagi.</Banner>
+    return <Banner tone="danger" title="Status Telegram Belum Bisa Dimuat" action={<Button onClick={status.reload}>Coba Lagi</Button>}>Coba lagi sebentar lagi.</Banner>
   }
   const telegram = status.state.data
   const expired = code !== null && new Date(code.expires_at).getTime() <= now
@@ -55,7 +55,7 @@ export function TelegramCard() {
 
   return (
     <div className="telegram-card">
-      {error && <Banner tone="danger" title="Belum berhasil">{error}</Banner>}
+      {error && <Banner tone="danger" title="Belum Berhasil">{error}</Banner>}
       <div className="telegram-card__row">
         <p>Status</p>
         <StatusBadge kind={telegram.linked ? 'terhubung' : 'belum_terhubung'} />
@@ -65,7 +65,7 @@ export function TelegramCard() {
         <>
           <p className="field__hint">Kirim /booking ke bot di chat pribadi untuk membuka form pesanan lewat tautan sekali pakai.</p>
           <div className="telegram-card__actions">
-            <Button className="btn--danger-line" disabled={busy} onClick={() => setConfirmUnlink(true)}>Putuskan tautan</Button>
+            <Button className="btn--danger-line" disabled={busy} onClick={() => setConfirmUnlink(true)}>Putuskan Tautan</Button>
           </div>
         </>
       ) : (
@@ -79,15 +79,15 @@ export function TelegramCard() {
               </ol>
               <p className="field__hint">Berlaku sampai {until}. Sekali pakai.</p>
               <div className="telegram-card__actions">
-                <a className="btn btn--secondary" href={code.deep_link} target="_blank" rel="noopener noreferrer">Buka bot</a>
-                <Button onClick={status.reload}>Periksa status</Button>
+                <a className="btn btn--secondary" href={code.deep_link} target="_blank" rel="noopener noreferrer">Buka Bot</a>
+                <Button onClick={status.reload}>Periksa Status</Button>
               </div>
             </>
           ) : (
             <>
               <p className="field__hint">{expired ? 'Kode kedaluwarsa. Buat kode baru lalu kirim ke bot.' : 'Tautkan Telegram agar bisa membuka form pesanan dari bot dan menerima salinan notifikasi.'}</p>
               <div className="telegram-card__actions">
-                <Button variant="primary" disabled={busy} onClick={() => void makeCode()}>{expired ? 'Buat kode baru' : 'Buat kode'}</Button>
+                <Button variant="primary" disabled={busy} onClick={() => void makeCode()}>{expired ? 'Buat Kode Baru' : 'Buat Kode'}</Button>
               </div>
             </>
           )}
@@ -97,7 +97,7 @@ export function TelegramCard() {
       {confirmUnlink && (
         <ConfirmDialog
           title="Putuskan Tautan Telegram?"
-          confirmLabel="Putuskan tautan"
+          confirmLabel="Putuskan Tautan"
           tone="danger"
           busy={busy}
           error={error}

@@ -7,10 +7,10 @@ const unlinked = { linked: false, linked_at: null, display_name: null, username:
 
 describe('driverActions', () => {
   it('follows S8 for each driver kind', () => {
-    expect(labels({})).toEqual(['Ubah', 'Atur Cuti', 'Hubungkan ulang', 'Nonaktifkan'])
-    expect(labels({ is_on_leave: true })).toEqual(['Ubah', 'Akhiri Cuti', 'Hubungkan ulang', 'Nonaktifkan'])
-    expect(labels({ telegram: unlinked })).toEqual(['Buat tautan Telegram', 'Ubah', 'Atur Cuti', 'Nonaktifkan'])
-    expect(labels({ is_active: false, telegram: unlinked })).toEqual(['Ubah', 'Aktifkan kembali'])
+    expect(labels({})).toEqual(['Ubah', 'Atur Cuti', 'Hubungkan Ulang', 'Nonaktifkan'])
+    expect(labels({ is_on_leave: true })).toEqual(['Ubah', 'Akhiri Cuti', 'Hubungkan Ulang', 'Nonaktifkan'])
+    expect(labels({ telegram: unlinked })).toEqual(['Buat Tautan Telegram', 'Ubah', 'Atur Cuti', 'Nonaktifkan'])
+    expect(labels({ is_active: false, telegram: unlinked })).toEqual(['Ubah', 'Aktifkan Kembali'])
   })
 })
 

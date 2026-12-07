@@ -11,7 +11,7 @@ export function DaySlotFields({ idBase, slots, error, onChange }: {
 }) {
   return (
     <fieldset className="day-slots">
-      <legend className="field__label">Jam per hari</legend>
+      <legend className="field__label">Jam Per Hari</legend>
       {slots.map((slot) => {
         const day = shortDay(slot.date)
         const start = `${idBase}-${slot.date}-start`

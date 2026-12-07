@@ -130,19 +130,19 @@ export function DriverFormDialog({
         </div>
 
         {failed && (
-          <Banner tone="danger" title={editing ? 'Perubahan belum tersimpan' : 'Driver belum tersimpan'}>
+          <Banner tone="danger" title={editing ? 'Perubahan Belum Tersimpan' : 'Driver Belum Tersimpan'}>
             {editing ? 'Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.' : 'Driver belum tersimpan, coba lagi. Isian Anda tetap ada.'}
           </Banner>
         )}
 
         <div className="field">
-          <label className="field__label" htmlFor={id('name')}>Nama driver</label>
+          <label className="field__label" htmlFor={id('name')}>Nama Driver</label>
           <input
             id={id('name')}
             className="field__input"
             value={values.name}
             maxLength={100}
-            placeholder="Nama lengkap driver"
+            placeholder="Nama Lengkap Driver"
             autoComplete="off"
             autoFocus
             onChange={(e) => set('name', e.target.value)}
@@ -153,7 +153,7 @@ export function DriverFormDialog({
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={id('command_alias')}>Kode perintah grup Telegram</label>
+          <label className="field__label" htmlFor={id('command_alias')}>Kode Perintah Grup Telegram</label>
           <div className="field__affix">
             <span aria-hidden="true">/</span>
             <input
@@ -184,7 +184,7 @@ export function DriverFormDialog({
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={id('phone')}>Nomor kontak</label>
+          <label className="field__label" htmlFor={id('phone')}>Nomor Kontak</label>
           <input
             id={id('phone')}
             className="field__input"
@@ -208,12 +208,12 @@ export function DriverFormDialog({
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={`${idBase}-earliest`}>Jam mulai dapat dipesan</label>
+          <label className="field__label" htmlFor={`${idBase}-earliest`}>Jam Mulai Dapat Dipesan</label>
           <input id={`${idBase}-earliest`} className="field__input" type="time" value={earliestStart} onChange={(event) => setEarliestStart(event.target.value)} />
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={id('vehicle_type')}>Jenis kendaraan</label>
+          <label className="field__label" htmlFor={id('vehicle_type')}>Jenis Kendaraan</label>
           <input
             id={id('vehicle_type')}
             className="field__input"
@@ -228,7 +228,7 @@ export function DriverFormDialog({
         </div>
 
         <div className="field">
-          <label className="field__label" htmlFor={id('vehicle_plate')}>Plat nomor</label>
+          <label className="field__label" htmlFor={id('vehicle_plate')}>Plat Nomor</label>
           <input
             id={id('vehicle_plate')}
             className="field__input"
@@ -263,9 +263,9 @@ export function DriverFormDialog({
                 Menyimpan...
               </>
             ) : editing ? (
-              'Simpan perubahan'
+              'Simpan Perubahan'
             ) : (
-              'Simpan driver'
+              'Simpan Driver'
             )}
           </Button>
         </div>

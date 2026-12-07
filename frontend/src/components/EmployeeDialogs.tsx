@@ -61,7 +61,7 @@ export function EmployeeFormDialog({ employee, divisions, onSaved, onCancel }: {
   }
 
   return (
-    <FormDialog title={employee ? 'Ubah Pegawai' : 'Tambah Pegawai'} submitLabel={employee ? 'Simpan perubahan' : 'Simpan pegawai'} busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
+    <FormDialog title={employee ? 'Ubah Pegawai' : 'Tambah Pegawai'} submitLabel={employee ? 'Simpan Perubahan' : 'Simpan Pegawai'} busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
       <Field label="NPP" htmlFor={id('npp')}>
         <input id={id('npp')} className="field__input" value={npp} maxLength={20} autoFocus autoComplete="off" autoCapitalize="characters" aria-invalid={errors.npp ? true : undefined} aria-describedby={errors.npp ? `${id('npp')}-error` : `${id('npp')}-hint`} onChange={(e) => setNpp(e.target.value)} />
         {errors.npp ? <FieldError id={`${id('npp')}-error`}>{errors.npp}</FieldError> : <p id={`${id('npp')}-hint`} className="field__hint">Dipakai untuk login.</p>}
@@ -71,11 +71,11 @@ export function EmployeeFormDialog({ employee, divisions, onSaved, onCancel }: {
         {errors.name && <FieldError id={`${id('name')}-error`}>{errors.name}</FieldError>}
       </Field>
       <Field label="Divisi" htmlFor={id('division')}>
-        <SelectField id={id('division')} labelId={`${id('division')}-label`} invalid={Boolean(errors.division)} describedBy={errors.division ? `${id('division')}-error` : undefined} value={division} options={divisions.map((d) => ({ value: String(d.id), label: d.name }))} placeholder="Pilih divisi" onChange={setDivision} />
+        <SelectField id={id('division')} labelId={`${id('division')}-label`} invalid={Boolean(errors.division)} describedBy={errors.division ? `${id('division')}-error` : undefined} value={division} options={divisions.map((d) => ({ value: String(d.id), label: d.name }))} placeholder="Pilih Divisi" onChange={setDivision} />
         {errors.division && <FieldError id={`${id('division')}-error`}>{errors.division}</FieldError>}
       </Field>
       {!employee && (
-        <Field label="Password sementara" htmlFor={id('password')}>
+        <Field label="Password Sementara" htmlFor={id('password')}>
           <PasswordField id={id('password')} autoComplete="new-password" invalid={Boolean(errors.password)} describedBy={errors.password ? `${id('password')}-error` : `${id('password')}-hint`} value={password} onChange={setPassword} />
           {errors.password ? <FieldError id={`${id('password')}-error`}>{errors.password}</FieldError> : <p id={`${id('password')}-hint`} className="field__hint">Minimal {PASSWORD_MIN} karakter. Pegawai wajib menggantinya saat login pertama.</p>}
         </Field>
@@ -108,11 +108,11 @@ export function ResetPasswordDialog({ employee, onDone, onCancel }: { employee: 
   }
 
   return (
-    <FormDialog title="Atur Ulang Password" submitLabel="Atur ulang password" busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
+    <FormDialog title="Atur Ulang Password" submitLabel="Atur Ulang Password" busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
       <Field label="Pegawai" htmlFor={`${base}-who`}>
         <input id={`${base}-who`} className="field__input" value={`${employee.display_name} · ${employee.npp}`} readOnly />
       </Field>
-      <Field label="Password sementara baru" htmlFor={`${base}-password`}>
+      <Field label="Password Sementara Baru" htmlFor={`${base}-password`}>
         <PasswordField id={`${base}-password`} autoComplete="new-password" invalid={Boolean(error)} describedBy={error ? `${base}-error` : `${base}-hint`} value={password} onChange={setPassword} />
         {error ? <FieldError id={`${base}-error`}>{error}</FieldError> : <p id={`${base}-hint`} className="field__hint">Minimal {PASSWORD_MIN} karakter. Pegawai keluar dari semua perangkat dan wajib menggantinya saat login berikutnya.</p>}
       </Field>

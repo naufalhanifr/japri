@@ -40,16 +40,16 @@ export function CategoryFormDialog({ category, divisions, onSaved, onCancel }: {
   }
 
   return (
-    <FormDialog title={category ? 'Ubah Kategori Tujuan' : 'Tambah Kategori Tujuan'} submitLabel="Simpan kategori" busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
+    <FormDialog title={category ? 'Ubah Kategori Tujuan' : 'Tambah Kategori Tujuan'} submitLabel="Simpan Kategori" busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
       <Field label="Divisi" htmlFor={`${base}-division`}>
         {category ? (
           <input id={`${base}-division`} className="field__input" value={divisions.find((d) => d.id === category.division_id)?.name ?? '-'} readOnly />
         ) : (
-          <SelectField id={`${base}-division`} labelId={`${base}-division-label`} invalid={Boolean(errors.division)} describedBy={errors.division ? `${base}-division-error` : undefined} value={division} options={divisions.map((d) => ({ value: String(d.id), label: d.name }))} placeholder="Pilih divisi" onChange={setDivision} />
+          <SelectField id={`${base}-division`} labelId={`${base}-division-label`} invalid={Boolean(errors.division)} describedBy={errors.division ? `${base}-division-error` : undefined} value={division} options={divisions.map((d) => ({ value: String(d.id), label: d.name }))} placeholder="Pilih Divisi" onChange={setDivision} />
         )}
         {errors.division && <FieldError id={`${base}-division-error`}>{errors.division}</FieldError>}
       </Field>
-      <Field label="Nama kategori" htmlFor={`${base}-name`}>
+      <Field label="Nama Kategori" htmlFor={`${base}-name`}>
         <input id={`${base}-name`} className="field__input" value={name} maxLength={100} placeholder="Contoh: Operasional" autoFocus autoComplete="off" aria-invalid={errors.name ? true : undefined} aria-describedby={errors.name ? `${base}-name-error` : undefined} onChange={(e) => setName(e.target.value)} />
         {errors.name && <FieldError id={`${base}-name-error`}>{errors.name}</FieldError>}
       </Field>

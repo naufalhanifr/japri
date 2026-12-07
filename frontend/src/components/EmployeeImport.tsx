@@ -42,11 +42,11 @@ export function EmployeeImport({ onImported, onClose }: { onImported: (created: 
         <h2 id={`${base}-title`} className="panel__title">Impor dari Excel</h2>
         <p className="section__desc">Template: npp, nama, divisi, kata sandi sementara. Maksimal 2 MB dan 1.000 baris. Semua baris ditolak bila ada satu baris bermasalah.</p>
       </div>
-      <a className="text-link" href="/api/admin/employees/import-template" download>Unduh template Excel</a>
-      {failed && <Banner tone="danger" title="Impor belum berhasil">Impor belum berhasil. Periksa koneksi, lalu coba lagi.</Banner>}
+      <a className="text-link" href="/api/admin/employees/import-template" download>Unduh Template Excel</a>
+      {failed && <Banner tone="danger" title="Impor Belum Berhasil">Impor belum berhasil. Periksa koneksi, lalu coba lagi.</Banner>}
       {problem && (
         <>
-          <Banner tone="danger" title="Impor ditolak">Tidak ada akun yang dibuat. Perbaiki file, lalu unggah ulang.</Banner>
+          <Banner tone="danger" title="Impor Ditolak">Tidak ada akun yang dibuat. Perbaiki file, lalu unggah ulang.</Banner>
           <div className="booking-table-wrap">
             <table className="booking-table">
               <thead><tr><th scope="col" className="col-no">Baris</th><th scope="col" className="col-grow">Masalah</th></tr></thead>
@@ -62,7 +62,7 @@ export function EmployeeImport({ onImported, onClose }: { onImported: (created: 
         </Field>
         <div className="detail__actions">
           <Button type="submit" variant="primary" disabled={busy || !file || tooBig} aria-busy={busy}>
-            {busy ? <><span className="spinner" aria-hidden="true" />Mengimpor...</> : 'Impor pegawai'}
+            {busy ? <><span className="spinner" aria-hidden="true" />Mengimpor...</> : 'Impor Pegawai'}
           </Button>
           <Button onClick={onClose} disabled={busy}>Tutup</Button>
         </div>

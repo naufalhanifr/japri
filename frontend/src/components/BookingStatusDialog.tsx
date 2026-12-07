@@ -68,9 +68,9 @@ export function BookingStatusDialog({
   return (
     <ConfirmDialog
       title={title}
-      confirmLabel={cancel ? 'Batalkan pesanan' : 'Tandai selesai'}
+      confirmLabel={cancel ? 'Batalkan Pesanan' : 'Tandai Selesai'}
       busyLabel={cancel ? 'Membatalkan...' : 'Memproses...'}
-      cancelLabel={cancel ? 'Jangan batalkan' : 'Batal'}
+      cancelLabel={cancel ? 'Jangan Batalkan' : 'Batal'}
       tone={cancel ? 'danger' : 'primary'}
       busy={busy}
       error={error}

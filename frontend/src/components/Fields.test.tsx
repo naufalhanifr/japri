@@ -21,7 +21,7 @@ function Select() {
         id="f"
         labelId="f-label"
         value={value}
-        placeholder="Pilih divisi"
+        placeholder="Pilih Divisi"
         options={[{ value: '1', label: 'Keuangan' }, { value: '2', label: 'Hukum' }, { value: '3', label: 'SDM' }]}
         onChange={setValue}
       />
@@ -33,7 +33,7 @@ describe('SelectField', () => {
   it('works with the keyboard like a select', async () => {
     render(<Select />)
     const box = screen.getByRole('combobox', { name: 'Divisi' })
-    expect(box).toHaveTextContent('Pilih divisi')
+    expect(box).toHaveTextContent('Pilih Divisi')
     box.focus()
     await userEvent.keyboard('{ArrowDown}')
     expect(box).toHaveAttribute('aria-expanded', 'true')
@@ -57,7 +57,7 @@ describe('SelectField with disabled options', () => {
             id="g"
             labelId="f-label"
             value={value}
-            placeholder="Pilih driver"
+            placeholder="Pilih Driver"
             options={[{ value: '1', label: 'Budi' }, { value: '2', label: 'Agus', disabled: true }, { value: '3', label: 'Hari' }]}
             onChange={setValue}
           />
@@ -175,7 +175,7 @@ describe('DateField di HP', () => {
     await userEvent.click(screen.getByRole('combobox'))
     const options = screen.getAllByRole('option')
     expect(options[0]).toHaveTextContent('Minggu, 6 Des 2026')
-    expect(options[0]).toHaveTextContent('Hari ini')
+    expect(options[0]).toHaveTextContent('Hari Ini')
     expect(options[1]).toHaveTextContent('Senin, 7 Des 2026')
     expect(screen.getByText('Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan.')).toBeInTheDocument()
   })

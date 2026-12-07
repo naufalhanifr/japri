@@ -193,7 +193,7 @@ function CalendarPanel({
       ref={panelRef}
       className={`picker__panel picker__panel--${align}`}
       role="dialog"
-      aria-label="Pilih tanggal"
+      aria-label="Pilih Tanggal"
     >
       {!singleOnly && (
       <fieldset className="segmented">

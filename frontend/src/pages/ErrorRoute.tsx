@@ -3,9 +3,9 @@ import { ErrorPage, type ErrorKind } from '../components/ErrorPage'
 import { usePageTitle } from '../hooks/usePageTitle'
 
 const TITLES: Record<ErrorKind, string> = {
-  not_found: 'Halaman tidak ditemukan',
-  rate_limited: 'Terlalu banyak permintaan',
-  failed: 'Halaman belum bisa dimuat',
+  not_found: 'Halaman Tidak Ditemukan',
+  rate_limited: 'Terlalu Banyak Permintaan',
+  failed: 'Halaman Belum Bisa Dimuat',
 }
 
 export function kindFromParam(param: string | undefined): ErrorKind | null {

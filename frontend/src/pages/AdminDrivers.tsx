@@ -84,7 +84,7 @@ export function AdminDrivers() {
             {state.status === 'ready' && `${drivers.length} driver terdaftar. `}Hanya admin yang melihat kontak.
           </p>
         </div>
-        <Button variant="primary" className="page__action" onClick={create}>Tambah driver</Button>
+        <Button variant="primary" className="page__action" onClick={create}>Tambah Driver</Button>
       </div>
 
       {state.status === 'loading' && <DriverListSkeleton />}
@@ -94,7 +94,7 @@ export function AdminDrivers() {
           <span className="state-panel__icon state-panel__icon--danger"><Icon name="overdue" size={20} /></span>
           <h2 className="state-panel__title">Daftar Driver Belum Bisa Dimuat</h2>
           <p className="state-panel__body">Periksa koneksi, lalu coba lagi.</p>
-          <Button variant="primary" onClick={reload}>Coba lagi</Button>
+          <Button variant="primary" onClick={reload}>Coba Lagi</Button>
         </section>
       )}
 
@@ -103,12 +103,12 @@ export function AdminDrivers() {
           <span className="state-panel__icon"><Icon name="car" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Driver</h2>
           <p className="state-panel__body">Tambahkan driver pertama untuk mulai membuat pesanan.</p>
-          <Button variant="primary" onClick={create}>Tambah driver</Button>
+          <Button variant="primary" onClick={create}>Tambah Driver</Button>
         </section>
       )}
 
       {activateError && (
-        <Banner tone="danger" title="Belum berhasil">{CHANGE_FAILED}</Banner>
+        <Banner tone="danger" title="Belum Berhasil">{CHANGE_FAILED}</Banner>
       )}
 
       {drivers.length > 0 && (
@@ -210,7 +210,7 @@ function DriverStatusDialog({
     >
       <p>{copy.body}</p>
       {copy.warnOpen && (
-        <Banner tone="warning" title="Masih ada pesanan belum selesai">
+        <Banner tone="warning" title="Masih Ada Pesanan Belum Selesai">
           Driver ini masih punya {driver.open_bookings_count} pesanan belum selesai. Pesanan itu tidak dibatalkan
           otomatis. Anda bisa mengubah, membatalkan, atau menyelesaikannya lewat halaman Pesan Driver.
         </Banner>
@@ -252,7 +252,7 @@ function DriverRow({
           <dd><StatusBadge kind={driver.telegram.linked ? 'terhubung' : 'belum_terhubung'} /></dd>
         </div>
         <div>
-          <dt>Pesanan belum selesai</dt>
+          <dt>Pesanan Belum Selesai</dt>
           <dd>{driver.open_bookings_count}</dd>
         </div>
       </dl>

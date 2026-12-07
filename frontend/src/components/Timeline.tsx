@@ -34,7 +34,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
     <section className="panel" aria-labelledby="timeline-title">
       <div className="panel__head">
         <h2 id="timeline-title" className="panel__title">Jadwal Hari Ini</h2>
-        <ul className="legend" aria-label="Keterangan warna">
+        <ul className="legend" aria-label="Keterangan Warna">
           {LEGEND.map((kind) => (
             <li key={kind}><StatusBadge kind={kind} /></li>
           ))}
@@ -47,7 +47,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
         <output className="tl-zoom__value" aria-live="polite">{zoom}%</output>
         <button type="button" className="tl-zoom__btn" aria-label="Perbesar jadwal" disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]} onClick={() => zoomBy(1)}>+</button>
       </div>
-      <div className="tl-scroll" role="region" aria-label="Jadwal driver per jam" tabIndex={0}>
+      <div className="tl-scroll" role="region" aria-label="Jadwal Driver Per Jam" tabIndex={0}>
         <div className="tl" style={style}>
           <div className="tl-row tl-row--axis">
             <div className="tl-label" />
@@ -82,7 +82,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
                       Cuti. Tidak bisa dipesan.
                     </span>
                   )}
-                  {empty && !onLeave && <span className="tl-empty">Tidak ada jadwal hari ini</span>}
+                  {empty && !onLeave && <span className="tl-empty">Tidak Ada Jadwal Hari Ini</span>}
                   {lanes.map((lane, laneIndex) => (
                     <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
                       {lane.map((bar) => (

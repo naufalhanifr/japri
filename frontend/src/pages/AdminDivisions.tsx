@@ -48,13 +48,13 @@ export function AdminDivisions() {
           <p className="page__lead">Divisi dipakai pegawai, katalog kategori, dan riwayat pesanan.</p>
         </div>
         <div className="page__actions">
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!items}>Tambah divisi</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!items}>Tambah Divisi</Button>
         </div>
       </div>
 
       {data.state.status === 'loading' && <div className="skeleton skeleton--block" aria-busy="true" />}
       {data.state.status === 'error' && (
-        <Banner tone="danger" title="Divisi belum bisa dimuat" action={<Button onClick={data.reload}>Coba lagi</Button>}>
+        <Banner tone="danger" title="Divisi Belum Bisa Dimuat" action={<Button onClick={data.reload}>Coba Lagi</Button>}>
           Periksa koneksi, lalu coba lagi.
         </Banner>
       )}
@@ -64,7 +64,7 @@ export function AdminDivisions() {
           <span className="state-panel__icon"><Icon name="users" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Divisi</h2>
           <p className="state-panel__body">Tambahkan divisi sebelum mengisi pegawai.</p>
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah divisi</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah Divisi</Button>
         </section>
       )}
 
@@ -72,13 +72,13 @@ export function AdminDivisions() {
         <section className="panel">
           <div className="booking-table-wrap">
             <table className="booking-table">
-              <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Divisi</th><th scope="col" className="col-num">Pegawai aktif</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
+              <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Divisi</th><th scope="col" className="col-num">Pegawai Aktif</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
               <tbody>
                 {items.map((division, index) => (
                   <tr key={division.id}>
                     <td data-label="No" className="col-no">{index + 1}</td>
                     <td data-label="Divisi" className="col-grow">{division.name}</td>
-                    <td data-label="Pegawai aktif" className="col-num">{division.employee_count}</td>
+                    <td data-label="Pegawai Aktif" className="col-num">{division.employee_count}</td>
                     <td data-label="Aksi" className="col-aksi">
                       <span className="booking-table__actions">
                         <IconButton icon="edit" label={`Ubah ${division.name}`} onClick={() => setPending({ kind: 'edit', division })} />

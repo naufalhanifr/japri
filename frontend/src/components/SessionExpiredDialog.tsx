@@ -29,7 +29,7 @@ export function SessionExpiredDialog() {
       <div className="detail__inner">
         <div className="session-dialog__head">
           <h2 id={titleId} className="detail__title">Sesi Berakhir</h2>
-          <button type="button" className="icon-button" aria-label="Tutup dan buka halaman login" onClick={proceed}>
+          <button type="button" className="icon-button" aria-label="Tutup dan Buka Halaman Login" onClick={proceed}>
             <Icon name="close" size={16} />
           </button>
         </div>

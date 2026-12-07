@@ -372,8 +372,8 @@ export function DateField({
         invalid={invalid}
         describedBy={describedBy}
         value={value}
-        placeholder="Pilih tanggal"
-        options={dates.map((date) => ({ value: date, label: phoneDateLabel(date), badge: date === today ? 'Hari ini' : undefined }))}
+        placeholder="Pilih Tanggal"
+        options={dates.map((date) => ({ value: date, label: phoneDateLabel(date), badge: date === today ? 'Hari Ini' : undefined }))}
         footer="Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan."
         onChange={onChange}
       />
@@ -384,7 +384,7 @@ export function DateField({
       <DateRangePopover
         trigger={
           <>
-            <span className={value ? undefined : 'field__placeholder'}>{value ? formatFieldDate(value) : 'Pilih tanggal'}</span>
+            <span className={value ? undefined : 'field__placeholder'}>{value ? formatFieldDate(value) : 'Pilih Tanggal'}</span>
             <Icon name="calendar" size={16} />
           </>
         }

@@ -24,7 +24,7 @@ export function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <a className="skip-link" href="#main">Lewati ke konten</a>
+        <a className="skip-link" href="#main">Lewati ke Konten</a>
         <AppShell>
         <ErrorBoundary key={pathname}>
           <Routes>
