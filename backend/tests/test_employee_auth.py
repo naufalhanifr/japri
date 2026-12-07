@@ -319,3 +319,26 @@ def test_driver_chat_redirect_hides_number_everywhere(session, conn, division_id
     for body in (admin.get("/api/admin/drivers").text, admin.get(f"/api/admin/drivers/{driver['id']}").text,
                  maya.get("/api/employee/drivers").text):
         assert "phone" not in body and "081234567890" not in body
+
+
+def test_employee_list_order_desc_for_jadwal_hari_ini(session, conn, division_id):
+    admin, csrf = session
+    driver = make_driver(session)
+    link_driver(conn, driver["id"])
+    client, token = _ready_employee(admin, csrf, division_id)
+    category = admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
+                          json={"division_id": division_id, "name": "Kreden"}).json()["id"]
+    ids = []
+    for hour in (11, 13, 15):
+        body = booking_body(driver["id"], division_id, category_id=category,
+                            start_time=f"{hour:02}:00", end_time=f"{hour + 1:02}:00")
+        for field in ("requester_name", "division_id", "requester_employee_id"):
+            body.pop(field)
+        created = client.post("/api/employee/bookings", headers=token, json=body)
+        assert created.status_code == 201, created.text
+        ids.append(created.json()["booking"]["id"])
+    day = {"from": "2026-11-23", "to": "2026-11-23"}
+    asc = client.get("/api/employee/bookings", params=day).json()
+    desc = client.get("/api/employee/bookings", params={**day, "order": "desc"}).json()
+    assert [i["id"] for i in asc["items"]] == ids and [i["id"] for i in desc["items"]] == ids[::-1]
+    assert client.get("/api/employee/bookings", params={"order": "naik"}).status_code == 422
