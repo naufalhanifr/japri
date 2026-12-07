@@ -60,6 +60,7 @@ export interface AdminProfile {
   id: number
   email: string
   display_name: string
+  is_superadmin: boolean
 }
 
 export interface EmployeeProfile {

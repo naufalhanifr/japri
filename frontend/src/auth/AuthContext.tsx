@@ -2,14 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { changePassword as changeAccountPassword, loginAccount } from '../api/account'
 import { fetchAdminMe, logoutAdmin } from '../api/admin'
 import { fetchEmployeeMe, logoutEmployee } from '../api/employee'
-import { setCsrfToken, setSessionLostHandler } from '../api/session'
+import { setCsrfToken, setPasswordChangeHandler, setSessionLostHandler } from '../api/session'
 import { isAbortError } from '../api/client'
 import type { AdminProfile, EmployeeProfile } from '../api/types'
 
 export type AuthState =
   | { status: 'loading' }
   | { status: 'anonymous'; after?: 'logout' | 'expired' }
-  | { status: 'admin'; admin: AdminProfile }
+  // mustChangePassword: aksi admin ditolak karena sandi sementara; halaman diarahkan ke ganti sandi.
+  | { status: 'admin'; admin: AdminProfile; mustChangePassword?: boolean }
   | { status: 'employee'; employee: EmployeeProfile }
   | { status: 'expired' }
 
@@ -53,6 +54,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState((current) => (current.status === 'admin' || current.status === 'employee' ? { status: 'expired' } : current))
     })
     return () => setSessionLostHandler(null)
+  }, [])
+
+  useEffect(() => {
+    setPasswordChangeHandler(() => {
+      setState((current) => (current.status === 'admin' ? { ...current, mustChangePassword: true } : current))
+    })
+    return () => setPasswordChangeHandler(null)
   }, [])
 
   const login = useCallback(async (identifier: string, password: string) => {

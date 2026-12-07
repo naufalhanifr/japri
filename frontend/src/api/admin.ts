@@ -223,3 +223,30 @@ export function deleteHistory(id: number): Promise<void> {
 // Ekspor Excel bulanan (R3): unduhan biasa lewat cookie sesi.
 export const historyExportUrl = (month: string, driverId: string): string =>
   `/api/admin/history/export?${new URLSearchParams({ month, ...(driverId ? { driver_id: driverId } : {}) })}`
+
+// Kelola Admin (PRD 17 S8): hanya superadmin. Semua endpoint menolak 403 untuk admin biasa.
+export interface AdminAccount {
+  id: number
+  email: string
+  display_name: string
+  is_superadmin: boolean
+  is_active: boolean
+  is_self: boolean
+}
+
+export function fetchAdmins(signal?: AbortSignal): Promise<{ items: AdminAccount[] }> {
+  return sessionRequest('/api/admin/admins', { signal })
+}
+
+// Sandi sementara hanya dikembalikan sekali di sini.
+export function createAdmin(body: { email: string; display_name: string; is_superadmin: boolean }): Promise<{ admin: AdminAccount; temporary_password: string }> {
+  return sessionRequest('/api/admin/admins', { method: 'POST', body })
+}
+
+export function updateAdmin(id: number, changes: Partial<Pick<AdminAccount, 'email' | 'display_name' | 'is_superadmin' | 'is_active'>>): Promise<AdminAccount> {
+  return sessionRequest(`/api/admin/admins/${id}`, { method: 'PATCH', body: changes })
+}
+
+export function resetAdminPassword(id: number, temporaryPassword: string): Promise<void> {
+  return sessionRequest(`/api/admin/admins/${id}/reset-password`, { method: 'POST', body: { temporary_password: temporaryPassword } })
+}
