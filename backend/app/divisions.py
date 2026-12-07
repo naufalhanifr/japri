@@ -86,4 +86,4 @@ def delete(conn, division_id):
             conn.execute("UPDATE division SET is_active = 0 WHERE id = ?", (division_id,))
         else:
             conn.execute("DELETE FROM division WHERE id = ?", (division_id,))
-    return {"result": "deactivated" if used else "deleted"}
+    return {"result": "deleted"}  # PRD 17 S2: hilang dari daftar dan pilihan; riwayat tetap menampilkan namanya

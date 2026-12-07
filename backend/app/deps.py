@@ -82,6 +82,12 @@ def require_admin(
     return session
 
 
+def require_superadmin(session=Depends(require_admin)):
+    if not session.admin.is_superadmin:
+        raise AppError(403, "forbidden", "Hanya superadmin yang dapat mengakses halaman ini.")
+    return session
+
+
 def require_employee(
     request: Request,
     conn=Depends(get_conn),

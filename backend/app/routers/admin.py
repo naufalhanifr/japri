@@ -8,6 +8,7 @@ from .admin_employees import admin_router as employees_admin_router
 from .bookings import router as bookings_router
 from .drivers import router as drivers_router
 from .destination_catalog import router as destination_catalog_router
+from .admins import router as admins_router
 from .telegram import admin_router as telegram_admin_router
 
 # Satu-satunya endpoint admin tanpa sesi. Jangan menaruh route lain di router ini.
@@ -21,6 +22,7 @@ admin_router.include_router(destination_catalog_router)
 admin_router.include_router(employees_admin_router)
 admin_router.include_router(bookings_router)
 admin_router.include_router(telegram_admin_router)
+admin_router.include_router(admins_router)
 
 
 class LoginIn(BaseModel):
@@ -54,7 +56,8 @@ class PasswordIn(BaseModel):
 
 
 def _admin_body(identity):
-    return {"id": identity.id, "email": identity.email, "display_name": identity.display_name}
+    return {"id": identity.id, "email": identity.email, "display_name": identity.display_name,
+            "is_superadmin": identity.is_superadmin}
 
 
 @unified_login_router.post("/login")

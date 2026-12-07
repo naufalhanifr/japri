@@ -83,7 +83,7 @@ def test_division_crud_rules(setup, conn):
     assert client.delete(f"/api/admin/divisions/{made.json()['id']}", headers=h).json() == {"result": "deleted"}
     book(setup)
     conn.execute("UPDATE admin SET is_active = 0 WHERE role = 'employee'")  # tinggal dipakai riwayat dan katalog
-    assert client.delete(f"/api/admin/divisions/{int(division_id)}", headers=h).json() == {"result": "deactivated"}
+    assert client.delete(f"/api/admin/divisions/{int(division_id)}", headers=h).json() == {"result": "deleted"}
     other = client.post("/api/admin/divisions", headers=h, json={"name": "Ada Orang"}).json()["id"]
     client.post("/api/admin/employees", headers=h, json={"npp": "A001", "display_name": "A", "division_id": other,
                                                          "temporary_password": "sandi-sementara"})
@@ -116,16 +116,22 @@ def test_weekly_limit_counts_every_week_a_multi_day_booking_touches(setup, conn)
         assert r.status_code == expected, (day, r.text)
 
 
+def slots(*dates):
+    return [{"date": d, "start_time": "08:00", "end_time": "10:00"} for d in dates]
+
+
 def history_body(driver_id, division_id, **extra):
-    return booking_body(driver_id, division_id, start_date="2026-10-31", end_date="2026-11-02", start_time="08:00",
-                        end_time="10:00", status="selesai", destination="=HYPERLINK(1)", **extra)
+    return booking_body(driver_id, division_id, start_date="2026-10-31", end_date="2026-11-02", start_time=None,
+                        end_time=None, day_slots=slots("2026-10-31", "2026-11-01", "2026-11-02"), status="selesai",
+                        destination="=HYPERLINK(1)", **extra)
 
 
 def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn):
     (client, csrf), driver, division_id = setup
     h = hdr(csrf)
     future = client.post("/api/admin/history", headers=h, json={**history_body(driver["id"], division_id),
-                                                                "end_date": "2026-12-30"})
+                                                                "start_date": "2026-12-29", "end_date": "2026-12-30",
+                                                "day_slots": slots("2026-12-29", "2026-12-30")})
     assert future.status_code == 422 and future.json()["error"]["code"] == "end_in_future"
     made = client.post("/api/admin/history", headers=h, json=history_body(driver["id"], division_id))
     assert made.status_code == 201, made.text
@@ -186,14 +192,15 @@ def test_history_patch_keeps_old_requester_when_employee_unchanged_even_if_gone(
 def test_history_patch_resending_schedule_keeps_actual_completion(setup, conn):
     made = past(setup)
     conn.execute("UPDATE booking SET completed_at = '2026-11-02T01:15:42Z' WHERE id = ?", (made["id"],))
-    r = patch(setup, made["id"], schedule_type="per_jam", start_date="2026-10-31", start_time="08:00",
-              end_date="2026-11-02", end_time="10:00", destination="Baru")
+    r = patch(setup, made["id"], schedule_type="per_jam", start_date="2026-10-31", end_date="2026-11-02",
+              day_slots=slots("2026-10-31", "2026-11-01", "2026-11-02"), destination="Baru")
     assert r.json()["completed_at"] == "2026-11-02T08:15:42+07:00"
 
 
 def test_history_patch_accepts_multi_day_end_date_per_jam_and_full_day(setup, conn):
     booking = past(setup)["id"]
-    r = patch(setup, booking, end_date="2026-11-05")
+    r = patch(setup, booking, end_date="2026-11-05",
+              day_slots=slots("2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"))
     assert r.status_code == 200 and r.json()["end_at"] == "2026-11-05T10:00:00+07:00", r.text
     r = patch(setup, booking, schedule_type="full_day", start_date="2026-11-02", end_date="2026-11-06")
     assert r.status_code == 200, r.text
@@ -219,11 +226,11 @@ def test_migration_0016_up_down_up_and_guard(tmp_path):
     conn = connect(str(tmp_path / "m.db"))
     migrate.up(conn, target=15)
     before = [tuple(r) for r in conn.execute("SELECT id, name FROM division ORDER BY id")]
-    assert migrate.up(conn) == [16]
+    assert migrate.up(conn, target=16) == [16]
     assert {"SDMUK", "MLK", "PMU"} <= {r[0] for r in conn.execute("SELECT name FROM division")}
     assert migrate.down(conn) == [16]
     assert [tuple(r) for r in conn.execute("SELECT id, name FROM division ORDER BY id")] == before
-    migrate.up(conn)
+    migrate.up(conn, target=16)
     pmu = conn.execute("SELECT id FROM division WHERE name = 'PMU'").fetchone()[0]
     conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'x')", (pmu,))
     with pytest.raises(Exception, match="down_ditolak"):

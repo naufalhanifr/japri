@@ -30,6 +30,17 @@ CancelReason = Annotated[
 ]
 
 
+class DaySlot(BaseModel):
+    """Jam satu hari pada pesanan lintas hari (PRD 17 S4)."""
+    model_config = ConfigDict(extra="forbid")
+    date: date
+    start_time: time
+    end_time: time
+
+
+DaySlots = Annotated[Optional[list[DaySlot]], Field(default=None, max_length=366)]
+
+
 class BookingIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     driver_id: int
@@ -45,6 +56,7 @@ class BookingIn(BaseModel):
     end_date: Optional[date] = None
     start_time: Optional[time] = None
     end_time: Optional[time] = None
+    day_slots: DaySlots = None
 
 
 class BookingPatch(BaseModel):
@@ -64,6 +76,7 @@ class BookingPatch(BaseModel):
     end_date: Optional[date] = None
     start_time: time = None
     end_time: Optional[time] = None
+    day_slots: DaySlots = None
 
 
 def _actor(session):

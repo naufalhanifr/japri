@@ -9,17 +9,17 @@ for _name in ("httpx", "httpx2", "httpcore", "httpcore2"):
 _CODE_BY_STATUS = {400: "bad_request", 403: "forbidden", 429: "rate_limited"}
 ALLOWED_UPDATES = ["message", "callback_query"]
 COMMANDS = [
-    {"command": "booking", "description": "Admin: tautan masuk form booking"},
-    {"command": "oke", "description": "Terima booking baru"},
-    {"command": "selesai", "description": "Tandai booking selesai"},
-    {"command": "cancel", "description": "Batalkan booking (driver wajib menulis alasan)"},
+    {"command": "pesan", "description": "Admin: tautan masuk form pesanan"},
+    {"command": "oke", "description": "Terima pesanan baru"},
+    {"command": "selesai", "description": "Tandai pesanan selesai"},
+    {"command": "cancel", "description": "Batalkan pesanan (driver wajib menulis alasan)"},
 ]
-_ADMIN_ONLY = {"booking"}
+_ADMIN_ONLY = {"pesan"}
 
 
 def chat_commands(conn, chat_id):
     """Menu satu chat pribadi (ARD 32 M7): /oke /selesai /cancel untuk driver dan admin tertaut,
-    ditambah /booking untuk admin (PRD 16 R1)."""
+    ditambah /pesan untuk admin (PRD 16 R1)."""
     driver = conn.execute("SELECT 1 FROM driver_telegram_link l JOIN driver d ON d.id = l.driver_id "
                           "WHERE l.telegram_chat_id = ? AND d.is_active = 1", (chat_id,)).fetchone()
     admin = conn.execute("SELECT 1 FROM admin WHERE telegram_chat_id = ? AND role = 'admin' AND is_active = 1",

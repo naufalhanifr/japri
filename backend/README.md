@@ -13,7 +13,7 @@ export JAPRI_DB_PATH=data/japri.db
 .venv/bin/uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Aplikasi menolak start bila ada migrasi yang belum diterapkan. Akun admin hanya dibuat lewat CLI dan hanya boleh satu.
+Aplikasi menolak start bila ada migrasi yang belum diterapkan. Akun admin dibuat lewat CLI dan boleh lebih dari satu. Superadmin ditetapkan dengan `set-superadmin --email ...` (akun harus sudah ada; tanpa sandi, PRD 17 S8).
 Daftar Divisi resmi (PKP, Yanfaskes, SDM, Kepesertaan, Pelayanan) dipasang migrasi 0008; Divisi lain dinonaktifkan, tidak dihapus. Perubahan berikutnya lewat CLI: `add-division --name "..." [--sort-order N]` dan `set-division-active --name "..." --active true|false`.
 Perintah lain: `migrate --to N`, `migrate-down --steps N`, `reset-password --email ...` (juga mencabut semua sesi). Kata sandi minimal 12 karakter; untuk skrip pakai `--password-stdin`.
 
@@ -47,7 +47,7 @@ Telegram (SA 6, 8). Secret hanya dari environment, tidak pernah ke repo, log, AP
 | `LINK_TOKEN_TTL_HOURS` | 72 | masa berlaku tautan driver (SA A7, Needs confirmation) |
 | `TELEGRAM_API_BASE` | `https://api.telegram.org` | untuk uji |
 
-CLI Telegram: `set-admin-telegram --email ... --telegram-user-id N` (akun admin yang boleh memberi perintah booking di grup; ID dari `from.id`), `set-webhook --url https://domain/api/telegram/webhook` (mendaftarkan webhook dan daftar perintah bot), `set-commands` (menu perintah bot per chat menurut peran, termasuk driver dan admin tertaut; webhook tidak disentuh; ulangi bila ada driver atau admin baru tertaut sebelum fitur ini). Bot Telegram, privacy mode, dan penambahan ke grup dikerjakan manusia atau DevOps (SA 13.4).
+CLI Telegram: `set-admin-telegram --email ... --telegram-user-id N` (akun admin yang boleh memberi perintah pesanan di grup; ID dari `from.id`), `set-webhook --url https://domain/api/telegram/webhook` (mendaftarkan webhook dan daftar perintah bot), `set-commands` (menu perintah bot per chat menurut peran, termasuk driver dan admin tertaut; webhook tidak disentuh; ulangi bila ada driver atau admin baru tertaut sebelum fitur ini). Bot Telegram, privacy mode, dan penambahan ke grup dikerjakan manusia atau DevOps (SA 13.4).
 Aplikasi harus berjalan sebagai satu proses (`uvicorn` tanpa `--workers`): worker pengiriman hidup di dalam proses itu dan menjaga urutan kirim per driver.
 Batas laju akses tanpa login (SA 4.4, D10) dipasang di nginx oleh DevOps (`limit_req` per IP untuk `/api/public/*`, angka awal 10 per detik burst 20, Needs confirmation), bukan di aplikasi. Aplikasi hanya membatasi ukuran halaman, rentang tanggal, dan cache dashboard.
 
@@ -63,7 +63,7 @@ Login baru memakai `POST /api/login` dengan `{identifier, password}`. `identifie
 
 Semua route berikut juga wajib sesi, dan yang mengubah data wajib CSRF.
 
-Revisi 2026-12-07 (PRD 16): booking boleh lebih dari satu hari (Full day: jam mulai kerja hari pertama sampai jam selesai kerja hari terakhir); `GET|POST|PATCH|DELETE /api/admin/divisions` (`?include_inactive=true` menambah `is_active`, `employee_count`); `POST|PATCH|DELETE /api/admin/history` (perjalanan lampau, hapus lunak, tanpa Telegram); `GET /api/admin/history/export?month=YYYY-MM[&driver_id=]` (.xlsx); respons publik memuat `completed_at`.
+Revisi gelombang 2 (PRD 17, JAPRI-161): pesanan lintas hari per_jam memakai `day_slots` `[{date, start_time, end_time}]`, satu entri untuk tiap tanggal dari mulai sampai selesai (422 `day_slots_required`, `day_slots_invalid`, `day_slots_not_allowed` untuk satu hari, `time_per_day` bila jam dikirim di tingkat atas, `full_day_time_fixed` bila Full day memakai `day_slots`). Bentrok dihitung per jam tiap hari (tabel `booking_segment`), jadi pesanan lain di luar jam itu pada hari yang sama tetap bisa masuk; pesanan lama tidak diubah. Migrasi 0017 menurunkan hanya bila `booking_segment` kosong. Superadmin (403 `forbidden` bila bukan superadmin): `GET /api/admin/admins`, `POST /api/admin/admins` (201, `temporary_password` hanya di respons ini), `PATCH /api/admin/admins/{id}` (422 `self_deactivate` atau `self_demote` untuk diri sendiri), `POST /api/admin/admins/{id}/reset-password` (204). Telegram: `/pesan` untuk admin tertaut membuka tautan form pesanan; `/booking` tetap diterima. Revisi 2026-12-07 (PRD 16): booking boleh lebih dari satu hari (Full day: jam mulai kerja hari pertama sampai jam selesai kerja hari terakhir); `GET|POST|PATCH|DELETE /api/admin/divisions` (`?include_inactive=true` menambah `is_active`, `employee_count`); `POST|PATCH|DELETE /api/admin/history` (perjalanan lampau, hapus lunak, tanpa Telegram); `GET /api/admin/history/export?month=YYYY-MM[&driver_id=]` (.xlsx); respons publik memuat `completed_at`.
 
 | | Hasil |
 |---|---|

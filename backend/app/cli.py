@@ -87,6 +87,9 @@ def main(argv=None, env=None):
     p.add_argument("--name", required=True)
     p.add_argument("--active", choices=("true", "false"), required=True)
 
+    p = sub.add_parser("set-superadmin", help="jadikan admin yang sudah ada sebagai superadmin (kelola admin); tanpa sandi")
+    p.add_argument("--email", required=True)
+
     p = sub.add_parser("set-admin-telegram", help="daftarkan akun Telegram admin untuk perintah booking di grup")
     p.add_argument("--email", required=True)
     p.add_argument("--telegram-user-id", type=int, required=True)
@@ -113,6 +116,9 @@ def main(argv=None, env=None):
         elif args.command == "add-division":
             divisions.add(conn, args.name, args.sort_order)
             print("Divisi ditambahkan.")
+        elif args.command == "set-superadmin":
+            auth.set_superadmin(conn, args.email)
+            print("Superadmin ditetapkan.")
         elif args.command == "set-admin-telegram":
             auth.set_telegram_user(conn, args.email, args.telegram_user_id)
             print("Akun Telegram admin terdaftar.")

@@ -219,7 +219,7 @@ def test_selesai_with_nothing_running(linked, tclient, tg, division_id):
     flush(tclient.app)
     tg.sent.clear()
     post_update(tclient, message_update("/selesai"))
-    assert tg.sent[-1]["text"] == "Tidak ada booking yang sedang berjalan."
+    assert tg.sent[-1]["text"] == "Tidak ada pesanan yang sedang berjalan."
 
 
 def test_selesai_lists_only_berjalan_and_closes_chosen_one(linked, tclient, tg, conn, division_id):
@@ -237,7 +237,7 @@ def test_selesai_lists_only_berjalan_and_closes_chosen_one(linked, tclient, tg, 
     assert upcoming["id"] not in [int(d.split(":")[1]) for d in data if d.startswith("done:")]
     post_update(tclient, callback_update(f"done:{b['id']}"))
     assert [status_of(conn, x["id"]) for x in (a, b, upcoming)] == ["active", "completed", "active"]
-    assert "Booking selesai" in tg.sent[-1]["text"] and "Kantor B" in tg.sent[-1]["text"]
+    assert "Pesanan selesai" in tg.sent[-1]["text"] and "Kantor B" in tg.sent[-1]["text"]
     assert tg.answered
     row = conn.execute(
         "SELECT actor_type, actor_label FROM audit_log WHERE entity_type = 'booking' AND action = 'complete'"
@@ -252,7 +252,7 @@ def test_selesai_single_running_closes_directly_and_tells_only_the_group(linked,
     before = conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0]
     post_update(tclient, message_update("/selesai"))
     assert status_of(conn, only["id"]) == "completed"
-    assert "Booking selesai" in tg.sent[-1]["text"]
+    assert "Pesanan selesai" in tg.sent[-1]["text"]
     new = conn.execute("SELECT kind, to_group, status FROM telegram_message ORDER BY id").fetchall()[before:]
     assert [tuple(r) for r in new] == [("booking_completed_by_driver", 1, "pending")]
 
@@ -316,7 +316,7 @@ def test_list_is_capped_at_ten_buttons(linked, tclient, tg, division_id):
     post_update(tclient, message_update("/selesai"))
     keyboard = tg.sent[-1]["markup"]["inline_keyboard"]
     assert len(keyboard) == 11
-    assert "2 booking berjalan lain" in tg.sent[-1]["text"]
+    assert "2 pesanan berjalan lain" in tg.sent[-1]["text"]
 
 
 def test_reply_failure_does_not_fail_webhook(linked, tclient, tg):

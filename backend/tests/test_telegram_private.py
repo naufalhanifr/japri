@@ -66,7 +66,7 @@ def test_oke_twice_confirms_once(setup, tclient, tapp, tg, conn):
     post_update(tclient, message_update("/oke"))
     before = conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0], conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
     post_update(tclient, message_update("/oke"))
-    assert last_private(tg) == "Tidak ada booking yang menunggu konfirmasi."
+    assert last_private(tg) == "Tidak ada pesanan yang menunggu konfirmasi."
     after = conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0], conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
     assert after == before
 
@@ -77,7 +77,7 @@ def test_oke_with_reply_to_an_already_confirmed_booking_says_so(setup, tclient, 
     request = tg.to(DRIVER_CHAT)[0]
     post_update(tclient, message_update("/oke"))
     post_update(tclient, message_update("/oke", reply_to=request["message_id"]))
-    assert last_private(tg) == "Booking ini sudah dikonfirmasi."
+    assert last_private(tg) == "Pesanan ini sudah dikonfirmasi."
 
 
 def test_oke_with_two_pending_needs_a_reply(setup, tclient, tapp, tg, conn):
@@ -86,7 +86,7 @@ def test_oke_with_two_pending_needs_a_reply(setup, tclient, tapp, tg, conn):
     flush(tapp)
     one, two = tg.to(DRIVER_CHAT)
     post_update(tclient, message_update("/oke"))
-    assert last_private(tg) == "Balas pesan booking yang dimaksud dengan /oke."
+    assert last_private(tg) == "Balas pesan pesanan yang dimaksud dengan /oke."
     assert [status_of(conn, b["id"]) for b in (first, second)] == ["pending", "pending"]
     post_update(tclient, message_update("/oke", reply_to=two["message_id"]))
     assert [status_of(conn, b["id"]) for b in (first, second)] == ["pending", "active"]
@@ -100,7 +100,7 @@ def test_oke_on_cancelled_booking_is_refused(setup, tclient, tapp, tg, conn):
     request = tg.to(DRIVER_CHAT)[0]
     session[0].post(f"/api/admin/bookings/{b['id']}/cancel", headers=hdr(session[1]))
     post_update(tclient, message_update("/oke", reply_to=request["message_id"]))
-    assert last_private(tg) == "Booking ini sudah dibatalkan."
+    assert last_private(tg) == "Pesanan ini sudah dibatalkan."
     assert status_of(conn, b["id"]) == "cancelled"
 
 
@@ -118,7 +118,7 @@ def test_oke_from_another_driver_never_touches_this_booking(setup, tclient, tapp
     link_driver(conn, other["id"], chat_id=OTHER_CHAT)
     post_update(tclient, message_update("/oke", user=OTHER_CHAT))
     assert status_of(conn, b["id"]) == "pending"
-    assert last_private(tg, OTHER_CHAT) == "Tidak ada booking yang menunggu konfirmasi."
+    assert last_private(tg, OTHER_CHAT) == "Tidak ada pesanan yang menunggu konfirmasi."
 
 
 def test_oke_on_legacy_overlap_is_refused_and_booking_stays_pending(setup, tclient, tg, conn):
@@ -130,7 +130,7 @@ def test_oke_on_legacy_overlap_is_refused_and_booking_stays_pending(setup, tclie
         "'active', created_by_admin_id, created_at, updated_at FROM booking WHERE id = ?", (b["id"],))
     post_update(tclient, message_update("/oke"))
     assert status_of(conn, b["id"]) == "pending"
-    assert last_private(tg) == "Booking ini bentrok dengan booking lain milik Anda. Minta admin mengubah jadwalnya."
+    assert last_private(tg) == "Pesanan ini bentrok dengan pesanan lain milik Anda. Minta admin mengubah jadwalnya."
 
 
 # --- /cancel ---
@@ -142,13 +142,13 @@ def test_cancel_by_driver_stores_reason_tells_group_and_hides_it_from_public(set
     post_update(tclient, message_update("/cancel Mobil <sedang> di bengkel & rusak"))
     row = conn.execute("SELECT status, cancelled_by, cancel_reason FROM booking WHERE id = ?", (b["id"],)).fetchone()
     assert tuple(row) == ("cancelled", "driver", "Mobil <sedang> di bengkel & rusak")
-    assert last_private(tg) == "Booking dibatalkan: Senin, 23 Nov · 14:00–16:00 · Bandara Halim. Grup sudah diberi tahu."
+    assert last_private(tg) == "Pesanan dibatalkan: Senin, 23 Nov · 14:00–16:00 · Bandara Halim. Grup sudah diberi tahu."
     audit = conn.execute("SELECT actor_type, after_json FROM audit_log WHERE action = 'cancel'").fetchone()
     assert audit["actor_type"] == "driver" and "Mobil <sedang> di bengkel & rusak" in audit["after_json"]
     flush(tapp)
     text = tg.to(GROUP_ID)[-1]["text"]
     assert text == (
-        "<b>Booking Dibatalkan</b>\n---\nDriver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - 16:00\n"
+        "<b>Pesanan Dibatalkan</b>\n---\nDriver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - 16:00\n"
         "Pemesan: Maya (Operasional)\nKategori Tujuan: Uji 2\nTujuan: Bandara Halim\nCatatan: -\n"
         "Alasan: Mobil &lt;sedang&gt; di bengkel &amp; rusak\n---\nPembuat: Admin Uji (admin)")
     admin = session[0].get(f"/api/admin/bookings/{b['id']}").json()
@@ -181,14 +181,14 @@ def test_cancel_needs_a_reason_of_one_to_200_characters(setup, tclient, tapp, tg
 def test_cancel_without_reply_needs_exactly_one_cancellable_booking(setup, tclient, tapp, tg, conn):
     session, driver, division_id = setup
     post_update(tclient, message_update("/cancel Sakit"))
-    assert last_private(tg) == "Tidak ada booking yang bisa dibatalkan."
+    assert last_private(tg) == "Tidak ada pesanan yang bisa dibatalkan."
     a = pending(setup)
     scheduled = make_booking(session, driver["id"], division_id, start_time="17:00", end_time="18:00")["booking"]
     flush(tapp)
     post_update(tclient, message_update("/cancel Sakit"))
-    assert last_private(tg).startswith("Ada lebih dari satu booking yang bisa dibatalkan.")
+    assert last_private(tg).startswith("Ada lebih dari satu pesanan yang bisa dibatalkan.")
     assert [status_of(conn, x["id"]) for x in (a, scheduled)] == ["pending", "active"]
-    request = next(m for m in tg.to(DRIVER_CHAT) if "Konfirmasi Booking" in m["text"])
+    request = next(m for m in tg.to(DRIVER_CHAT) if "Konfirmasi Pesanan" in m["text"])
     post_update(tclient, message_update("/cancel Sakit", reply_to=request["message_id"]))
     assert [status_of(conn, x["id"]) for x in (a, scheduled)] == ["cancelled", "active"]
 
@@ -197,7 +197,7 @@ def test_cancel_refuses_running_and_closed_bookings(setup, tclient, tapp, tg, co
     session, driver, division_id = setup
     running = make_booking(session, driver["id"], division_id, start_time="09:00", end_time="12:00")["booking"]
     post_update(tclient, message_update("/cancel Sakit"))
-    assert last_private(tg) == "Tidak ada booking yang bisa dibatalkan."  # Berjalan tidak ikut dipilih
+    assert last_private(tg) == "Tidak ada pesanan yang bisa dibatalkan."  # Berjalan tidak ikut dipilih
     assert status_of(conn, running["id"]) == "active"
     tg.sent.clear()
     # Booking Berjalan yang dipilih lewat balasan pesan ditolak dengan alasan yang jelas.
@@ -206,11 +206,11 @@ def test_cancel_refuses_running_and_closed_bookings(setup, tclient, tapp, tg, co
         "created_at) VALUES (?, ?, 'booking_updated', 0, ?, 't', 'sent', 4242, '2026-11-23T00:00:00Z')",
         (driver["id"], running["id"], DRIVER_CHAT))
     post_update(tclient, message_update("/cancel Sakit", reply_to=4242))
-    assert last_private(tg) == ("Booking ini sedang berjalan, jadi tidak bisa dibatalkan. "
+    assert last_private(tg) == ("Pesanan ini sedang berjalan, jadi tidak bisa dibatalkan. "
                                 "Kirim Selesai jika sudah selesai, atau hubungi admin.")
     session[0].post(f"/api/admin/bookings/{running['id']}/complete", headers=hdr(session[1]))
     post_update(tclient, message_update("/cancel Sakit", reply_to=4242))
-    assert last_private(tg) == "Booking ini sudah Selesai."
+    assert last_private(tg) == "Pesanan ini sudah Selesai."
     assert status_of(conn, running["id"]) == "completed"
 
 
@@ -221,7 +221,7 @@ def test_cancel_loses_race_against_admin(setup, tclient, tapp, tg, conn):
     request = tg.to(DRIVER_CHAT)[0]
     session[0].post(f"/api/admin/bookings/{b['id']}/cancel", headers=hdr(session[1]))
     post_update(tclient, message_update("/cancel Sakit", reply_to=request["message_id"]))
-    assert last_private(tg) == "Booking ini sudah Dibatalkan."
+    assert last_private(tg) == "Pesanan ini sudah Dibatalkan."
     row = conn.execute("SELECT cancelled_by, cancel_reason FROM booking WHERE id = ?", (b["id"],)).fetchone()
     assert tuple(row) == ("admin", None)
 
@@ -234,7 +234,7 @@ def test_cancel_never_touches_another_drivers_booking(setup, tclient, tapp, tg, 
     flush(tapp)
     post_update(tclient, message_update("/cancel Sakit", reply_to=tg.to(OTHER_CHAT)[0]["message_id"]))
     assert status_of(conn, theirs["id"]) == "pending"
-    assert last_private(tg) == "Tidak ada booking yang bisa dibatalkan."
+    assert last_private(tg) == "Tidak ada pesanan yang bisa dibatalkan."
 
 
 def test_cancel_in_a_chat_that_is_not_the_linked_chat_is_ignored(setup, tclient, tg, conn):
@@ -251,7 +251,7 @@ def test_selesai_ignores_a_scheduled_booking_tomorrow(setup, tclient, tg, conn):
     b = make_booking(session, driver["id"], division_id, start_date="2026-11-24", end_date="2026-11-24")["booking"]
     for text in ("Selesai", "/selesai", "selesai"):
         post_update(tclient, message_update(text))
-        assert last_private(tg) == "Tidak ada booking yang sedang berjalan."
+        assert last_private(tg) == "Tidak ada pesanan yang sedang berjalan."
     assert status_of(conn, b["id"]) == "active"
 
 
@@ -269,9 +269,9 @@ def test_done_button_for_scheduled_or_pending_booking_changes_nothing(setup, tcl
     scheduled = make_booking(session, driver["id"], division_id)["booking"]
     waiting = make_booking(session, driver["id"], division_id, confirm=False, start_time="17:00", end_time="18:00")["booking"]
     post_update(tclient, callback_update(f"done:{scheduled['id']}"))
-    assert last_private(tg) == "Booking ini belum berjalan, jadi belum bisa ditandai selesai."
+    assert last_private(tg) == "Pesanan ini belum berjalan, jadi belum bisa ditandai selesai."
     post_update(tclient, callback_update(f"done:{waiting['id']}"))
-    assert last_private(tg) == "Booking ini belum dikonfirmasi, jadi belum bisa ditandai selesai. Kirim /oke untuk menerimanya."
+    assert last_private(tg) == "Pesanan ini belum dikonfirmasi, jadi belum bisa ditandai selesai. Kirim /oke untuk menerimanya."
     assert [status_of(conn, b["id"]) for b in (scheduled, waiting)] == ["active", "pending"]
     assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action = 'complete'").fetchone()[0] == 0
 
@@ -316,9 +316,9 @@ def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, 
     post_update(tclient, callback_update(f"done:{by_driver['id']}"))
     session[0].post(f"/api/admin/bookings/{by_admin['id']}/complete", headers=hdr(session[1]))
     flush(tapp)
-    assert tg.to(GROUP_ID)[-2]["text"].startswith("<b>Booking Selesai</b>\n---\nDriver: Budi Santoso")
-    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Booking Selesai</b>\n---\nDriver: Budi Santoso")
-    assert "Booking Selesai" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert tg.to(GROUP_ID)[-2]["text"].startswith("<b>Pesanan Selesai</b>\n---\nDriver: Budi Santoso")
+    assert tg.to(GROUP_ID)[-1]["text"].startswith("<b>Pesanan Selesai</b>\n---\nDriver: Budi Santoso")
+    assert "Pesanan Selesai" in tg.to(DRIVER_CHAT)[-1]["text"]
     kinds = [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message WHERE status != 'skipped' ORDER BY id")]
     assert kinds == ["booking_created", "booking_created",
                      "booking_completed_by_driver", "booking_completed_by_admin", "booking_completed_by_admin"]
@@ -326,4 +326,4 @@ def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, 
 
 def test_help_lists_the_three_commands(setup, tclient, tg):
     post_update(tclient, message_update("halo"))
-    assert last_private(tg) == "Kirim /oke untuk menerima booking, <b>Selesai</b> untuk menutup booking, atau /cancel dan alasannya untuk membatalkan."
+    assert last_private(tg) == "Kirim /oke untuk menerima pesanan, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."

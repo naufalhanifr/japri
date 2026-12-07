@@ -1,0 +1,137 @@
+"""PRD 17 (gelombang 2, JAPRI-161): jam per hari pesanan lintas hari (S4), superadmin (S8), migrasi 0017."""
+
+import pytest
+
+from app import auth, migrate
+from app.db import connect
+from conftest import EMAIL, booking_body, hdr
+from test_admin_bot import ADMIN_CHAT, bot, link_admin, setup  # noqa: F401
+
+
+def slots(*dates, start="08:00", end="10:00"):
+    return [{"date": d, "start_time": start, "end_time": end} for d in dates]
+
+
+def post_booking(setup, body):
+    client, csrf = setup[0]
+    return client.post("/api/admin/bookings", headers=hdr(csrf), json=body)
+
+
+def reason(r):
+    return r.json()["error"]["details"][0]["reason"]
+
+
+def test_jam_per_hari_hanya_menempati_jam_yang_dipilih(setup):
+    driver, division_id = setup[1], setup[2]
+    multi = booking_body(driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-16", start_time=None,
+                         end_time=None, day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16"))
+    r = post_booking(setup, multi)
+    assert r.status_code == 201, r.text
+    shown = [{"date": d["date"], "start": d["start"], "end": d["end"]} for d in r.json()["booking"]["day_slots"]]
+    assert shown == [{"date": d["date"], "start": d["start_time"], "end": d["end_time"]}
+                     for d in slots("2026-12-14", "2026-12-15", "2026-12-16")]
+
+    free_hour = post_booking(setup, booking_body(driver["id"], division_id, start_date="2026-12-15",
+                                                   end_date="2026-12-15", start_time="14:00", end_time="16:00"))
+    assert free_hour.status_code == 201, free_hour.text
+
+    clash = post_booking(setup, booking_body(driver["id"], division_id, start_date="2026-12-15",
+                                               end_date="2026-12-15", start_time="09:00", end_time="11:00"))
+    assert clash.status_code == 409 and clash.json()["error"]["code"] == "booking_overlap"
+
+
+@pytest.mark.parametrize("case, expected", [
+    ("per_jam_tanpa_jam_per_hari", "day_slots_required"),
+    ("jam_per_hari_kurang_satu_tanggal", "day_slots_invalid"),
+    ("jam_di_tingkat_atas_lintas_hari", "time_per_day"),
+    ("jam_per_hari_satu_hari", "day_slots_not_allowed"),
+    ("full_day_dengan_jam_per_hari", "full_day_time_fixed"),
+    ("jam_per_hari_selesai_sebelum_mulai", "invalid_range"),
+    ("lebih_dari_366_hari", "range_too_long"),
+])
+def test_validasi_jam_per_hari(setup, case, expected):
+    driver, division_id = setup[1], setup[2]
+    multi = dict(start_date="2026-12-14", end_date="2026-12-16", start_time=None, end_time=None)
+    bodies = {
+        "per_jam_tanpa_jam_per_hari": booking_body(driver["id"], division_id, **multi),
+        "jam_per_hari_kurang_satu_tanggal": booking_body(driver["id"], division_id, **multi,
+                                                         day_slots=slots("2026-12-14", "2026-12-15")),
+        "jam_di_tingkat_atas_lintas_hari": booking_body(driver["id"], division_id, **multi,
+                                                        day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16")) | {
+            "start_time": "08:00"},
+        "jam_per_hari_satu_hari": booking_body(driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-14",
+                                               start_time=None, end_time=None, day_slots=slots("2026-12-14")),
+        "full_day_dengan_jam_per_hari": booking_body(driver["id"], division_id, **multi, schedule_type="full_day",
+                                                     day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16")),
+        "jam_per_hari_selesai_sebelum_mulai": booking_body(
+            driver["id"], division_id, **multi, day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16")) | {
+            "day_slots": slots("2026-12-14", "2026-12-15", "2026-12-16")[:2] + [
+                {"date": "2026-12-16", "start_time": "10:00", "end_time": "08:00"}]},
+        "lebih_dari_366_hari": booking_body(driver["id"], division_id, start_date="2026-01-01", end_date="2027-01-05",
+                                            schedule_type="full_day", start_time=None, end_time=None),
+    }
+    r = post_booking(setup, bodies[case])
+    assert r.status_code == 422, r.text
+    assert reason(r) == expected, r.text
+
+
+def test_hanya_superadmin_bisa_mengelola_admin(session, conn, admin_id):
+    client, csrf = session
+    assert client.get("/api/admin/admins").status_code == 403
+
+    auth.set_superadmin(conn, EMAIL)
+    listed = client.get("/api/admin/admins")
+    assert listed.status_code == 200
+    assert [item["is_self"] for item in listed.json()["items"] if item["id"] == admin_id] == [True]
+
+    created = client.post("/api/admin/admins", headers=hdr(csrf), json={"email": "baru@example.test", "display_name": "Baru"})
+    assert created.status_code == 201, created.text
+    temporary = created.json()["temporary_password"]
+    assert temporary and temporary not in str(list(conn.execute("SELECT * FROM audit_log")))
+    other = created.json()["admin"]["id"]
+
+    assert client.post("/api/admin/admins", headers=hdr(csrf),
+                       json={"email": "baru@example.test", "display_name": "Lagi"}).status_code == 409
+    assert client.patch(f"/api/admin/admins/{admin_id}", headers=hdr(csrf), json={"is_active": False}).json()[
+        "error"]["code"] == "self_deactivate"
+    promoted = client.patch(f"/api/admin/admins/{other}", headers=hdr(csrf), json={"is_superadmin": True})
+    assert promoted.status_code == 200 and promoted.json()["is_superadmin"] is True
+
+    reset = client.post(f"/api/admin/admins/{other}/reset-password", headers=hdr(csrf),
+                        json={"temporary_password": "sandi-reset-123"})
+    assert reset.status_code == 204
+    assert conn.execute("SELECT must_change_password FROM admin WHERE id = ?", (other,)).fetchone()[0] == 1
+
+
+def test_set_superadmin_tanpa_sandi_dan_akun_tak_dikenal(conn, admin_id):
+    with pytest.raises(ValueError):
+        auth.set_superadmin(conn, "tidak-ada@example.test")
+    auth.set_superadmin(conn, EMAIL)
+    assert conn.execute("SELECT is_superadmin FROM admin WHERE id = ?", (admin_id,)).fetchone()[0] == 1
+
+
+def test_migration_0017_up_down_up_and_guard(tmp_path):
+    conn = connect(str(tmp_path / "m.db"))
+    migrate.up(conn, target=16)
+    assert migrate.up(conn) == [17]
+    assert "is_superadmin" in [r[1] for r in conn.execute("PRAGMA table_info(admin)")]
+    conn.execute("PRAGMA foreign_keys = OFF")  # baris segmen sengaja tanpa pesanan induk, hanya untuk menguji penjaga
+    conn.execute("INSERT INTO booking_segment (booking_id, start_at, end_at) VALUES (999, "
+                 "'2026-12-14T01:00:00Z', '2026-12-14T02:00:00Z')")
+    with pytest.raises(Exception, match="down_ditolak_jam_per_hari_terpakai"):
+        migrate.down(conn)
+    conn.execute("DELETE FROM booking_segment")
+    assert migrate.down(conn) == [17]
+    assert "booking_segment" not in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    assert "is_superadmin" not in [r[1] for r in conn.execute("PRAGMA table_info(admin)")]
+    assert migrate.up(conn) == [17]
+    assert migrate.current_version(conn) == 17
+
+
+def test_pesan_membuka_tautan_dan_booking_tetap_diterima(setup, tclient, tg, conn):
+    link_admin(conn)
+    bot(tclient, "/pesan")
+    [reply] = tg.to(ADMIN_CHAT)
+    assert "form pesanan" in reply["text"] or "tautan" in reply["text"].lower()
+    bot(tclient, "/booking")
+    assert len(tg.to(ADMIN_CHAT)) == 2

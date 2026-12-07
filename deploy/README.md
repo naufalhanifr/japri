@@ -100,6 +100,7 @@ sudo install -d -o japri -g japri -m 0700 /var/lib/japri /var/backups/japri
 sudo /srv/japri/deploy/japri-cli migrate
 sudo /srv/japri/deploy/japri-cli create-admin --email <email> --display-name "<nama>"   # kata sandi lewat prompt (atau --password-stdin), minimal 8 karakter; boleh lebih dari satu admin
 sudo /srv/japri/deploy/japri-cli add-division --name "<Divisi>"
+sudo /srv/japri/deploy/japri-cli set-superadmin --email <email>   # akun harus sudah ada (create-admin); tanpa sandi
 
 sudo cp /srv/japri/deploy/systemd/* /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -176,6 +177,7 @@ srv 'sudo systemctl start japri-backup'
 # lalu jalankan blok "Di komputer pengembang" di bagian 2: git archive, build, kirim
 srv 'set -e; sudo /srv/japri/backend/.venv/bin/pip install -q -r /srv/japri/backend/requirements.txt
      sudo /srv/japri/deploy/japri-cli migrate; sudo systemctl restart japri; systemctl is-active japri
+     # migrasi 0017 (gelombang 2): bila akun superadmin belum ada, buat dulu lewat create-admin, lalu set-superadmin --email <email>
      sudo /srv/japri/deploy/japri-cli set-commands'   # menu perintah bot; tidak menyentuh webhook
 ```
 

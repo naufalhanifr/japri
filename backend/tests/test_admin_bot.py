@@ -208,7 +208,7 @@ def test_one_account_can_be_driver_and_admin(setup, tclient, tapp, tg, conn):
     assert r.status_code == 201
     flush(tapp)
     titles = [re.match(r"<b>(.+?)</b>", m["text"])[1] for m in tg.to(DRIVER_CHAT) if m["text"].startswith("<b>")]
-    assert titles[-2:] == ["Konfirmasi Booking", "Booking Dibuat"]  # pesan driver dan salinan admin, dua pesan berbeda
+    assert titles[-2:] == ["Konfirmasi Pesanan", "Pesanan Dibuat"]  # pesan driver dan salinan admin, dua pesan berbeda
     bot(tclient, "/oke", user=DRIVER_CHAT)
     assert conn.execute("SELECT status FROM booking").fetchone()[0] == "active"
     other = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
@@ -232,7 +232,7 @@ def test_set_commands_registers_menu_without_touching_webhook(settings, conn, ca
     s = replace(settings, telegram_bot_token=BOT_TOKEN)
     assert cli._set_commands(s, conn, transport=httpx2.MockTransport(handler)) == 0
     assert set(calls) == {"setMyCommands"}
-    assert [c["command"] for c in COMMANDS] == ["booking", "oke", "selesai", "cancel"]
+    assert [c["command"] for c in COMMANDS] == ["pesan", "oke", "selesai", "cancel"]
     out = capsys.readouterr()
     assert BOT_TOKEN not in out.out + out.err
     calls.clear()
@@ -249,9 +249,9 @@ def test_menus_are_per_chat_by_role(setup, tclient, tg, conn):
     assert both and apply_menus(conn, tg) == 2
     by_scope = {(s["type"], s.get("chat_id")): cmds for cmds, s in tg.commands}
     assert by_scope[("default", None)] == []
-    assert by_scope[("all_group_chats", None)] == ["booking", "oke", "selesai", "cancel"]
-    assert by_scope[("chat", ADMIN_CHAT)] == ["booking", "oke", "selesai", "cancel"]
-    assert by_scope[("chat", DRIVER_CHAT)] == ["booking", "oke", "selesai", "cancel"]  # akun dua peran
+    assert by_scope[("all_group_chats", None)] == ["pesan", "oke", "selesai", "cancel"]
+    assert by_scope[("chat", ADMIN_CHAT)] == ["pesan", "oke", "selesai", "cancel"]
+    assert by_scope[("chat", DRIVER_CHAT)] == ["pesan", "oke", "selesai", "cancel"]  # akun dua peran
     conn.execute("DELETE FROM admin WHERE id = ?", (both,))
     tg.commands.clear()
     apply_menus(conn, tg)
@@ -266,7 +266,7 @@ def test_linking_an_account_sets_its_chat_menu(tsession, tclient, tg, conn):
     assert tg.commands[-1] == (["oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6001})
     admin_code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
     bot(tclient, f"/start {admin_code}", user=6002)
-    assert tg.commands[-1] == (["booking", "oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6002})
+    assert tg.commands[-1] == (["pesan", "oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6002})
 
 
 def messages_to_admin(conn):
@@ -284,15 +284,15 @@ def test_exact_message_format_and_admin_copy_for_admin_booking(setup, tclient, t
     detail = (f"Driver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - selesai\nPemesan: Maya (Operasional)\n"
               f"Kategori Tujuan: {category}\nTujuan: Bandara Halim\nCatatan: Bawa &lt;dokumen&gt;")
     footer = "\n---\nPembuat: Admin Uji (admin)"
-    assert tg.to(DRIVER_CHAT)[0]["text"] == f"<b>Konfirmasi Booking</b>\n---\n{detail}{footer}\n\nBalas /oke untuk menerima jadwal ini."
-    assert tg.to(GROUP_ID)[0]["text"] == f"<b>Booking Dibuat</b>\n---\n{detail}{footer}"
+    assert tg.to(DRIVER_CHAT)[0]["text"] == f"<b>Konfirmasi Pesanan</b>\n---\n{detail}{footer}\n\nBalas /oke untuk menerima jadwal ini."
+    assert tg.to(GROUP_ID)[0]["text"] == f"<b>Pesanan Dibuat</b>\n---\n{detail}{footer}"
     assert tg.to(ADMIN_CHAT)[0]["text"] == tg.to(GROUP_ID)[0]["text"]
     assert "Balas /oke" not in tg.to(GROUP_ID)[0]["text"] and "Balas /oke" not in tg.to(ADMIN_CHAT)[0]["text"]
     bot(tclient, "/oke", user=DRIVER_CHAT)
     bot(tclient, "/cancel Mobil rusak", user=DRIVER_CHAT)
     flush(tapp)
     titles = [re.match(r"<b>(.+?)</b>", m["text"])[1] for m in tg.to(ADMIN_CHAT)]
-    assert titles == ["Booking Dibuat", "Jadwal Diterima", "Booking Dibatalkan"]
+    assert titles == ["Pesanan Dibuat", "Jadwal Diterima", "Pesanan Dibatalkan"]
     assert "Alasan: Mobil rusak\n---\nPembuat" in tg.to(ADMIN_CHAT)[-1]["text"]
     assert [m["kind"] for m in messages_to_admin(conn)] == ["booking_created", "booking_confirmed", "booking_cancelled_by_driver"]
 
@@ -373,7 +373,7 @@ def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
     assert migrate.down(conn) == [15]
     assert [tuple(r) for r in conn.execute("SELECT id, email FROM admin")] == before
     assert "admin_id" not in [r[1] for r in conn.execute("PRAGMA table_info(telegram_message)")]
-    assert migrate.up(conn) == [15, 16]
+    assert migrate.up(conn) == [15, 16, 17]
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
@@ -403,7 +403,7 @@ def test_every_change_gets_its_own_berubah_line_and_goes_to_group_and_admin_copy
         assert line in group
     assert group.index("Berubah: Driver") < group.index("Berubah: Pemesan") < group.index("Berubah: Catatan")
     assert tg.to(ADMIN_CHAT)[-1]["text"] == group
-    assert tg.to(5002)[-1]["text"].startswith("<b>Konfirmasi Booking</b>")  # driver baru tetap diminta /oke
+    assert tg.to(5002)[-1]["text"].startswith("<b>Konfirmasi Pesanan</b>")  # driver baru tetap diminta /oke
     from app import messages
 
     before = {"driver_id": 1, "requester_name": "A", "division_id": 1, "destination": "T", "category_id": None,

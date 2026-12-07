@@ -13,38 +13,38 @@ ASK_OKE = "Balas /oke untuk menerima jadwal ini."
 LINK_OK = "Akun Anda terhubung sebagai {name}. Jadwal tugas akan dikirim ke sini. Setelah tugas selesai, kirim kata <b>Selesai</b>."
 LINK_INVALID = "Kode atau tautan ini tidak berlaku. Minta admin membuat tautan baru."
 LINK_NOT_LINKED = "Akun ini belum terhubung ke driver mana pun. Minta admin mengirim tautan atau kode untuk Anda."
-LINK_OK_ADMIN = "Akun admin {name} terhubung ke bot. Kirim /booking untuk mendapat tautan masuk ke form booking."
+LINK_OK_ADMIN = "Akun admin {name} terhubung ke bot. Kirim /pesan untuk mendapat tautan masuk ke form pesanan."
 BOOKING_LINK = "Tautan masuk berlaku 5 menit dan hanya bisa dipakai sekali. Jangan diteruskan."
-BOOKING_BUTTON = "Buka form booking"
+BOOKING_BUTTON = "Buka form pesanan"
 BOOKING_UNAVAILABLE = "Tautan belum bisa dibuat. Hubungi pengelola sistem."
 NOT_AVAILABLE = "Perintah ini tidak tersedia untuk akun ini."
 LINK_ALREADY = "Akun Anda sudah terhubung sebagai {name}."
 LINK_TAKEN = "Akun Telegram ini sudah terhubung ke driver lain."
-HELP = "Kirim /oke untuk menerima booking, <b>Selesai</b> untuk menutup booking, atau /cancel dan alasannya untuk membatalkan."
-NONE_RUNNING = "Tidak ada booking yang sedang berjalan."
-PICK = "Pilih booking yang sudah selesai:"
-PICK_MORE = "Masih ada {n} booking berjalan lain. Selesaikan yang di atas dulu, lalu kirim Selesai lagi."
-DONE = "Booking selesai: {what}. Terima kasih."
-DONE_ALREADY = "Booking ini sudah {state}."
-DONE_NOT_STARTED = "Booking ini belum berjalan, jadi belum bisa ditandai selesai."
-DONE_PENDING = "Booking ini belum dikonfirmasi, jadi belum bisa ditandai selesai. Kirim /oke untuk menerimanya."
-DONE_UNKNOWN = "Booking tidak ditemukan."
-GROUP_OVERLAP = "{name} sudah punya booking pada waktu itu. Pilih jam lain atau driver lain."
-GROUP_RECORDED = "Booking dicatat untuk {name}: {what}. Menunggu konfirmasi {name} di chat pribadi."
+HELP = "Kirim /oke untuk menerima pesanan, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."
+NONE_RUNNING = "Tidak ada pesanan yang sedang berjalan."
+PICK = "Pilih pesanan yang sudah selesai:"
+PICK_MORE = "Masih ada {n} pesanan berjalan lain. Selesaikan yang di atas dulu, lalu kirim Selesai lagi."
+DONE = "Pesanan selesai: {what}. Terima kasih."
+DONE_ALREADY = "Pesanan ini sudah {state}."
+DONE_NOT_STARTED = "Pesanan ini belum berjalan, jadi belum bisa ditandai selesai."
+DONE_PENDING = "Pesanan ini belum dikonfirmasi, jadi belum bisa ditandai selesai. Kirim /oke untuk menerimanya."
+DONE_UNKNOWN = "Pesanan tidak ditemukan."
+GROUP_OVERLAP = "{name} sudah punya pesanan pada waktu itu. Pilih jam lain atau driver lain."
+GROUP_RECORDED = "Pesanan dicatat untuk {name}: {what}. Menunggu konfirmasi {name} di chat pribadi."
 OKE_GROUP = "Konfirmasi dilakukan di chat pribadi dengan bot. Buka chat pribadi, lalu kirim /oke."
 OKE_DONE = "Jadwal diterima: {what}. Terima kasih."
-OKE_NONE = "Tidak ada booking yang menunggu konfirmasi."
-OKE_PICK = "Balas pesan booking yang dimaksud dengan /oke."
-OKE_ALREADY = "Booking ini sudah dikonfirmasi."
-OKE_CANCELLED = "Booking ini sudah dibatalkan."
-OKE_OVERLAP = "Booking ini bentrok dengan booking lain milik Anda. Minta admin mengubah jadwalnya."
-CANCEL_OK = "Booking dibatalkan: {what}. Grup sudah diberi tahu."
+OKE_NONE = "Tidak ada pesanan yang menunggu konfirmasi."
+OKE_PICK = "Balas pesan pesanan yang dimaksud dengan /oke."
+OKE_ALREADY = "Pesanan ini sudah dikonfirmasi."
+OKE_CANCELLED = "Pesanan ini sudah dibatalkan."
+OKE_OVERLAP = "Pesanan ini bentrok dengan pesanan lain milik Anda. Minta admin mengubah jadwalnya."
+CANCEL_OK = "Pesanan dibatalkan: {what}. Grup sudah diberi tahu."
 CANCEL_NEED_REASON = "Tulis alasannya setelah /cancel. Contoh: /cancel Mobil sedang di bengkel"
 CANCEL_TOO_LONG = "Alasan maksimal 200 karakter."
-CANCEL_NONE = "Tidak ada booking yang bisa dibatalkan."
-CANCEL_PICK = "Ada lebih dari satu booking yang bisa dibatalkan. Balas pesan booking yang dimaksud dengan /cancel dan alasannya."
-CANCEL_RUNNING = "Booking ini sedang berjalan, jadi tidak bisa dibatalkan. Kirim Selesai jika sudah selesai, atau hubungi admin."
-CANCEL_ALREADY = "Booking ini sudah {state}."
+CANCEL_NONE = "Tidak ada pesanan yang bisa dibatalkan."
+CANCEL_PICK = "Ada lebih dari satu pesanan yang bisa dibatalkan. Balas pesan pesanan yang dimaksud dengan /cancel dan alasannya."
+CANCEL_RUNNING = "Pesanan ini sedang berjalan, jadi tidak bisa dibatalkan. Kirim Selesai jika sudah selesai, atau hubungi admin."
+CANCEL_ALREADY = "Pesanan ini sudah {state}."
 CANCEL_REASON_MAX = 200
 FORMAT_HINT = (
     "Format: /{alias} tujuan; tanggal jam-mulai[-jam-selesai]; pemesan; Divisi; catatan (boleh kosong)\n"
@@ -70,7 +70,7 @@ def when(booking):
 
 
 def _booking_notice(title, booking, extra=(), ask=False):
-    """Format pesan booking (ARD 27 K4). `extra`: baris tambahan seperti Alasan, sebelum garis kedua."""
+    """Format pesan pesanan (ARD 27 K4). `extra`: baris tambahan seperti Alasan, sebelum garis kedua."""
     start = from_db(booking["start_at"]).astimezone(WIB)
     end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
     hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
@@ -106,13 +106,13 @@ def private_text(kind, booking, changed=()):
     """`changed`: baris "Berubah: ..." dari change_lines."""
     """Pesan ke chat pribadi driver (T2 sampai T5b). Tanpa nomor telepon driver."""
     if kind == "booking_confirm_request":
-        return _booking_notice("Konfirmasi Booking", booking, ask=True)
+        return _booking_notice("Konfirmasi Pesanan", booking, ask=True)
     if kind == "booking_created":
-        return _booking_notice("Booking Dibuat", booking)
+        return _booking_notice("Pesanan Dibuat", booking)
     if kind == "booking_cancelled":
-        return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
+        return _booking_notice("Pesanan Dibatalkan", booking, _reason(booking))
     if kind == "booking_completed_by_admin":
-        return _booking_notice("Booking Selesai", booking)
+        return _booking_notice("Pesanan Selesai", booking)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
     if booking["status"] == "pending":
@@ -159,26 +159,26 @@ def summary(booking):
 
 
 def group_text(kind, booking, changed=()):
-    """Pesan bot di grup dan salinan ke admin: kejadian booking (ARD 27 K4). Tanpa mention driver."""
+    """Pesan bot di grup dan salinan ke admin: kejadian pesanan (ARD 27 K4). Tanpa mention driver."""
     if kind == "booking_created":
-        return _booking_notice("Booking Dibuat", booking)
+        return _booking_notice("Pesanan Dibuat", booking)
     if kind in ("booking_completed_by_admin", "booking_completed_by_driver"):
-        return _booking_notice("Booking Selesai", booking)
+        return _booking_notice("Pesanan Selesai", booking)
     if kind == "booking_updated":
         return _booking_notice("Jadwal Diubah", booking, changed)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
     if kind in ("booking_cancelled", "booking_cancelled_by_driver"):
-        return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
+        return _booking_notice("Pesanan Dibatalkan", booking, _reason(booking))
     raise ValueError(f"bukan pesan grup: {kind}")
 
 
-ADMIN_PICK = {"oke": "Pilih booking yang diterima:", "done": "Pilih booking yang sudah selesai:",
-              "cancel": "Pilih booking yang dibatalkan:"}
+ADMIN_PICK = {"oke": "Pilih pesanan yang diterima:", "done": "Pilih pesanan yang sudah selesai:",
+              "cancel": "Pilih pesanan yang dibatalkan:"}
 ADMIN_NONE = {"oke": OKE_NONE, "done": NONE_RUNNING, "cancel": CANCEL_NONE}
-ADMIN_OK = {"oke": "Jadwal {name} diterima: {what}.", "done": "Booking {name} selesai: {what}.",
-            "cancel": "Booking {name} dibatalkan: {what}."}
-ADMIN_PICK_MORE = "Masih ada {n} booking lain. Balas pesan booking yang dimaksud, atau kelola lewat web."
+ADMIN_OK = {"oke": "Jadwal {name} diterima: {what}.", "done": "Pesanan {name} selesai: {what}.",
+            "cancel": "Pesanan {name} dibatalkan: {what}."}
+ADMIN_PICK_MORE = "Masih ada {n} pesanan lain. Balas pesan pesanan yang dimaksud, atau kelola lewat web."
 REASON_PREFIX = "Alasan: "
 
 

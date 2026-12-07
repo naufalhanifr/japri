@@ -31,12 +31,12 @@ def test_admin_command_creates_pending_booking_and_replies_in_group_without_anno
         "pending", "telegram_group", "Bandara Halim", "Maya", "Bawa dokumen")
     assert b["start_at"] == "2026-11-24T07:00:00Z" and b["end_at"] == "2026-11-24T09:00:00Z"
     [reply] = tg.to(GROUP_ID)  # balasan langsung bot, tanpa menunggu worker
-    assert reply["text"] == ("Booking dicatat untuk Budi Santoso: Selasa, 24 Nov · 14:00–16:00 · Bandara Halim. "
+    assert reply["text"] == ("Pesanan dicatat untuk Budi Santoso: Selasa, 24 Nov · 14:00–16:00 · Bandara Halim. "
                              "Menunggu konfirmasi Budi Santoso di chat pribadi.")
     assert flush(tapp) == 1
     assert len(tg.to(GROUP_ID)) == 1  # tidak ada pengumuman pembuatan
     [msg] = tg.to(DRIVER_CHAT)
-    assert "Konfirmasi Booking" in msg["text"] and "Balas /oke untuk menerima jadwal ini." in msg["text"]
+    assert "Konfirmasi Pesanan" in msg["text"] and "Balas /oke untuk menerima jadwal ini." in msg["text"]
     audit = conn.execute("SELECT actor_type, action FROM audit_log WHERE entity_type = 'booking'").fetchone()
     assert tuple(audit) == ("admin", "create")
     assert [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message")] == ["booking_confirm_request"]
@@ -170,7 +170,7 @@ def test_admin_cancel_of_pending_booking_tells_only_the_driver(grp, tclient, tap
     bid = bookings(conn)[0]["id"]
     client.post(f"/api/admin/bookings/{bid}/cancel", headers=hdr(csrf))
     flush(tapp)
-    assert "Booking Dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"]
+    assert "Pesanan Dibatalkan" in tg.to(DRIVER_CHAT)[-1]["text"]
     assert len(tg.to(GROUP_ID)) == 1  # hanya balasan langsung saat perintah dicatat
 
 
@@ -186,4 +186,4 @@ def test_overlapping_group_command_is_rejected_with_reply(grp, tclient, tg, conn
     before = counts(conn)
     post_update(tclient, group_update(CMD))
     assert counts(conn) == before
-    assert tg.to(GROUP_ID)[-1]["text"] == "Budi Santoso sudah punya booking pada waktu itu. Pilih jam lain atau driver lain."
+    assert tg.to(GROUP_ID)[-1]["text"] == "Budi Santoso sudah punya pesanan pada waktu itu. Pilih jam lain atau driver lain."
