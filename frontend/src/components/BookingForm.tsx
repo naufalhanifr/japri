@@ -330,8 +330,8 @@ export function BookingForm({
             <input {...fieldProps('requester_employee_id')} className="field__input" value={`${requester.name} (${requester.npp})`} readOnly />
           ) : (
             <ComboField {...customProps('requester_employee_id')} value={values.requester_employee_id}
-              options={employees.state.status === 'ready' ? employees.state.data.items.filter((item) => item.is_active).map((item) => ({ value: String(item.id), label: `${item.display_name} (${item.npp})` })) : []}
-              placeholder={employees.state.status === 'error' ? 'Gagal memuat pegawai' : 'Cari nama atau NPP'}
+              options={employees.state.status === 'ready' ? employees.state.data.items.filter((item) => item.is_active).map((item) => { const div = divisions.find((d) => d.id === item.division_id)?.name ?? ''; return { value: String(item.id), label: `${item.display_name} - ${div}`, search: `${item.npp} ${div}` } }) : []}
+              placeholder={employees.state.status === 'error' ? 'Gagal memuat pegawai' : 'Cari nama, NPP, atau divisi'}
               emptyText="Pegawai tidak ditemukan."
               onChange={(value) => {
                 const employee = employees.state.status === 'ready' ? employees.state.data.items.find((item) => String(item.id) === value) : undefined

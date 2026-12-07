@@ -94,6 +94,8 @@ export interface SelectOption {
   value: string
   label: string
   detail?: string
+  // Teks tambahan yang ikut dicari (mis. NPP dan divisi) tanpa tampil.
+  search?: string
   badge?: ReactNode
   // Tampil tetapi tidak bisa dipilih (misalnya driver belum terhubung Telegram).
   disabled?: boolean
@@ -240,7 +242,7 @@ export function ComboField({
   const listId = useId()
   const selected = options.find((o) => o.value === value)
   const needle = (typed ?? '').trim().toLowerCase()
-  const found = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''}`.toLowerCase().includes(needle)) : options
+  const found = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''} ${o.search ?? ''}`.toLowerCase().includes(needle)) : options
   // Nama yang belum ada ditawarkan sebagai opsi Tambah (nilai kosong menandai opsi baru).
   const addable = onCreate && typed && needle && !options.some((o) => o.label.trim().toLowerCase() === needle)
   const matches: SelectOption[] = addable ? [...found, { value: '', label: `Tambah “${typed.trim()}”` }] : found
