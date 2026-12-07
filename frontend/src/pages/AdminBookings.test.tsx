@@ -107,10 +107,10 @@ describe('Jadwal booking (S5)', () => {
     renderAt()
     expect(await screen.findByText('3 booking · urut jam mulai')).toBeInTheDocument()
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getByText('Tidak ada aksi')).toBeInTheDocument()
-    expect(within(rows[1]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan', 'Tandai'])
+    expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail'])
+    expect(within(rows[1]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail', 'Ubah', 'Batalkan', 'Tandai'])
     expect(within(rows[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
-    expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
+    expect(within(rows[2]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail'])
   })
 
   it('asks for the first page of ten, newest first, and shows the empty state', async () => {

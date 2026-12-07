@@ -20,6 +20,7 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   history = false,
   actionsFor = bookingActions as (booking: AdminBooking) => A[],
   onAction,
+  onDetail,
 }: {
   bookings: AdminBooking[]
   // id kategori -> nama; kosong bila belum termuat.
@@ -28,6 +29,8 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   // Aksi per baris; Riwayat memberi aksi admin untuk baris selesai dan dibatalkan.
   actionsFor?: (booking: AdminBooking) => A[]
   onAction: (action: A, booking: AdminBooking) => void
+  // Detail pesanan (PRD 17 S9): tombol mata di setiap baris bila diisi.
+  onDetail?: (booking: AdminBooking) => void
 }) {
   return (
     <div className="booking-table-wrap">
@@ -64,10 +67,13 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
                   <StatusBadge kind={kind} label={history && kind in HISTORY_STATUS_LABEL ? HISTORY_STATUS_LABEL[kind as keyof typeof HISTORY_STATUS_LABEL] : undefined} />
                 </td>
                 <td data-label="Aksi">
-                  {actions.length === 0 ? (
+                  {actions.length === 0 && !onDetail ? (
                     <span className="field__hint">Tidak ada aksi</span>
                   ) : (
                     <span className="booking-table__actions">
+                      {onDetail && (
+                        <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`} onClick={() => onDetail(booking)} />
+                      )}
                       {actions.map((action) => (
                         <IconButton
                           key={action}

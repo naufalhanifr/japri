@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { adminBookingApi, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
 import { AdminBookingTable } from '../components/AdminBookingTable'
+import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingForm, NoActiveDriver } from '../components/BookingForm'
 import { Button } from '../components/Button'
@@ -11,6 +12,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { todayWib } from '../lib/date'
+import type { AdminBooking } from '../api/types'
 
 export function AdminBookings() {
   usePageTitle('Booking')
@@ -24,6 +26,7 @@ export function AdminBookings() {
   const divisions = useResource('divisions', fetchDivisions)
   const toast = useToast()
   const [pending, setPending] = useState<PendingAction | null>(null)
+  const [detail, setDetail] = useState<AdminBooking | null>(null)
   const driverList = drivers.state.status === 'ready' ? drivers.state.data.items : null
   const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : null
   const categoryNames = useCategoryNames(divisionList)
@@ -89,6 +92,7 @@ export function AdminBookings() {
                   bookings={schedule.state.data.result.items}
                   categories={categoryNames}
                   onAction={(action, booking) => setPending({ action, booking })}
+                  onDetail={setDetail}
                 />
                 <Pagination
                   page={schedule.state.data.result.page}
@@ -104,6 +108,10 @@ export function AdminBookings() {
           </section>
         </div>
       </div>
+
+      {detail && (
+        <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+      )}
 
       {driverList && divisionList && (
         <BookingActionDialogs

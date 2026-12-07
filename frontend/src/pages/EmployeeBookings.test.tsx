@@ -164,8 +164,8 @@ it('shows only own bookings in history with change and cancel on open ones', asy
   }) : null)
   renderAt('/pegawai/riwayat')
   const rows = (await screen.findAllByRole('row')).slice(1)
-  expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan'])
-  expect(within(rows[1]).getByText('Tidak ada aksi')).toBeInTheDocument()
+  expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail', 'Ubah', 'Batalkan'])
+  expect(within(rows[1]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail'])
 })
 
 it('cancels an own booking after confirming', async () => {

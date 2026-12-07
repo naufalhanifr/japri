@@ -4,6 +4,7 @@ import { deleteHistory, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } 
 import { useAuth } from '../auth/AuthContext'
 import { AdminBookingTable } from '../components/AdminBookingTable'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
+import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { HistoryExportDialog } from '../components/HistoryExportDialog'
@@ -54,6 +55,7 @@ export function Riwayat() {
   const [deleting, setDeleting] = useState<AdminBooking | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [detail, setDetail] = useState<AdminBooking | null>(null)
 
   const blocked = params.rangeProblem !== null
   const schedule = useResource(
@@ -199,6 +201,7 @@ export function Riwayat() {
                 onPage={(page) => go(filters, page)}
                 actionsFor={isAdmin ? historyActions : noActions}
                 onAction={onAction}
+                onDetail={isAdmin ? setDetail : undefined}
               />
             )}
           </section>
@@ -214,6 +217,9 @@ export function Riwayat() {
           )}
           {isAdmin && driverList && exporting && (
             <HistoryExportDialog today={today} drivers={driverList} onDone={() => setExporting(false)} onCancel={() => setExporting(false)} />
+          )}
+          {isAdmin && detail && (
+            <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
           )}
           {isAdmin && deleting && (
             <ConfirmDialog
@@ -257,6 +263,7 @@ function ResultBody({
   onPage,
   actionsFor,
   onAction,
+  onDetail,
 }: {
   data: { result: AdminBookingsPage; now: number }
   filtered: boolean
@@ -265,6 +272,7 @@ function ResultBody({
   onPage: (page: number) => void
   actionsFor: (booking: AdminBooking) => HistoryAction[]
   onAction: (action: HistoryAction, booking: AdminBooking) => void
+  onDetail?: (booking: AdminBooking) => void
 }) {
   const { result } = data
   if (result.total === 0) {
@@ -289,7 +297,7 @@ function ResultBody({
   }
   return (
     <>
-      <AdminBookingTable bookings={result.items} categories={categories} history actionsFor={actionsFor} onAction={onAction} />
+      <AdminBookingTable bookings={result.items} categories={categories} history actionsFor={actionsFor} onAction={onAction} onDetail={onDetail} />
       <Pagination
         page={result.page}
         pageSize={result.page_size}

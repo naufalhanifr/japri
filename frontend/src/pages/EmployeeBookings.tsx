@@ -5,6 +5,7 @@ import type { Category } from '../api/admin'
 import type { AdminBooking, AdminBookingsPage, EmployeeProfile, PublicBooking } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { BookingActionDialogs, type PendingAction } from '../components/BookingActionDialogs'
+import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { BookingForm, type BookingDriver, type SelfRequester } from '../components/BookingForm'
 import { Banner } from '../components/Banner'
 import { IconButton } from '../components/IconButton'
@@ -52,6 +53,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
   const { drivers, divisions } = useFormData()
   const dashboard = useDashboard()
   const requester = useMemo(() => requesterOf(employee), [employee])
+  const [detail, setDetail] = useState<PublicBooking | null>(null)
 
   const trips = useMemo(() => {
     if (dashboard.state.status !== 'ready') return null
@@ -99,7 +101,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
               <p className="field__hint">{trips.length} booking · urut jam mulai</p>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Pemesan</th><th scope="col">Status</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Pemesan</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
                   <tbody>
                     {trips.map((trip, index) => (
                       <tr key={trip.id}>
@@ -110,6 +112,9 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
                         <td data-label="Driver">{trip.driver.name}</td>
                         <td data-label="Pemesan">{trip.requester_name}</td>
                         <td data-label="Status"><StatusBadge kind={trip.status} /></td>
+                        <td data-label="Aksi">
+                          <IconButton icon="eye" label={`Detail pesanan ${trip.driver.name} ${formatClock(trip.start_at)}`} onClick={() => setDetail(trip)} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -119,6 +124,9 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
           )}
         </section>
       </div>
+      {detail && (
+        <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+      )}
     </main>
   )
 }
@@ -130,6 +138,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
   const [pending, setPending] = useState<PendingAction | null>(null)
+  const [detail, setDetail] = useState<AdminBooking | null>(null)
   const toast = useToast()
   const { drivers, divisions } = useFormData()
   const categories = useResource('employee-history-categories', async (signal) => (await employeeRequest<{ items: Category[] }>('/destination-options/category', { signal })).items)
@@ -209,7 +218,8 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
                       <td data-label="Tujuan" className="col-grow">{booking.destination}</td>
                       <td data-label="Status"><StatusBadge kind={booking.status} label={HISTORY_STATUS_LABEL[booking.status]} /></td>
                       <td data-label="Aksi">
-                        {actions.length === 0 ? <span className="field__hint">Tidak ada aksi</span> : actions.map((action) => (
+                        <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`} onClick={() => setDetail(booking)} />
+                        {actions.map((action) => (
 <IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} booking ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
                         ))}
                       </td>
@@ -220,6 +230,9 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
             </table>
           </div>
           <Pagination page={bookings.state.data.page} pageSize={bookings.state.data.page_size} total={bookings.state.data.total} itemsOnPage={bookings.state.data.items.length} noun="booking" label="Halaman booking" onPage={setPage} />
+          {detail && (
+            <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+          )}
         </section>
       ))}
 

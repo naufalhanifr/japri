@@ -100,7 +100,7 @@ describe('Riwayat Booking', () => {
     expect(within(rows[2]).getByRole('button', { name: /^Ubah booking Budi Santoso/ })).toBeInTheDocument()
     expect(within(rows[2]).getByRole('button', { name: /^Hapus booking Budi Santoso/ })).toBeInTheDocument()
     expect(within(rows[3]).getByText('Menunggu Konfirmasi')).toBeInTheDocument()
-    expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan'])
+    expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail', 'Ubah', 'Batalkan'])
     expect(within(rows[0]).getByText('Budi Santoso')).toBeInTheDocument()
     expect(screen.queryByText(/\+62|08\d{8}/)).not.toBeInTheDocument()
   })
