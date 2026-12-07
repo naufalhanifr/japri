@@ -12,6 +12,7 @@ import {
   emptyBooking,
   END_TIMES,
   NOTES_MAX,
+  dayRange,
   overlapParams,
   previewLines,
   scheduleComplete,
@@ -30,10 +31,10 @@ import { ComboField, DateField, Field, FieldError, SelectField, type SelectOptio
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
-import { formatClock, formatLongDate } from '../lib/date'
+import { formatClock } from '../lib/date'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
-  'driver_id', 'requester_employee_id', 'division_id', 'category_id', 'destination', 'start_date', 'start_time', 'end_time', 'notes',
+  'driver_id', 'requester_employee_id', 'division_id', 'category_id', 'destination', 'start_date', 'end_date', 'start_time', 'end_time', 'notes',
 ]
 
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
@@ -185,7 +186,7 @@ export function BookingForm({
   // PATCH hanya memeriksa bentrok bila driver atau jadwal berubah (03 API bagian 6).
   const scheduleChanged =
     !original ||
-    (['driver_id', 'start_date', 'start_time', 'end_time', 'schedule_type'] as const).some((k) => values[k] !== original[k])
+    (['driver_id', 'start_date', 'end_date', 'start_time', 'end_time', 'schedule_type'] as const).some((k) => values[k] !== original[k])
   const conflictOnSave = saveConflict && saveConflict.key === overlapKey ? saveConflict : null
   const blocked = scheduleChanged && overlaps.length > 0 && !conflictOnSave
   // Setelah 409 bentrok, mencoba lagi pasti gagal: simpan nonaktif sampai driver atau jadwal diganti (keputusan PO).
@@ -272,7 +273,7 @@ export function BookingForm({
   ]
   const previewContent = !booking ? [
     `Driver: ${drivers.find((driver) => String(driver.id) === values.driver_id)?.name ?? '-'}`,
-    `Hari: ${values.start_date ? formatLongDate(values.start_date) : '-'}`,
+    `Hari: ${values.start_date ? dayRange(values) : '-'}`,
     `Jam: ${values.schedule_type === 'full_day' ? (workHours?.start ?? 'jam kerja') : values.start_time} sampai ${values.schedule_type === 'full_day' ? (workHours?.end ?? 'selesai') : ('end_time' in payload && payload.end_time ? payload.end_time : 'selesai')}`,
     `Pemesan: ${values.requester_name.trim()} (${division?.name ?? '-'})`,
     `Tujuan: ${values.destination.trim()}`,
@@ -384,12 +385,17 @@ export function BookingForm({
         </fieldset>
 
         <Field label="Tanggal" htmlFor={id('start_date')}>
-          <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => set('start_date', v)} />
+          <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => setValues((c) => ({ ...c, start_date: v, end_date: c.end_date < v ? v : c.end_date }))} />
           {error('start_date')}
         </Field>
 
+        <Field label="Tanggal selesai" htmlFor={id('end_date')}>
+          <DateField {...customProps('end_date')} value={values.end_date} today={today} minDate={values.start_date || today} onChange={(v) => set('end_date', v)} />
+          {error('end_date')}
+        </Field>
+
         {values.schedule_type === 'full_day' ? (
-          <p className="field__hint booking-form__workhours">{workHours ? `Jam kerja ${workHoursLabel(workHours)}. ` : ''}Full day memakai jam kerja driver.</p>
+          <p className="field__hint booking-form__workhours">{workHours ? `Jam kerja ${workHoursLabel(workHours)}. ` : ''}Full day memakai jam mulai hari pertama dan jam selesai hari terakhir.</p>
         ) : (
           <>
             <div className="field-row">
