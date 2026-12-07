@@ -3,9 +3,8 @@ import { createDivision, updateDivision, type Division } from '../api/admin'
 import { ApiError } from '../api/client'
 import { Field, FieldError } from './Fields'
 import { FormDialog } from './FormDialog'
-import { Switch } from './Switch'
 
-// Dialog tambah dan ubah divisi (R4). Nonaktif hanya bisa diubah di sini bila pegawai aktifnya nol (server menolak selainnya).
+// Dialog tambah dan ubah divisi (R4): hanya nama. Status aktif tidak diatur dari sini.
 export function DivisionFormDialog({ division, onSaved, onCancel }: {
   division: Division | null
   onSaved: (created: boolean) => void
@@ -13,7 +12,6 @@ export function DivisionFormDialog({ division, onSaved, onCancel }: {
 }) {
   const base = useId()
   const [name, setName] = useState(division?.name ?? '')
-  const [active, setActive] = useState(division?.is_active ?? true)
   const [error, setError] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -24,7 +22,7 @@ export function DivisionFormDialog({ division, onSaved, onCancel }: {
     if (!name.trim()) return setError('Nama divisi wajib diisi.')
     setBusy(true)
     try {
-      if (division) await updateDivision(division.id, { name: name.trim(), is_active: active })
+      if (division) await updateDivision(division.id, { name: name.trim() })
       else await createDivision(name.trim())
       onSaved(!division)
     } catch (caught) {
@@ -42,12 +40,6 @@ export function DivisionFormDialog({ division, onSaved, onCancel }: {
         <p className="field__hint">Ganti nama mempertahankan id divisi, jadi riwayat ikut nama baru.</p>
         {error && <FieldError id={`${base}-error`}>{error}</FieldError>}
       </Field>
-      {division && (
-        <div className="telegram-card__row">
-          <span id={`${base}-active`}>Aktif</span>
-          <Switch checked={active} labelId={`${base}-active`} onChange={setActive} />
-        </div>
-      )}
     </FormDialog>
   )
 }
