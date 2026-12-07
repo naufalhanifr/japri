@@ -229,7 +229,7 @@ def test_riwayat_batas_terjadwal_dan_berjalan_ada_di_jam_mulai(client, conn, adm
 
 def test_riwayat_semua_status_tidak_membocorkan_pending_atau_field_baru(client, world):
     item_keys = {"id", "driver", "requester_name", "division", "destination", "notes", "schedule_type", "start_at",
-                 "end_at", "completed_at", "status", "overdue"}
+                 "end_at", "completed_at", "status", "overdue", "segments"}
     for params in ({}, {"status": "terjadwal"}, {"status": "berjalan"}, {"status": "selesai"}, {"status": "dibatalkan"}):
         body = get(client, "/history", **params)
         assert PENDING_DEST not in body.text, params
@@ -386,7 +386,7 @@ def test_respons_hanya_memuat_field_allowlist(client, world):
     b = card(body, world.budi)["current"]
     assert set(b) == {
         "id", "driver", "requester_name", "division", "destination", "notes", "schedule_type", "start_at", "end_at",
-        "completed_at", "status", "overdue",
+        "completed_at", "status", "overdue", "segments",
     }
     assert set(b["driver"]) == {"id", "name", "vehicle_type", "vehicle_plate"}
 
@@ -534,7 +534,7 @@ def test_perjalanan_di_dashboard_tidak_membawa_data_pribadi(client, conn, admin_
         assert secret not in text, secret
     trip = card(get(client, "/dashboard").json(), world.andi)["trips"][0]
     assert set(trip) == {"id", "driver", "requester_name", "division", "destination", "notes", "schedule_type",
-                         "start_at", "end_at", "completed_at", "status", "overdue"}
+                         "start_at", "end_at", "completed_at", "status", "overdue", "segments"}
 
 
 def test_booking_berjalan_yang_mulai_sebelum_hari_ini_tetap_ada_di_perjalanan(client, conn, admin_id, division_id, world):

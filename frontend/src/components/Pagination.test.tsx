@@ -15,7 +15,7 @@ describe('pageItems', () => {
 describe('Pagination', () => {
   it('shows the range, marks the current page, and changes page', async () => {
     const onPage = vi.fn()
-    render(<Pagination page={2} pageSize={10} total={23} itemsOnPage={10} noun="booking" label="Halaman booking" onPage={onPage} />)
+    render(<Pagination page={2} pageSize={10} total={23} itemsOnPage={10} noun="booking" label="Halaman pesanan" onPage={onPage} />)
     expect(screen.getByText('Menampilkan 11-20 dari 23 booking')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Halaman 2' })).toHaveAttribute('aria-current', 'page')
     await userEvent.click(screen.getByRole('button', { name: 'Halaman 3' }))

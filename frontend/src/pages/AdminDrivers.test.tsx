@@ -110,8 +110,8 @@ describe('Konfirmasi status driver (S11)', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Nonaktifkan Budi Santoso' }))
     const dialog = screen.getByRole('dialog', { name: 'Nonaktifkan Budi Santoso?' })
-    expect(within(dialog).getByText('Masih ada booking belum selesai')).toBeInTheDocument()
-    expect(within(dialog).getByText(/masih punya 2 booking belum selesai/)).toBeInTheDocument()
+    expect(within(dialog).getByText('Masih ada pesanan belum selesai')).toBeInTheDocument()
+    expect(within(dialog).getByText(/masih punya 2 pesanan belum selesai/)).toBeInTheDocument()
     expect(within(dialog).getByText(/Tautan Telegram driver ini juga dicabut/)).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Nonaktifkan' }))
@@ -138,7 +138,7 @@ describe('Konfirmasi status driver (S11)', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: 'Akhiri Cuti Rahmat Hidayat' }))
     const dialog = screen.getByRole('dialog', { name: 'Akhiri Cuti Rahmat Hidayat?' })
-    expect(within(dialog).queryByText('Masih ada booking belum selesai')).not.toBeInTheDocument()
+    expect(within(dialog).queryByText('Masih ada pesanan belum selesai')).not.toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Akhiri Cuti' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ is_on_leave: false })
@@ -183,7 +183,7 @@ describe('Form driver (S9)', () => {
     await userEvent.type(within(dialog).getByLabelText('Nomor kontak'), '0812 0000 0109')
     await userEvent.type(within(dialog).getByLabelText('Jenis kendaraan'), 'Toyota Avanza')
     await userEvent.type(within(dialog).getByLabelText('Plat nomor'), 'b 2418 kjd')
-    await userEvent.type(within(dialog).getByLabelText('Jam mulai dapat dibooking'), '12:00')
+    await userEvent.type(within(dialog).getByLabelText('Jam mulai dapat dipesan'), '12:00')
     expect(within(dialog).getByText(/Plat nomor sama dengan Budi Santoso/)).toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan driver' }))

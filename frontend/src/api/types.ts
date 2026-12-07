@@ -23,6 +23,8 @@ export interface PublicBooking {
   overdue: boolean
   // Selesai sebenarnya (R6); null bila belum selesai.
   completed_at: string | null
+  // Jam per hari (PRD 17 S4). Kosong: pakai start_at sampai end_at.
+  segments?: { start_at: string; end_at: string }[]
 }
 
 export interface DriverCardData {
@@ -58,6 +60,7 @@ export interface AdminProfile {
   id: number
   email: string
   display_name: string
+  is_superadmin: boolean
 }
 
 export interface EmployeeProfile {
@@ -115,6 +118,8 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   completed_at: string | null
   cancelled_at: string | null
   telegram: { status: string; error_code: string | null } | null
+  // Jam per hari (PRD 17 S4); null untuk pesanan satu hari dan pesanan lama.
+  day_slots?: { date: string; start: string; end: string }[] | null
 }
 
 export interface AdminBookingsPage {

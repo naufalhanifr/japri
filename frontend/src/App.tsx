@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
-import { RequireAdmin } from './auth/RequireAdmin'
+import { RequireAdmin, RequireSuperadmin } from './auth/RequireAdmin'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppShell } from './components/AppShell'
 import { SessionExpiredDialog } from './components/SessionExpiredDialog'
@@ -8,6 +8,7 @@ import { ToastProvider } from './components/Toast'
 import { AdminBookings } from './pages/AdminBookings'
 import { AdminCategories } from './pages/AdminCategories'
 import { AdminDivisions } from './pages/AdminDivisions'
+import { AdminAdmins } from './pages/AdminAdmins'
 import { AdminDrivers } from './pages/AdminDrivers'
 import { AdminEmployees } from './pages/AdminEmployees'
 import { ChangePassword } from './pages/ChangePassword'
@@ -39,6 +40,7 @@ export function App() {
             <Route path="/admin/driver" element={<RequireAdmin><AdminDrivers /></RequireAdmin>} />
             <Route path="/admin/kategori" element={<RequireAdmin><AdminCategories /></RequireAdmin>} />
             <Route path="/admin/divisi" element={<RequireAdmin><AdminDivisions /></RequireAdmin>} />
+            <Route path="/admin/admin" element={<RequireAdmin><RequireSuperadmin><AdminAdmins /></RequireSuperadmin></RequireAdmin>} />
             <Route path="/admin/pegawai" element={<RequireAdmin><AdminEmployees /></RequireAdmin>} />
             <Route path="/galat/:kode" element={<ErrorRoute />} />
             <Route path="*" element={<ErrorView kind="not_found" />} />

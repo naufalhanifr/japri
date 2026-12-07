@@ -135,7 +135,7 @@ function DashboardBody({
       {data.drivers.length === 0 ? (
         <section className="panel" aria-labelledby="timeline-empty-title">
           <h2 id="timeline-empty-title" className="panel__title">Jadwal Hari Ini</h2>
-          <p className="panel__empty">Jadwal muncul setelah ada driver dan booking.</p>
+          <p className="panel__empty">Jadwal muncul setelah ada driver dan pesanan.</p>
         </section>
       ) : (
         <Timeline drivers={drivers} items={data.timeline.items} onLeaveIds={onLeaveIds} date={today} nowIso={data.generated_at} onOpen={onOpen} />

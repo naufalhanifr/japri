@@ -26,7 +26,7 @@ _WHEN = re.compile(
     re.IGNORECASE,
 )
 _BOOKING_ERRORS = {
-    "start_in_past": "Booking tidak bisa untuk waktu yang sudah lewat.",
+    "start_in_past": "Pesanan tidak bisa untuk waktu yang sudah lewat.",
     "invalid_range": "Jam selesai harus setelah jam mulai.",
 }
 
@@ -96,7 +96,7 @@ def _private(ctx, msg, chat_id, sender):
     cmd, arg = parse_command(text, ctx.settings.telegram_bot_username)
     if text.startswith("/") and cmd is None:
         return
-    if cmd == "booking":
+    if cmd in ("pesan", "booking"):
         return _booking_link(ctx, chat_id, sender)
     driver = _linked_driver(ctx.conn, sender["id"])
     if cmd == "start":
@@ -132,7 +132,7 @@ _CANDIDATES = {"oke": "b.status = 'pending'", "done": "b.status = 'active' AND b
 
 
 def _driver_has(ctx, msg, chat_id, driver, action):
-    """Akun driver sekaligus admin: perintah tetap dianggap aksi driver selama menyangkut booking miliknya."""
+    """Akun driver sekaligus admin: perintah tetap dianggap aksi driver selama menyangkut pesanan miliknya."""
     if _replied_booking(ctx, msg, chat_id, driver) is not None:
         return True
     return ctx.conn.execute(
@@ -203,7 +203,7 @@ def _link(ctx, chat_id, sender, code):
 
 
 def _booking_link(ctx, chat_id, sender):
-    """/booking (ARD 27 K2): hanya admin tertaut di chat pribadinya. Semua yang lain dibalas sama, tanpa membocorkan."""
+    """/pesan, lama /booking (ARD 27 K2): hanya admin tertaut di chat pribadinya. Semua yang lain dibalas sama, tanpa membocorkan."""
     admin = admin_telegram.linked_admin(ctx.conn, sender["id"], chat_id)
     if admin is None:
         return ctx.send(chat_id, messages.NOT_AVAILABLE)
@@ -294,9 +294,9 @@ def _group(ctx, msg, chat_id, user_id):
     if driver is None:
         return ctx.send(chat_id, "Kode driver tidak dikenal.")
     if not driver["is_active"] or driver["is_on_leave"]:
-        return ctx.send(chat_id, f"{_esc(driver['name'])} tidak bisa dibooking (nonaktif atau sedang cuti).")
+        return ctx.send(chat_id, f"{_esc(driver['name'])} tidak bisa dipesan (nonaktif atau sedang cuti).")
     if driver["linked"] is None:
-        return ctx.send(chat_id, f"{_esc(driver['name'])} belum terhubung ke Telegram, belum bisa menerima booking dari grup.")
+        return ctx.send(chat_id, f"{_esc(driver['name'])} belum terhubung ke Telegram, belum bisa menerima pesanan dari grup.")
     hint = messages.FORMAT_HINT.format(alias=cmd)
     try:
         data = _parse_booking(ctx, arg, driver["id"])
@@ -378,7 +378,7 @@ def _parse_date(text, today):
 
 
 def _replied_booking(ctx, msg, chat_id, driver):
-    """Booking dari pesan bot yang dibalas driver, atau None. Hanya pesan privat milik driver itu yang dihitung."""
+    """Pesanan dari pesan bot yang dibalas driver, atau None. Hanya pesan privat milik driver itu yang dihitung."""
     replied = _obj(msg.get("reply_to_message")).get("message_id")
     if replied is None:
         return None
@@ -391,7 +391,7 @@ def _replied_booking(ctx, msg, chat_id, driver):
 
 
 def _oke(ctx, msg, chat_id, driver):
-    """/oke di chat privat (ADR-010). Hanya dari akun tertaut di chat tertautnya, dan hanya booking milik driver itu."""
+    """/oke di chat privat (ADR-010). Hanya dari akun tertaut di chat tertautnya, dan hanya pesanan milik driver itu."""
     if chat_id != driver["telegram_chat_id"]:
         return
     booking = _replied_booking(ctx, msg, chat_id, driver)
@@ -419,7 +419,7 @@ def _oke(ctx, msg, chat_id, driver):
 
 
 def _cancel(ctx, msg, chat_id, driver, arg):
-    """/cancel <alasan> di chat privat (ADR-012): hanya booking pending atau Terjadwal milik driver itu."""
+    """/cancel <alasan> di chat privat (ADR-012): hanya pesanan pending atau Terjadwal milik driver itu."""
     if chat_id != driver["telegram_chat_id"]:
         return
     reason = (arg or "").strip()

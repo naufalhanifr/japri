@@ -79,7 +79,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
                   {onLeave && (
                     <span className="tl-leave">
                       <Icon name="calendar-x" size={16} />
-                      Cuti. Tidak bisa dibooking.
+                      Cuti. Tidak bisa dipesan.
                     </span>
                   )}
                   {empty && !onLeave && <span className="tl-empty">Tidak ada jadwal hari ini</span>}

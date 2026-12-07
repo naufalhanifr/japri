@@ -131,7 +131,7 @@ it('books on behalf of the signed-in employee without sending requester or divis
   const fetcher = stubApi()
   renderAt('/pegawai/booking')
   expect(await screen.findByDisplayValue('Sari (100245)')).toHaveAttribute('readonly')
-  expect(screen.getByDisplayValue('SDM')).toHaveAttribute('readonly')
+  expect(screen.getByDisplayValue('SDM')).toBeDisabled()
   await choose('Driver', 'Budi')
   await choose('Kategori tujuan', 'Rapat')
   await userEvent.type(screen.getByRole('textbox', { name: 'Lokasi tujuan' }), 'Kantor Pajak')
@@ -154,7 +154,7 @@ it('lists the trips of today from the public dashboard', async () => {
       trips: [{ id: 5, driver: { id: 1, name: 'Budi', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }, requester_name: 'Maya', division: 'SDM', destination: 'X', notes: null, schedule_type: 'per_jam', start_at: '2026-11-24T10:00:00+07:00', end_at: '2026-11-24T12:00:00+07:00', status: 'terjadwal', overdue: false }] }],
   }) : null)
   renderAt('/pegawai/booking')
-  expect(await screen.findByText('1 booking · urut jam mulai')).toBeInTheDocument()
+  expect(await screen.findByText('1 pesanan · urut jam mulai')).toBeInTheDocument()
   expect(screen.getByText('Maya')).toBeInTheDocument()
 })
 
@@ -164,8 +164,8 @@ it('shows only own bookings in history with change and cancel on open ones', asy
   }) : null)
   renderAt('/pegawai/riwayat')
   const rows = (await screen.findAllByRole('row')).slice(1)
-  expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan'])
-  expect(within(rows[1]).getByText('Tidak ada aksi')).toBeInTheDocument()
+  expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail', 'Ubah', 'Batalkan'])
+  expect(within(rows[1]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail'])
 })
 
 it('cancels an own booking after confirming', async () => {
@@ -174,8 +174,8 @@ it('cancels an own booking after confirming', async () => {
     return url.pathname === '/api/employee/bookings' ? json({ items: [adminBooking(1, { status: 'terjadwal', requester_employee_id: 1 })], page: 1, page_size: 10, total: 1 }) : null
   })
   renderAt('/pegawai/riwayat')
-  await userEvent.click(await screen.findByRole('button', { name: /^Batalkan booking/ }))
-  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Batalkan booking' }))
+  await userEvent.click(await screen.findByRole('button', { name: /^Batalkan pesanan/ }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Batalkan pesanan' }))
   await waitFor(() => expect(fetcher.mock.calls.some(([input]) => String(input) === '/api/employee/bookings/1/cancel')).toBe(true))
 })
 

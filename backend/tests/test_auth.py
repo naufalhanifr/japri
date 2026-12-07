@@ -12,7 +12,7 @@ def test_login_ok_creates_session_and_cookie(client, admin_id):
     r = login(client)
     assert r.status_code == 200
     body = r.json()
-    assert body["admin"] == {"id": admin_id, "email": EMAIL, "display_name": "Admin Uji"}
+    assert body["admin"] == {"id": admin_id, "email": EMAIL, "display_name": "Admin Uji", "is_superadmin": False}
     assert len(body["csrf_token"]) >= 32
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "secure" in cookie and "samesite=lax" in cookie and "path=/" in cookie

@@ -12,6 +12,8 @@ export interface TimelineBar {
   clippedEnd: boolean
   /** "Hari ke-N dari M" for bookings spanning more than one day, else null. */
   dayInfo: { day: number; of: number } | null
+  /** Jam per hari (PRD 17 S4): jam segmen ini saja. Null untuk pesanan satu rentang. */
+  segment?: { start_at: string; end_at: string } | null
 }
 
 export interface TimelineRow {
@@ -34,7 +36,10 @@ interface Clipped {
   clippedStart: boolean
   clippedEnd: boolean
   dayInfo: TimelineBar['dayInfo']
+  segment: TimelineBar['segment']
 }
+
+interface Span { start_at: string; end_at: string | null }
 
 const DAY_MINUTES = 24 * 60
 
@@ -44,11 +49,24 @@ const barEnd = (booking: PublicBooking, nowIso: string | null) =>
     : booking.status === 'berjalan' && booking.overdue && nowIso ? nowIso
       : booking.end_at
 
-function clipToDay(booking: PublicBooking, date: string, nowIso: string | null): Clipped | null {
-  const start = wibParts(booking.start_at)
-  // Tanpa jam selesai booking terus berjalan: batangnya sampai ujung kanan dengan penanda terbuka.
-  const endIso = barEnd(booking, nowIso)
-  const end = endIso === null ? null : wibParts(endIso)
+// Satu batang per segmen (PRD 17 S4). Pesanan tanpa segmen memakai satu rentang start_at sampai selesai.
+// Selesai memotong segmen di jam selesai sebenarnya; berjalan yang lewat jadwal memanjang di segmen terakhir sampai sekarang.
+function spansOf(b: PublicBooking, nowIso: string | null): Span[] {
+  if (!b.segments?.length) return [{ start_at: b.start_at, end_at: barEnd(b, nowIso) }]
+  const done = b.status === 'selesai' ? b.completed_at : null
+  const overdueNow = b.status === 'berjalan' && b.overdue && nowIso ? nowIso : null
+  return b.segments
+    .filter((seg) => !done || seg.start_at < done)
+    .map((seg, index, all) => {
+      let end = done && seg.end_at > done ? done : seg.end_at
+      if (overdueNow && index === all.length - 1 && Date.parse(overdueNow) > Date.parse(seg.end_at)) end = overdueNow
+      return { start_at: seg.start_at, end_at: end }
+    })
+}
+
+function clipSpan(booking: PublicBooking, span: Span, date: string, dayInfo: TimelineBar['dayInfo'], segment: TimelineBar['segment']): Clipped | null {
+  const start = wibParts(span.start_at)
+  const end = span.end_at === null ? null : wibParts(span.end_at)
   const endDate = end?.date ?? null
   if ((endDate !== null && endDate < date) || start.date > date) return null
   const clippedStart = start.date < date
@@ -56,9 +74,20 @@ function clipToDay(booking: PublicBooking, date: string, nowIso: string | null):
   const from = clippedStart ? 0 : start.minutes
   const to = clippedEnd ? DAY_MINUTES : end!.minutes
   if (to <= from && !clippedStart && !clippedEnd) return null
-  const total = endDate === null ? 1 : inclusiveDays(start.date, endDate)
-  const dayInfo = total > 1 ? { day: inclusiveDays(start.date, date), of: total } : null
-  return { booking, from, to, clippedStart, clippedEnd, dayInfo }
+  return { booking, from, to, clippedStart, clippedEnd, dayInfo, segment }
+}
+
+function clipBooking(booking: PublicBooking, date: string, nowIso: string | null): Clipped[] {
+  const spans = spansOf(booking, nowIso)
+  const first = wibParts(spans[0].start_at).date
+  const lastEnd = spans[spans.length - 1].end_at
+  const total = lastEnd === null ? 1 : inclusiveDays(first, wibParts(lastEnd).date)
+  const dayInfo = total > 1 ? { day: inclusiveDays(first, date), of: total } : null
+  const segmented = Boolean(booking.segments?.length)
+  return spans.flatMap((span) => {
+    const clipped = clipSpan(booking, span, date, dayInfo, segmented && span.end_at ? { start_at: span.start_at, end_at: span.end_at } : null)
+    return clipped ? [clipped] : []
+  })
 }
 
 function packLanes(bars: Clipped[]): Clipped[][] {
@@ -91,11 +120,8 @@ export function layoutTimeline(
 
   const perDriver = items.map((item) => ({
     driverId: item.driver_id,
-    clipped: item.bookings.flatMap((b) => {
-      const c = clipToDay(b, date, nowIso)
-      // Booking sepenuhnya di luar jendela jam tidak punya batang.
-      return c && c.to > windowStart && c.from < windowEnd ? [c] : []
-    }),
+    // Booking sepenuhnya di luar jendela jam tidak punya batang.
+    clipped: item.bookings.flatMap((b) => clipBooking(b, date, nowIso)).filter((c) => c.to > windowStart && c.from < windowEnd),
   }))
 
   const toBar = (c: Clipped): TimelineBar => {
@@ -108,6 +134,7 @@ export function layoutTimeline(
       clippedStart: c.clippedStart || c.from < windowStart,
       clippedEnd: c.clippedEnd || c.to > windowEnd,
       dayInfo: c.dayInfo,
+      segment: c.segment,
     }
   }
 

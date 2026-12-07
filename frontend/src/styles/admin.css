@@ -555,6 +555,20 @@
   }
 }
 
+/* S5 jadwal: di desktop menempel di bawah bilah atas dan scroll sendiri; di HP ikut alur biasa. */
+@media (min-width: 1024px) {
+  .booking-layout__main {
+    position: sticky;
+    top: calc(var(--jp-size-navbar) + var(--jp-space-5));
+    max-height: calc(100dvh - var(--jp-size-navbar) - var(--jp-space-5) * 2);
+  }
+
+  .booking-schedule {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 /* S5 form booking: form di kiri mulai 1024 px, bertumpuk di bawahnya. */
 .booking-layout {
   display: flex;
@@ -868,6 +882,19 @@
 .booking-table td.col-no {
   width: 32px;
   color: var(--jp-ink2);
+  text-align: center;
+}
+
+/* S1: angka dan ikon di tengah sel. Aksi tetap di kolom terakhir, tetapi ikonnya ditaruh di tengah (menimpa rata kanan di atas). */
+.booking-table th.col-num,
+.booking-table td.col-num,
+.booking-table th.col-aksi,
+.booking-table td.col-aksi {
+  text-align: center;
+}
+
+.booking-table td.col-aksi .booking-table__actions {
+  justify-content: center;
 }
 
 @media (max-width: 639px) {

@@ -26,6 +26,7 @@ class AdminIdentity:
     division_id: int = None
     must_change_password: bool = False
     npp: str = None
+    is_superadmin: bool = False
 
 
 @dataclass(frozen=True)
@@ -215,7 +216,8 @@ def change_admin_password(conn, admin_id, current_password, new_password, actor,
             raise AppError(401, "invalid_credentials", "Kata sandi saat ini salah.")
         if security.verify_password(row["password_hash"], new_password):
             raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
-        conn.execute("UPDATE admin SET password_hash = ? WHERE id = ?", (security.hash_password(new_password), admin_id))
+        conn.execute("UPDATE admin SET password_hash = ?, must_change_password = 0 WHERE id = ?",
+                     (security.hash_password(new_password), admin_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (admin_id,))
         audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id,
                     action="change_password", now=now, fields=[])
@@ -240,6 +242,98 @@ def reset_password(conn, email, password):
             raise ValueError("Akun admin tidak ditemukan.")
         conn.execute("UPDATE admin SET password_hash = ? WHERE id = ?", (password_hash, row["id"]))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (row["id"],))
+
+
+def _admin_item(row, self_id):
+    return {"id": row["id"], "email": row["email"], "display_name": row["display_name"],
+            "is_superadmin": bool(row["is_superadmin"]), "is_active": bool(row["is_active"]), "is_self": row["id"] == self_id}
+
+
+def list_admins(conn, self_id):
+    rows = conn.execute("SELECT id, email, display_name, is_superadmin, is_active FROM admin WHERE role = 'admin' "
+                        "ORDER BY display_name, id").fetchall()
+    return {"items": [_admin_item(r, self_id) for r in rows]}
+
+
+def add_admin(conn, actor, now, email, display_name, is_superadmin, self_id):
+    """Admin baru dengan kata sandi sementara acak, hanya dikembalikan sekali (PRD 17 S8). Tidak dicatat di log."""
+    email = normalize_email(email)
+    if "@" not in email or not 3 <= len(email) <= 254:
+        raise AppError(422, "validation_error", "Email tidak valid.", [{"field": "email", "reason": "validation_error"}])
+    display_name = display_name.strip()
+    if not 1 <= len(display_name) <= 100:
+        raise AppError(422, "validation_error", "Nama harus 1 sampai 100 karakter.",
+                       [{"field": "display_name", "reason": "validation_error"}])
+    temporary = secrets.token_urlsafe(12)
+    password_hash = security.hash_password(temporary)
+    with transaction(conn):
+        try:
+            cur = conn.execute(
+                "INSERT INTO admin (email, password_hash, display_name, role, is_superadmin, must_change_password, created_at) "
+                "VALUES (?, ?, ?, 'admin', ?, 1, ?)", (email, password_hash, display_name, int(is_superadmin), to_db(now)))
+        except sqlite3.IntegrityError:
+            raise AppError(409, "email_exists", "Email sudah dipakai.", [{"field": "email", "reason": "email_exists"}]) from None
+        item = {"id": cur.lastrowid, "email": email, "display_name": display_name, "is_superadmin": bool(is_superadmin),
+                "is_active": True}
+        audit.write(conn, actor=actor, entity_type="account", entity_id=item["id"], action="create", now=now, after=item)
+    return _admin_item(item, self_id), temporary
+
+
+def update_admin(conn, actor, now, admin_id, self_id, changes):
+    with transaction(conn):
+        row = conn.execute("SELECT id, email, display_name, is_superadmin, is_active FROM admin WHERE id = ? AND role = 'admin'",
+                           (admin_id,)).fetchone()
+        if row is None:
+            raise AppError(404, "not_found", "Admin tidak ditemukan.")
+        before = {"email": row["email"], "display_name": row["display_name"], "is_superadmin": bool(row["is_superadmin"]),
+                  "is_active": bool(row["is_active"])}
+        after = dict(before)
+        if "email" in changes:
+            after["email"] = normalize_email(changes["email"])
+        if "display_name" in changes:
+            after["display_name"] = changes["display_name"].strip()
+        for key in ("is_superadmin", "is_active"):
+            if key in changes:
+                after[key] = bool(changes[key])
+        if admin_id == self_id and (not after["is_active"] or not after["is_superadmin"]):
+            code = "self_deactivate" if not after["is_active"] else "self_demote"
+            raise AppError(422, code, "Anda tidak bisa menonaktifkan atau mencabut superadmin sendiri.")
+        try:
+            conn.execute("UPDATE admin SET email = ?, display_name = ?, is_superadmin = ?, is_active = ? WHERE id = ?",
+                         (after["email"], after["display_name"], int(after["is_superadmin"]), int(after["is_active"]), admin_id))
+        except sqlite3.IntegrityError:
+            raise AppError(409, "email_exists", "Email sudah dipakai.", [{"field": "email", "reason": "email_exists"}]) from None
+        if not after["is_active"]:
+            conn.execute("DELETE FROM session WHERE admin_id = ?", (admin_id,))
+        if after != before:
+            audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id, action="update", now=now,
+                        before=before, after=after)
+    return _admin_item({"id": admin_id, **{k: after[k] for k in after}}, self_id)
+
+
+def reset_admin_password(conn, actor, now, admin_id, password):
+    try:
+        security.validate_new_password(password)
+    except ValueError as exc:
+        raise AppError(422, "password_invalid", str(exc), [{"field": "temporary_password", "reason": "password_invalid"}]) from None
+    password_hash = security.hash_password(password)
+    with transaction(conn):
+        row = conn.execute("SELECT email FROM admin WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
+        if row is None:
+            raise AppError(404, "not_found", "Admin tidak ditemukan.")
+        conn.execute("UPDATE admin SET password_hash = ?, must_change_password = 1 WHERE id = ?", (password_hash, admin_id))
+        conn.execute("DELETE FROM session WHERE admin_id = ?", (admin_id,))
+        audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id, action="reset_password", now=now,
+                    fields=["password_hash", "must_change_password"])
+
+
+def set_superadmin(conn, email, value=True):
+    """Penetapan superadmin lewat CLI (PRD 17 S8): tidak ada sandi yang diminta atau ditulis di sini."""
+    with transaction(conn):
+        cur = conn.execute("UPDATE admin SET is_superadmin = ? WHERE email = ? AND role = 'admin'",
+                           (int(value), normalize_email(email)))
+        if cur.rowcount == 0:
+            raise ValueError("Akun admin tidak ditemukan.")
 
 
 def _blocked_seconds(conn, column, value, now, settings):
@@ -306,7 +400,7 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
 
     lookup = "email" if "@" in identifier else "npp"
     admin = conn.execute(
-        f"SELECT id, email, npp, display_name, password_hash, is_active, role, division_id, must_change_password "
+        f"SELECT id, email, npp, display_name, password_hash, is_active, role, division_id, must_change_password, is_superadmin "
         f"FROM admin WHERE {lookup} = ? COLLATE NOCASE AND deleted_at IS NULL", (identifier,)
     ).fetchone()
     if admin is None:
@@ -335,14 +429,15 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
         token, csrf = open_session(conn, settings, admin["id"], ip, user_agent, now)
     log.info("login berhasil admin_id=%s ip=%s", admin["id"], ip)
     return AdminIdentity(admin["id"], admin["email"], admin["display_name"], admin["role"],
-                         admin["division_id"], bool(admin["must_change_password"]), admin["npp"]), token, csrf
+                         admin["division_id"], bool(admin["must_change_password"]), admin["npp"],
+                         bool(admin["is_superadmin"])), token, csrf
 
 
 def load_session(conn, token, now, settings):
     """Kembalikan AdminSession atau lempar AppError 401. Sesi kedaluwarsa dihapus."""
     row = conn.execute(
         "SELECT s.token_hash, s.csrf_token, s.created_at, s.expires_at, s.last_seen_at, a.id AS admin_id, a.email, "
-        "a.display_name, a.is_active, a.role, a.division_id, a.must_change_password, a.npp "
+        "a.display_name, a.is_active, a.role, a.division_id, a.must_change_password, a.npp, a.is_superadmin "
         "FROM session s JOIN admin a ON a.id = s.admin_id WHERE s.token_hash = ?",
         (security.hash_token(token),),
     ).fetchone()
@@ -354,7 +449,8 @@ def load_session(conn, token, now, settings):
         conn.execute("DELETE FROM session WHERE token_hash = ?", (row["token_hash"],))
         raise AppError(401, "session_expired", "Sesi Anda sudah berakhir. Silakan login lagi.")
     identity = AdminIdentity(row["admin_id"], row["email"], row["display_name"], row["role"],
-                             row["division_id"], bool(row["must_change_password"]), row["npp"])
+                             row["division_id"], bool(row["must_change_password"]), row["npp"],
+                             bool(row["is_superadmin"]))
     return AdminSession(identity, row["csrf_token"], row["token_hash"])
 
 

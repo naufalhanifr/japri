@@ -14,7 +14,8 @@ RECENT_HISTORY_SIZE = 5
 _FROM = " FROM booking b JOIN driver d ON d.id = b.driver_id JOIN division dv ON dv.id = b.division_id"
 _SELECT = (
     "SELECT b.id, b.driver_id, b.requester_name, b.destination, b.notes, b.schedule_type, b.start_at, b.end_at, "
-    "b.status, b.completed_at, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate" + _FROM
+    "b.status, b.completed_at, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate, "
+    + bookings.SEGS + _FROM
 )
 _SHOWN = "b.deleted_at IS NULL AND b.status IN ('active', 'completed')"
 # Timeline dan jadwal memakai akhir sebenarnya (PRD 16 R6); butuh :now.
@@ -94,7 +95,32 @@ def _booking(row, now):
         "completed_at": to_wib_iso(row["completed_at"]) if row["completed_at"] else None,
         "status": status,
         "overdue": overdue,
+        # Jam per hari (PRD 17 S4). Kosong: pakai rentang start_at sampai end_at seperti sebelumnya.
+        "segments": [{"start_at": to_wib_iso(s), "end_at": to_wib_iso(e)} for s, e in bookings.segments_list(row["segs"])],
     }
+
+
+def _occupied(row, stamp):
+    """Driver terpakai pada saat ini: di dalam salah satu segmen, atau sejak mulai untuk satu rentang."""
+    segs = bookings.segments_list(row["segs"])
+    if not segs:
+        return row["start_at"] <= stamp
+    return any(s <= stamp < e for s, e in segs)
+
+
+def _next_start(row, stamp):
+    segs = bookings.segments_list(row["segs"])
+    if not segs:
+        return row["start_at"] if row["start_at"] > stamp else None
+    later = [s for s, _ in segs if s > stamp]
+    return min(later) if later else None
+
+
+def _current_end(row, stamp):
+    segs = bookings.segments_list(row["segs"])
+    if not segs:
+        return row["end_at"]
+    return next((e for s, e in segs if s <= stamp < e), None)
 
 
 def _require_driver(conn, driver_id, active_only=False):
@@ -187,13 +213,14 @@ def dashboard(conn, now, day_from, day_to):
             trips = trips_by_driver.get(d["id"], [])
             card["trips"] = [_booking(r, now) for r in trips]
             card["trip_total"] = len(trips)
-            started = [r for r in mine if r["start_at"] <= stamp]
-            upcoming = [r for r in mine if r["start_at"] > stamp]
+            started = [r for r in mine if _occupied(r, stamp)]
+            upcoming = sorted((r for r in mine if _next_start(r, stamp)), key=lambda r: (_next_start(r, stamp), r["id"]))
             card["state"] = "cuti" if d["is_on_leave"] else ("sedang_jalan" if started else "standby")
             counts[card["state"]] += 1
             card["running_count"] = len(started)
             if started:
-                card["current"] = _booking(min(started, key=lambda r: (r["end_at"] is None, r["end_at"] or "", r["id"])), now)
+                card["current"] = _booking(min(started, key=lambda r: (
+                    _current_end(r, stamp) is None, _current_end(r, stamp) or "", r["id"])), now)
             if upcoming:
                 card["next"] = _booking(upcoming[0], now)
         cards.append(card)

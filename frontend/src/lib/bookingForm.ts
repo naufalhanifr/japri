@@ -1,4 +1,7 @@
-import { formatLongDate } from './date'
+import { addDays, formatLongDate } from './date'
+
+// Jam satu hari dalam pesanan lintas hari per jam (PRD 17 S4). Jam kosong sampai diisi.
+export interface DaySlot { date: string; start_time: string; end_time: string }
 
 export interface BookingFormValues {
   driver_id: string
@@ -13,6 +16,8 @@ export interface BookingFormValues {
   start_time: string
   // Boleh kosong: jam selesai belum diketahui (ARD bagian 14, ADR-011).
   end_time: string
+  // Hanya dipakai bila pesanan per jam lintas hari (lihat isMultiDay). Tanggal tanpa isian memakai jam atas.
+  day_slots: DaySlot[]
   destination: string
   notes: string
 }
@@ -57,11 +62,28 @@ export const emptyBooking = (date: string): BookingFormValues => ({
   end_date: date,
   start_time: '',
   end_time: '',
+  day_slots: [],
   destination: '',
   notes: '',
 })
 
 const isFullDay = (v: BookingFormValues) => v.schedule_type === 'full_day'
+// Per jam lintas hari: jam dipilih per tanggal, jam atas tidak dipakai (PRD 17 S4).
+export const isMultiDay = (v: BookingFormValues) => v.schedule_type === 'per_jam' && v.end_date > v.start_date
+
+const datesBetween = (from: string, to: string): string[] => {
+  const dates: string[] = []
+  for (let d = from; d && to && d <= to; d = addDays(d, 1)) dates.push(d)
+  return dates
+}
+
+// Satu entri per tanggal dari mulai sampai selesai. Tanggal tanpa isian memakai jam atas sebagai awal.
+export const slotsFor = (v: BookingFormValues): DaySlot[] =>
+  datesBetween(v.start_date, v.end_date).map((date) =>
+    v.day_slots.find((slot) => slot.date === date) ?? { date, start_time: v.start_time, end_time: v.end_time })
+
+const slotsComplete = (v: BookingFormValues) =>
+  slotsFor(v).every((slot) => slot.start_time && slot.end_time && slot.end_time > slot.start_time)
 
 // Teks galat dari S5. `today` dan `nowTime` (HH:MM) WIB: booking tidak boleh mulai sebelum hari ini atau sebelum jam sekarang (422 start_in_past).
 export function validateBooking(v: BookingFormValues, today: string, checkPast = true, nowTime = ''): BookingFormErrors {
@@ -71,12 +93,17 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   if (!v.category_id) e.category_id = 'Pilih kategori tujuan.'
   if (!v.division_id) e.division_id = 'Pilih divisi.'
   if (!v.start_date) e.start_date = 'Pilih tanggal.'
-  else if (checkPast && v.start_date < today) e.start_date = 'Booking tidak bisa untuk tanggal yang sudah lewat.'
-  if (isFullDay(v) || v.end_time) {
+  else if (checkPast && v.start_date < today) e.start_date = 'Pesanan tidak bisa untuk tanggal yang sudah lewat.'
+  if (isFullDay(v) || v.end_time || isMultiDay(v)) {
     if (!v.end_date) e.end_date = 'Pilih tanggal selesai.'
     else if (v.start_date && v.end_date < v.start_date) e.end_date = 'Tanggal selesai sebelum tanggal mulai.'
   }
-  if (!isFullDay(v)) {
+  if (isMultiDay(v)) {
+    const slots = slotsFor(v)
+    if (slots.some((slot) => !slot.start_time || !slot.end_time)) e.day_slots = 'Isi jam mulai dan selesai untuk setiap hari.'
+    else if (slots.some((slot) => slot.end_time <= slot.start_time)) e.day_slots = 'Jam selesai harus setelah jam mulai di setiap hari.'
+    else if (checkPast && nowTime && v.start_date === today && slots[0].start_time < nowTime) e.day_slots = 'Jam mulai sudah lewat.'
+  } else if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
     else if (checkPast && nowTime && v.start_date === today && v.start_time < nowTime) e.start_time = 'Jam mulai sudah lewat.'
     else if (v.end_time && v.end_date === v.start_date && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
@@ -101,6 +128,15 @@ export function bookingPayload(v: BookingFormValues) {
     start_date: v.start_date,
   }
   if (isFullDay(v)) return { ...base, end_date: v.end_date }
+  if (isMultiDay(v)) {
+    return {
+      ...base,
+      start_time: null,
+      end_time: null,
+      end_date: v.end_date,
+      day_slots: slotsFor(v).map((slot) => ({ date: slot.date, start_time: slot.start_time, end_time: toServerTime(slot.end_time) })),
+    }
+  }
   return {
     ...base,
     start_time: v.start_time,
@@ -110,9 +146,11 @@ export function bookingPayload(v: BookingFormValues) {
 }
 
 // Cukup isian untuk menanyakan bentrok ke server.
-export const scheduleComplete = (v: BookingFormValues) =>
-  Boolean(v.driver_id && v.start_date && (!isFullDay(v) || v.end_date)) &&
-  (isFullDay(v) || (Boolean(v.start_time) && (!v.end_time || v.end_time > v.start_time)))
+export const scheduleComplete = (v: BookingFormValues) => {
+  if (isMultiDay(v)) return Boolean(v.driver_id && v.start_date && slotsComplete(v))
+  return Boolean(v.driver_id && v.start_date && (!isFullDay(v) || v.end_date)) &&
+    (isFullDay(v) || (Boolean(v.start_time) && (!v.end_time || v.end_time > v.start_time)))
+}
 
 // Parameter overlap-check dari isian form. Full day dan jam selesai kosong tidak mengirim jam yang bersangkutan.
 export function overlapParams(v: BookingFormValues) {
@@ -121,7 +159,7 @@ export function overlapParams(v: BookingFormValues) {
     driver_id: p.driver_id,
     schedule_type: p.schedule_type,
     start_date: p.start_date,
-    ...('start_time' in p ? { start_time: p.start_time } : {}),
+    ...('start_time' in p && p.start_time ? { start_time: p.start_time } : {}),
     ...(p.end_date ? { end_date: p.end_date as string } : {}),
     ...('end_time' in p && p.end_time ? { end_time: p.end_time } : {}),
   }
@@ -138,11 +176,11 @@ export const dayRange = (v: Pick<BookingFormValues, 'start_date' | 'end_date'>) 
 export function previewLines(v: BookingFormValues, divisionName: string, hours?: Pick<WorkHours, 'start' | 'end'>): string[] {
   const day = dayRange(v)
   const when = isFullDay(v)
-    ? `${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`
-    : v.end_time
-      ? `${day} · ${v.start_time}–${v.end_time}`
-      : `${day} · ${v.start_time} sampai selesai`
-  const lines = [when, `Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`, `Tujuan: ${v.destination.trim()}`]
+    ? [`${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`]
+    : isMultiDay(v)
+      ? [day, ...slotsFor(v).map((slot) => `${shortDay(slot.date)} · ${slot.start_time}–${slot.end_time}`)]
+      : [v.end_time ? `${day} · ${v.start_time}–${v.end_time}` : `${day} · ${v.start_time} sampai selesai`]
+  const lines = [...when, `Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`, `Tujuan: ${v.destination.trim()}`]
   if (v.notes.trim()) lines.push(`Catatan: ${v.notes.trim()}`)
   return lines
 }
@@ -165,6 +203,8 @@ export interface BookingSource {
   schedule_type: 'per_jam' | 'full_day'
   start_at: string
   end_at: string | null
+  // Jam per hari dari server (pesanan lintas hari baru). Null untuk pesanan lama dan satu hari.
+  day_slots?: { date: string; start: string; end: string }[] | null
 }
 
 const datePart = (iso: string) => iso.slice(0, 10)
@@ -183,6 +223,7 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
     end_date: b.end_at ? datePart(b.end_at) : datePart(b.start_at),
     start_time: timePart(b.start_at),
     end_time: b.end_at ? fromServerTime(timePart(b.end_at)) : '',
+    day_slots: (b.day_slots ?? []).map((slot) => ({ date: slot.date, start_time: slot.start, end_time: fromServerTime(slot.end) })),
     destination: b.destination,
     notes: b.notes ?? '',
   }
@@ -195,7 +236,7 @@ type AnyPayload = Partial<Record<string, string | number | null>>
 export function changedBookingFields(values: BookingFormValues, original: BookingFormValues): Partial<Payload> {
   const next = bookingPayload(values) as AnyPayload
   const before = bookingPayload(original) as AnyPayload
-  return Object.fromEntries(Object.keys(next).filter((k) => next[k] !== before[k]).map((k) => [k, next[k]])) as Partial<Payload>
+  return Object.fromEntries(Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(before[k])).map((k) => [k, next[k]])) as Partial<Payload>
 }
 
 // Sama dengan FIELD_LABELS di backend/app/messages.py, untuk baris "Berubah:" di pratinjau T3.
@@ -209,6 +250,7 @@ const CHANGE_LABELS: Record<string, string> = {
   end_date: 'Jadwal',
   start_time: 'Jadwal',
   end_time: 'Jadwal',
+  day_slots: 'Jadwal',
 }
 
 export function changeLabels(changes: Partial<Payload>): string[] {

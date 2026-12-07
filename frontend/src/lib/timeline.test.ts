@@ -87,3 +87,28 @@ describe('layoutTimeline', () => {
     expect(onTime.leftPct + onTime.widthPct).toBeCloseTo(((11 - 6) / 18) * 100)
   })
 })
+
+describe('layoutTimeline per segmen (PRD 17 S4)', () => {
+  const span = (date: string, from: string, to: string) => ({ start_at: at(Number(from.slice(0, 2)), 0, date), end_at: at(Number(to.slice(0, 2)), 0, date) })
+  const threeDays = booking({
+    id: 5,
+    start_at: at(13, 0, '2026-11-23'),
+    end_at: at(10, 0, '2026-11-25'),
+    segments: [span('2026-11-23', '13', '16'), span('2026-11-24', '08', '12'), span('2026-11-25', '09', '10')],
+  })
+
+  it('menggambar satu batang per segmen di hari yang beririsan saja', () => {
+    const day24 = layoutTimeline(item(threeDays), '2026-11-24', null).rows[0].lanes.flat()
+    expect(day24).toHaveLength(1)
+    expect(day24[0].segment).toEqual({ start_at: at(8, 0, '2026-11-24'), end_at: at(12, 0, '2026-11-24') })
+    const day23 = layoutTimeline(item(threeDays), '2026-11-23', null).rows[0].lanes.flat()
+    expect(day23[0].segment?.end_at).toBe(at(16, 0, '2026-11-23'))
+  })
+
+  it('selesai memotong segmen yang mulai sesudah jam selesai sebenarnya', () => {
+    const done = { ...threeDays, status: 'selesai' as const, completed_at: at(8, 30, '2026-11-24') }
+    expect(layoutTimeline(item(done), '2026-11-25', null).rows[0].lanes.flat()).toHaveLength(0)
+    const day24 = layoutTimeline(item(done), '2026-11-24', null).rows[0].lanes.flat()
+    expect(day24[0].segment?.end_at).toBe(at(8, 30, '2026-11-24'))
+  })
+})

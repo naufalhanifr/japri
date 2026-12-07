@@ -11,7 +11,7 @@ from ..deps import client_ip, get_conn, get_notifier, get_now, get_settings, req
 from ..drivers import chat_url
 from ..errors import AppError
 from ..timeutil import wib_date
-from .bookings import Destination, Notes
+from .bookings import DaySlots, Destination, Notes
 
 employee_router = APIRouter(prefix="/api/employee")
 
@@ -59,6 +59,7 @@ class EmployeeBookingIn(BaseModel):
     end_date: Optional[date] = None
     start_time: Optional[time] = None
     end_time: Optional[time] = None
+    day_slots: DaySlots = None
 
 
 class EmployeeBookingPatch(BaseModel):
@@ -73,6 +74,7 @@ class EmployeeBookingPatch(BaseModel):
     end_date: Optional[date] = None
     start_time: time = None
     end_time: Optional[time] = None
+    day_slots: DaySlots = None
 
 
 def _body(identity):
@@ -193,7 +195,7 @@ def get_booking(booking_id: int, conn=Depends(get_conn), now=Depends(get_now),
                 session=Depends(require_employee_ready)):
     booking = bookings.get(conn, now, booking_id)
     if booking["requester_employee_id"] != session.admin.id:
-        raise AppError(404, "not_found", "Booking tidak ditemukan.")
+        raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
     return _booking_view(booking)
 
 

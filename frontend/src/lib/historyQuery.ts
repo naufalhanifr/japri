@@ -4,10 +4,10 @@ import type { AdminBookingStatus } from '../api/types'
 
 export type HistoryStatus = AdminBookingStatus
 
-// Label khusus Riwayat (PRD Q10): terjadwal tampil "Booking", berjalan "Sedang Jalan". Tempat lain tidak berubah.
+// Label khusus Riwayat (PRD Q10): terjadwal tampil "Pesanan", berjalan "Sedang Jalan". Tempat lain tidak berubah.
 export const HISTORY_STATUS_LABEL: Record<HistoryStatus, string> = {
   menunggu_konfirmasi: 'Menunggu Konfirmasi',
-  terjadwal: 'Booking',
+  terjadwal: 'Pesanan',
   berjalan: 'Sedang Jalan',
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',

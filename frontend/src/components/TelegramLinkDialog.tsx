@@ -96,7 +96,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
             </div>
             <p className="confirm-dialog__body">
               Hubungkan ulang dipakai bila driver berganti akun Telegram. Setelah driver memakai tautan baru, akun Telegram
-              yang lama diputus. Pesan booking berikutnya hanya ke akun baru.
+              yang lama diputus. Notifikasi pesanan berikutnya hanya ke akun baru.
             </p>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onClose} autoFocus>Batal</Button>

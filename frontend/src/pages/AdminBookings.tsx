@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { adminBookingApi, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
 import { AdminBookingTable } from '../components/AdminBookingTable'
+import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingForm, NoActiveDriver } from '../components/BookingForm'
 import { Button } from '../components/Button'
@@ -11,9 +12,10 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { todayWib } from '../lib/date'
+import type { AdminBooking } from '../api/types'
 
 export function AdminBookings() {
-  usePageTitle('Booking')
+  usePageTitle('Pesan Driver')
   const today = useMemo(() => todayWib(), [])
   const [page, setPage] = useState(1)
   const schedule = useResource(`bookings:${page}`, async (signal) => ({
@@ -24,6 +26,7 @@ export function AdminBookings() {
   const divisions = useResource('divisions', fetchDivisions)
   const toast = useToast()
   const [pending, setPending] = useState<PendingAction | null>(null)
+  const [detail, setDetail] = useState<AdminBooking | null>(null)
   const driverList = drivers.state.status === 'ready' ? drivers.state.data.items : null
   const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : null
   const categoryNames = useCategoryNames(divisionList)
@@ -35,8 +38,8 @@ export function AdminBookings() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__titles">
-        <h1 className="page__title">Booking</h1>
-        <p className="page__lead page__lead--wide">Buat booking untuk driver. Booking dikirim ke driver lewat Telegram dan menunggu konfirmasi.</p>
+        <h1 className="page__title">Pesan Driver</h1>
+        <p className="page__lead page__lead--wide">Buat pesanan untuk driver. Pesanan dikirim ke driver lewat Telegram dan menunggu konfirmasi.</p>
       </div>
 
       <div className="booking-layout">
@@ -50,7 +53,7 @@ export function AdminBookings() {
               today={today}
               api={adminBookingApi}
               onSaved={({ booking }) => {
-                toast(`Booking dikirim ke ${booking.driver.name}. Menunggu konfirmasi driver.`)
+                toast(`Pesanan dikirim ke ${booking.driver.name}. Menunggu konfirmasi driver.`)
                 setPage(1)
                 refresh()
               }}
@@ -58,11 +61,11 @@ export function AdminBookings() {
           ))}
 
         <div className="booking-layout__main">
-          <section className="panel" aria-labelledby="schedule-title">
+          <section className="panel booking-schedule" aria-labelledby="schedule-title">
             <div className="panel__titles">
               <h2 id="schedule-title" className="panel__title">Jadwal Hari Ini</h2>
               {schedule.state.status === 'ready' && (
-                <p className="panel__meta">{schedule.state.data.result.total} booking · urut jam mulai</p>
+                <p className="panel__meta">{schedule.state.data.result.total} pesanan · urut jam mulai</p>
               )}
             </div>
 
@@ -78,7 +81,7 @@ export function AdminBookings() {
               <div className="state-panel state-panel--center state-panel--flat">
                 <h3 className="state-panel__title">{page > 1 ? 'Halaman Ini Kosong' : 'Belum Ada Jadwal Hari Ini'}</h3>
                 <p className="state-panel__body">
-                  {page > 1 ? 'Kembali ke halaman pertama.' : 'Booking yang dibuat untuk hari ini akan muncul di sini.'}
+                  {page > 1 ? 'Kembali ke halaman pertama.' : 'Pesanan yang dibuat untuk hari ini akan muncul di sini.'}
                 </p>
                 {page > 1 && <Button variant="primary" onClick={() => setPage(1)}>Ke halaman pertama</Button>}
               </div>
@@ -89,13 +92,14 @@ export function AdminBookings() {
                   bookings={schedule.state.data.result.items}
                   categories={categoryNames}
                   onAction={(action, booking) => setPending({ action, booking })}
+                  onDetail={setDetail}
                 />
                 <Pagination
                   page={schedule.state.data.result.page}
                   pageSize={schedule.state.data.result.page_size}
                   total={schedule.state.data.result.total}
                   itemsOnPage={schedule.state.data.result.items.length}
-                  noun="booking"
+                  noun="pesanan"
                   label="Halaman jadwal hari ini"
                   onPage={setPage}
                 />
@@ -104,6 +108,10 @@ export function AdminBookings() {
           </section>
         </div>
       </div>
+
+      {detail && (
+        <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+      )}
 
       {driverList && divisionList && (
         <BookingActionDialogs

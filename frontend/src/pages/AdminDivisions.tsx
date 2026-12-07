@@ -11,9 +11,9 @@ import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
 
-type Pending = { kind: 'create' } | { kind: 'edit' | 'delete'; division: Division }
+type Pending = { kind: 'create' } | { kind: 'edit' | 'delete' | 'blocked'; division: Division }
 
-// Kelola Divisi (ARD 37 R4): nama divisi, status aktif, dan hapus yang menonaktifkan bila masih dipakai riwayat atau katalog.
+// Kelola Divisi (ARD 37 R4): nama divisi dan hapus. Divisi yang masih punya pegawai aktif tidak bisa dihapus.
 export function AdminDivisions() {
   usePageTitle('Kelola Divisi')
   const toast = useToast()
@@ -30,12 +30,11 @@ export function AdminDivisions() {
     setDeleting(true)
     setDeleteError(null)
     try {
-      const { result } = await deleteDivision(division.id)
-      saved(result === 'deleted' ? 'Divisi dihapus' : 'Divisi dinonaktifkan, masih dipakai riwayat atau katalog')
+      await deleteDivision(division.id)
+      saved('Divisi dihapus')
     } catch (caught) {
-      setDeleteError(caught instanceof ApiError && caught.code === 'division_has_employees'
-        ? `Masih dipakai ${division.employee_count} pegawai aktif. Pindahkan pegawai ke divisi lain dulu.`
-        : 'Divisi belum dihapus. Coba lagi.')
+      if (caught instanceof ApiError && caught.code === 'division_has_employees') setPending({ kind: 'blocked', division })
+      else setDeleteError('Divisi belum dihapus. Coba lagi.')
     } finally {
       setDeleting(false)
     }
@@ -46,7 +45,7 @@ export function AdminDivisions() {
       <div className="page__head">
         <div className="page__titles">
           <h1 className="page__title">Kelola Divisi</h1>
-          <p className="page__lead">Divisi dipakai pegawai, katalog kategori, dan riwayat booking.</p>
+          <p className="page__lead">Divisi dipakai pegawai, katalog kategori, dan riwayat pesanan.</p>
         </div>
         <div className="page__actions">
           <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!items}>Tambah divisi</Button>
@@ -73,15 +72,14 @@ export function AdminDivisions() {
         <section className="panel">
           <div className="booking-table-wrap">
             <table className="booking-table">
-              <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Divisi</th><th scope="col">Pegawai aktif</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+              <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Divisi</th><th scope="col" className="col-num">Pegawai aktif</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
               <tbody>
                 {items.map((division, index) => (
                   <tr key={division.id}>
                     <td data-label="No" className="col-no">{index + 1}</td>
                     <td data-label="Divisi" className="col-grow">{division.name}</td>
-                    <td data-label="Pegawai aktif">{division.employee_count}</td>
-                    <td data-label="Status">{division.is_active ? 'Aktif' : 'Nonaktif'}</td>
-                    <td data-label="Aksi">
+                    <td data-label="Pegawai aktif" className="col-num">{division.employee_count}</td>
+                    <td data-label="Aksi" className="col-aksi">
                       <span className="booking-table__actions">
                         <IconButton icon="edit" label={`Ubah ${division.name}`} onClick={() => setPending({ kind: 'edit', division })} />
                         <IconButton icon="trash" tone="danger" label={`Hapus ${division.name}`} onClick={() => setPending({ kind: 'delete', division })} />
@@ -104,7 +102,12 @@ export function AdminDivisions() {
       )}
       {pending?.kind === 'delete' && (
         <ConfirmDialog title={`Hapus divisi ${pending.division.name}?`} confirmLabel="Hapus" busyLabel="Menghapus..." cancelLabel="Batal" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.division)} onCancel={close}>
-          <p>Divisi tidak dihapus bila masih dipakai pegawai aktif. Bila hanya dipakai riwayat atau katalog, divisi dinonaktifkan.</p>
+          <p>Divisi yang masih punya pegawai aktif tidak bisa dihapus. Pindahkan pegawainya dulu.</p>
+        </ConfirmDialog>
+      )}
+      {pending?.kind === 'blocked' && (
+        <ConfirmDialog title={`Divisi ${pending.division.name} belum bisa dihapus`} cancelLabel="Mengerti" busy={false} error={null} onCancel={close}>
+          <p>Masih ada {pending.division.employee_count} pegawai aktif di divisi ini. Pindahkan pegawai ke divisi lain dulu.</p>
         </ConfirmDialog>
       )}
     </main>

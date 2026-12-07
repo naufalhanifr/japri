@@ -4,6 +4,7 @@ import { deleteHistory, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } 
 import { useAuth } from '../auth/AuthContext'
 import { AdminBookingTable } from '../components/AdminBookingTable'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
+import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { Button } from '../components/Button'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { HistoryExportDialog } from '../components/HistoryExportDialog'
@@ -29,12 +30,12 @@ import {
 } from '../lib/historyQuery'
 
 const TABS: { id: HistoryTab; label: string }[] = [
-  { id: 'booking', label: 'Booking' },
+  { id: 'booking', label: 'Pesanan' },
   { id: 'telegram', label: 'Pesan Telegram' },
 ]
 
 export function Riwayat() {
-  usePageTitle('Riwayat')
+  usePageTitle('Pesanan')
   const [search, setSearch] = useSearchParams()
   const today = useMemo(() => todayWib(), [])
   const params = useMemo(() => parseHistorySearch(search), [search])
@@ -54,6 +55,7 @@ export function Riwayat() {
   const [deleting, setDeleting] = useState<AdminBooking | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [detail, setDetail] = useState<AdminBooking | null>(null)
 
   const blocked = params.rangeProblem !== null
   const schedule = useResource(
@@ -118,8 +120,8 @@ export function Riwayat() {
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div>
-        <h1 className="page__title">Riwayat</h1>
-        <p className="page__lead">Booking dan pesan Telegram ke driver, terbaru di atas.</p>
+        <h1 className="page__title">Pesanan</h1>
+        <p className="page__lead">Pesanan dan pesan Telegram ke driver, terbaru di atas.</p>
       </div>
 
       <div className="tabs" role="tablist" aria-label="Isi riwayat">
@@ -175,9 +177,9 @@ export function Riwayat() {
 
           <section className="panel" aria-labelledby="results-title" aria-busy={schedule.state.status === 'loading'}>
             <div className="panel__titles">
-              <h2 id="results-title" className="panel__title">Riwayat Booking</h2>
+              <h2 id="results-title" className="panel__title">Riwayat Pesanan</h2>
               {schedule.state.status === 'ready' && schedule.state.data && schedule.state.data.result.total > 0 && (
-                <p className="panel__meta">{schedule.state.data.result.total} booking · terbaru di atas</p>
+                <p className="panel__meta">{schedule.state.data.result.total} pesanan · terbaru di atas</p>
               )}
             </div>
 
@@ -199,6 +201,7 @@ export function Riwayat() {
                 onPage={(page) => go(filters, page)}
                 actionsFor={isAdmin ? historyActions : noActions}
                 onAction={onAction}
+                onDetail={isAdmin ? setDetail : undefined}
               />
             )}
           </section>
@@ -214,6 +217,9 @@ export function Riwayat() {
           )}
           {isAdmin && driverList && exporting && (
             <HistoryExportDialog today={today} drivers={driverList} onDone={() => setExporting(false)} onCancel={() => setExporting(false)} />
+          )}
+          {isAdmin && detail && (
+            <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
           )}
           {isAdmin && deleting && (
             <ConfirmDialog
@@ -257,6 +263,7 @@ function ResultBody({
   onPage,
   actionsFor,
   onAction,
+  onDetail,
 }: {
   data: { result: AdminBookingsPage; now: number }
   filtered: boolean
@@ -265,6 +272,7 @@ function ResultBody({
   onPage: (page: number) => void
   actionsFor: (booking: AdminBooking) => HistoryAction[]
   onAction: (action: HistoryAction, booking: AdminBooking) => void
+  onDetail?: (booking: AdminBooking) => void
 }) {
   const { result } = data
   if (result.total === 0) {
@@ -272,7 +280,7 @@ function ResultBody({
       <div className="state-panel state-panel--center state-panel--flat">
         <h3 className="state-panel__title">{filtered ? 'Tidak Ada Riwayat untuk Filter Ini' : 'Belum Ada Riwayat'}</h3>
         <p className="state-panel__body">
-          {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Booking yang sudah dibuat akan muncul di sini.'}
+          {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Pesanan yang sudah dibuat akan muncul di sini.'}
         </p>
         {filtered && <Button variant="primary" onClick={onReset}>Hapus filter</Button>}
       </div>
@@ -289,14 +297,14 @@ function ResultBody({
   }
   return (
     <>
-      <AdminBookingTable bookings={result.items} categories={categories} history actionsFor={actionsFor} onAction={onAction} />
+      <AdminBookingTable bookings={result.items} categories={categories} history actionsFor={actionsFor} onAction={onAction} onDetail={onDetail} />
       <Pagination
         page={result.page}
         pageSize={result.page_size}
         total={result.total}
         itemsOnPage={result.items.length}
-        noun="booking"
-        label="Halaman riwayat booking"
+        noun="pesanan"
+        label="Halaman riwayat pesanan"
         onPage={onPage}
       />
     </>

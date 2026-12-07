@@ -124,7 +124,7 @@ describe('Kelola Pegawai', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Hapus Satria Nugraha' }))
     const dialog = screen.getByRole('dialog', { name: 'Hapus Pegawai?' })
-    expect(within(dialog).getByText(/Riwayat booking tetap tersimpan/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Riwayat pesanan tetap tersimpan/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Hapus pegawai' }))
     expect(await within(dialog).findByText('Pegawai belum dihapus. Coba lagi.')).toBeInTheDocument()
     expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)

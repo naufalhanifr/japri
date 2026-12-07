@@ -102,7 +102,7 @@ export function AdminDrivers() {
         <section className="state-panel state-panel--center">
           <span className="state-panel__icon"><Icon name="car" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Driver</h2>
-          <p className="state-panel__body">Tambahkan driver pertama untuk mulai membuat booking.</p>
+          <p className="state-panel__body">Tambahkan driver pertama untuk mulai membuat pesanan.</p>
           <Button variant="primary" onClick={create}>Tambah driver</Button>
         </section>
       )}
@@ -115,7 +115,7 @@ export function AdminDrivers() {
         <>
           {unlinked.length > 0 && (
             <Banner tone="warning" title={`${unlinked.length} driver belum terhubung ke Telegram`}>
-              Driver ini belum bisa menerima pesan booking.
+              Driver ini belum bisa menerima notifikasi pesanan.
             </Banner>
           )}
           <fieldset className="choice-cards">
@@ -210,9 +210,9 @@ function DriverStatusDialog({
     >
       <p>{copy.body}</p>
       {copy.warnOpen && (
-        <Banner tone="warning" title="Masih ada booking belum selesai">
-          Driver ini masih punya {driver.open_bookings_count} booking belum selesai. Booking itu tidak dibatalkan
-          otomatis. Anda bisa mengubah, membatalkan, atau menyelesaikannya lewat halaman Booking.
+        <Banner tone="warning" title="Masih ada pesanan belum selesai">
+          Driver ini masih punya {driver.open_bookings_count} pesanan belum selesai. Pesanan itu tidak dibatalkan
+          otomatis. Anda bisa mengubah, membatalkan, atau menyelesaikannya lewat halaman Pesan Driver.
         </Banner>
       )}
     </ConfirmDialog>
@@ -252,13 +252,13 @@ function DriverRow({
           <dd><StatusBadge kind={driver.telegram.linked ? 'terhubung' : 'belum_terhubung'} /></dd>
         </div>
         <div>
-          <dt>Booking belum selesai</dt>
+          <dt>Pesanan belum selesai</dt>
           <dd>{driver.open_bookings_count}</dd>
         </div>
       </dl>
       {needsTelegram(driver) && (
         <Banner tone="warning" title="Belum terhubung ke Telegram">
-          Minta driver membuka bot dan menekan Start. Pesan booking tidak bisa terkirim sebelum itu.
+          Minta driver membuka bot dan menekan Start. Pesan ke driver tidak bisa terkirim sebelum itu.
         </Banner>
       )}
       <div className="admin-driver__actions">

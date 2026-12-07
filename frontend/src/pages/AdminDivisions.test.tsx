@@ -24,29 +24,32 @@ const renderPage = () => render(<ToastProvider><AdminDivisions /></ToastProvider
 afterEach(() => vi.unstubAllGlobals())
 
 describe('Kelola Divisi (R4)', () => {
-  it('lists active and inactive divisions with their active employee count', async () => {
+  it('lists divisions with their active employee count and no status column', async () => {
     stub([{ id: 1, name: 'SDMUK (dulu SDM)', is_active: true, employee_count: 8 }, { id: 2, name: 'AUDIT LAMA', is_active: false, employee_count: 0 }])
     renderPage()
     const row = (await screen.findByText('SDMUK (dulu SDM)')).closest('tr')!
     expect(within(row).getByText('8')).toBeInTheDocument()
-    expect(within(row).getByText('Aktif')).toBeInTheDocument()
-    expect(screen.getByText('Nonaktif')).toBeInTheDocument()
+    expect(screen.getByText('AUDIT LAMA')).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Status' })).not.toBeInTheDocument()
   })
 
-  it('deletes an unused division and says so when the server only deactivates it', async () => {
-    const calls = stub([{ id: 3, name: 'PMU (baru)', is_active: true, employee_count: 0 }], () => json({ result: 'deactivated' }))
+  it('deletes a division and confirms with a toast', async () => {
+    const calls = stub([{ id: 3, name: 'PMU (baru)', is_active: true, employee_count: 0 }])
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Hapus PMU (baru)' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Hapus' }))
-    expect(await screen.findByText('Divisi dinonaktifkan, masih dipakai riwayat atau katalog')).toBeInTheDocument()
+    expect(await screen.findByText('Divisi dihapus')).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/admin/divisions/3')).toBe(true)
   })
 
-  it('explains why a division with active employees cannot be deleted', async () => {
+  it('explains that a division with active employees cannot be deleted yet', async () => {
     stub([{ id: 1, name: 'PKP', is_active: true, employee_count: 3 }], () => json({ error: { code: 'division_has_employees', message: 'x' } }, 409))
     renderPage()
     await userEvent.click(await screen.findByRole('button', { name: 'Hapus PKP' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Hapus' }))
-    await waitFor(() => expect(screen.getByText('Masih dipakai 3 pegawai aktif. Pindahkan pegawai ke divisi lain dulu.')).toBeInTheDocument())
+    const dialog = await screen.findByRole('dialog', { name: 'Divisi PKP belum bisa dihapus' })
+    expect(within(dialog).getByText('Masih ada 3 pegawai aktif di divisi ini. Pindahkan pegawai ke divisi lain dulu.')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mengerti' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })

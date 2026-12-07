@@ -19,6 +19,11 @@ class PublicDriver(BaseModel):
     vehicle_plate: str
 
 
+class PublicSegment(BaseModel):
+    start_at: str
+    end_at: str
+
+
 class PublicBooking(BaseModel):
     id: int
     driver: PublicDriver
@@ -32,6 +37,7 @@ class PublicBooking(BaseModel):
     completed_at: Optional[str]
     status: Literal["terjadwal", "berjalan", "selesai", "dibatalkan"]
     overdue: bool
+    segments: list[PublicSegment]  # jam per hari; kosong berarti pakai start_at sampai end_at
 
 
 class DashboardRange(BaseModel):

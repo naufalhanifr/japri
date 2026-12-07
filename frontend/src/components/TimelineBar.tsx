@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { TimelineBar as BarData } from '../lib/timeline'
 import { bookingTimeLabel } from '../lib/format'
+import { formatClock } from '../lib/date'
 
 const STATUS_TEXT = {
   berjalan: 'Sedang Jalan',
@@ -18,7 +19,8 @@ export function TimelineBar({
 }) {
   const { booking } = bar
   const status = booking.status
-  const timeLabel = bookingTimeLabel(booking)
+  // Pesanan per jam lintas hari: batang menampilkan jam segmennya, bukan rentang seluruh pesanan.
+  const timeLabel = bar.segment ? `${formatClock(bar.segment.start_at)} - ${formatClock(bar.segment.end_at)}` : bookingTimeLabel(booking)
   const dayText = bar.dayInfo ? `Hari ke-${bar.dayInfo.day} dari ${bar.dayInfo.of}` : null
   const overdueLabel = booking.overdue ? ', melewati jam selesai' : ''
   const accessibleName = [
@@ -49,7 +51,7 @@ export function TimelineBar({
           <span>{booking.requester_name}</span>
         </span>
         <span className="tl-bar__meta">
-          {dayText ? `${dayText} · Tujuan ${booking.destination}` : `${timeLabel} · Tujuan ${booking.destination}`}
+          {dayText && !bar.segment ? `${dayText} · Tujuan ${booking.destination}` : `${timeLabel} · Tujuan ${booking.destination}`}
         </span>
       </button>
     </>

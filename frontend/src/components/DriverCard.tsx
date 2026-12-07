@@ -74,7 +74,7 @@ function LiveBody({ card }: { card: DriverCardData }) {
               <FactText label={`${fact.label}:`}>{fact.value}</FactText>
             </span>
           ))}
-          {more > 0 && <span className="driver-card__line">+{more} booking berjalan lainnya</span>}
+          {more > 0 && <span className="driver-card__line">+{more} pesanan berjalan lainnya</span>}
         </span>
       )}
       {state === 'standby' && (

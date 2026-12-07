@@ -11,21 +11,23 @@ interface NavItem { to: string; label: string; icon: IconName; end?: boolean }
 const DASHBOARD: NavItem = { to: '/', label: 'Dashboard', icon: 'dashboard', end: true }
 const ADMIN_LINKS: NavItem[] = [
   DASHBOARD,
-  { to: '/admin/booking', label: 'Booking', icon: 'calendar' },
-  { to: '/riwayat', label: 'Riwayat', icon: 'clock' },
+  { to: '/admin/booking', label: 'Pesan Driver', icon: 'calendar' },
+  { to: '/riwayat', label: 'Pesanan', icon: 'clock' },
 ]
-// Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Booking, Kelola, Riwayat.
-const KELOLA: { to: string; label: string }[] = [
+// Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Pesan Driver, Kelola, Pesanan.
+const KELOLA: { to: string; label: string; superadminOnly?: boolean }[] = [
   { to: '/admin/driver', label: 'Driver' },
   { to: '/admin/pegawai', label: 'Pegawai' },
   { to: '/admin/kategori', label: 'Kategori Tujuan' },
   { to: '/admin/divisi', label: 'Divisi' },
+  // Hanya superadmin (PRD 17 S8); disaring di AppShell.
+  { to: '/admin/admin', label: 'Admin', superadminOnly: true },
 ]
 const KELOLA_AFTER = '/admin/booking'
 const EMPLOYEE_LINKS: NavItem[] = [
   DASHBOARD,
-  { to: '/pegawai/booking', label: 'Booking', icon: 'calendar' },
-  { to: '/pegawai/riwayat', label: 'Riwayat', icon: 'clock' },
+  { to: '/pegawai/booking', label: 'Pesan Driver', icon: 'calendar' },
+  { to: '/pegawai/riwayat', label: 'Pesanan', icon: 'clock' },
 ]
 
 function Brand() {
@@ -47,7 +49,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // null: ikuti halaman (terbuka bila submenu aktif); true/false: pilihan pengguna sampai pindah halaman.
   const [kelolaOpen, setKelolaOpen] = useState<boolean | null>(null)
   const kelolaId = useId()
-  const kelolaActive = KELOLA.some((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
+  const kelolaItems = KELOLA.filter((item) => !item.superadminOnly || (state.status === 'admin' && state.admin.is_superadmin))
+  const kelolaActive = kelolaItems.some((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
   const kelolaExpanded = kelolaOpen ?? kelolaActive
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawerId = useId()
@@ -121,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </button>
                     {kelolaExpanded && (
                       <ul id={kelolaId} className="sidebar__sub">
-                        {KELOLA.map((item) => (
+                        {kelolaItems.map((item) => (
                           <li key={item.to}>
                             <NavLink to={item.to} className="sidebar__link sidebar__link--sub">{item.label}</NavLink>
                           </li>
