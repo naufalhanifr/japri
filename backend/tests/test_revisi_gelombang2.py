@@ -1,5 +1,7 @@
 """PRD 17 (gelombang 2, JAPRI-161): jam per hari pesanan lintas hari (S4), superadmin (S8), migrasi 0017."""
 
+from datetime import datetime, timezone
+
 import pytest
 
 from app import auth, migrate
@@ -211,3 +213,47 @@ def test_jadwal_publik_memuat_segmen_hari(setup, conn):
     [item] = body["items"]
     assert [(seg["start_at"][:10], seg["end_at"][11:16]) for seg in item["segments"]] == [
         ("2026-12-14", "10:00"), ("2026-12-15", "10:00"), ("2026-12-16", "10:00")]
+
+
+def card(body, driver_id):
+    return next(c for c in body["drivers"] if c["driver"]["id"] == driver_id)
+
+
+def test_kartu_driver_di_luar_jam_segmen_tidak_terpakai(setup, conn, clock):
+    client, csrf = setup[0]
+    driver, division_id = setup[1], setup[2]
+    made = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(
+        driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-16", start_time=None, end_time=None,
+        day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16")))
+    assert made.status_code == 201, made.text
+    booking_id = made.json()["booking"]["id"]
+    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (booking_id,))
+
+    clock.value = datetime(2026, 12, 15, 2, 0, 0, tzinfo=timezone.utc)  # 09:00 WIB, di dalam jam segmen
+    inside = card(client.get("/api/public/dashboard", params={"date": "2026-12-15"}).json(), driver["id"])
+    assert inside["state"] == "sedang_jalan" and inside["current"]["id"] == booking_id
+
+    clock.value = datetime(2026, 12, 15, 5, 0, 0, tzinfo=timezone.utc)  # 12:00 WIB, di luar jam segmen
+    gap = card(client.get("/api/public/dashboard", params={"date": "2026-12-15"}).json(), driver["id"])
+    assert gap["state"] == "standby" and gap["current"] is None and gap["running_count"] == 0
+    assert gap["next"]["id"] == booking_id  # segmen berikutnya tetap terlihat sebagai jadwal
+
+
+def test_divisi_terhapus_hilang_dari_daftar_dan_dihidupkan_lagi(setup, conn):
+    client, csrf = setup[0]
+    driver, division = setup[1], setup[2]
+    division_id = int(division)
+    booking = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(driver["id"], division))
+    assert booking.status_code == 201, booking.text
+    conn.execute("UPDATE admin SET is_active = 0 WHERE role = 'employee'")  # tinggal dipakai riwayat
+
+    assert client.delete(f"/api/admin/divisions/{division_id}", headers=hdr(csrf)).json() == {"result": "deleted"}
+    listed = client.get("/api/admin/divisions", params={"include_inactive": "true"}, headers=hdr(csrf)).json()["items"]
+    assert division_id not in [item["id"] for item in listed]
+    assert client.patch(f"/api/admin/divisions/{division_id}", headers=hdr(csrf), json={"name": "X"}).status_code == 404
+    assert client.get(f"/api/admin/bookings/{booking.json()['booking']['id']}").status_code == 200  # riwayat tetap terbaca
+
+    name = conn.execute("SELECT name FROM division WHERE id = ?", (division_id,)).fetchone()[0]
+    revived = client.post("/api/admin/divisions", headers=hdr(csrf), json={"name": name.upper()})
+    assert revived.status_code == 201 and revived.json()["id"] == division_id
+    assert division_id in [item["id"] for item in client.get("/api/admin/divisions", headers=hdr(csrf)).json()["items"]]

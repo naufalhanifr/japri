@@ -33,7 +33,8 @@ def require_active(conn, division_id):
 def list_all(conn):
     rows = conn.execute(
         "SELECT d.id, d.name, d.is_active, (SELECT COUNT(*) FROM admin a WHERE a.division_id = d.id AND a.role = 'employee' "
-        "AND a.is_active = 1 AND a.deleted_at IS NULL) AS employee_count FROM division d ORDER BY d.sort_order, d.name").fetchall()
+        "AND a.is_active = 1 AND a.deleted_at IS NULL) AS employee_count FROM division d WHERE d.is_active = 1 "
+        "ORDER BY d.sort_order, d.name").fetchall()  # is_active = 0 berarti terhapus (PRD 17 S2): tidak tampil
     return [{**dict(r), "is_active": bool(r["is_active"])} for r in rows]
 
 
@@ -61,6 +62,11 @@ def _reject_with_employees(item):
 
 def create(conn, name):
     with transaction(conn):
+        hidden = conn.execute("SELECT id FROM division WHERE lower(name) = lower(?) AND is_active = 0", (name.strip(),)).fetchone()
+        if hidden:  # nama divisi terhapus dihidupkan lagi dengan id yang sama, supaya riwayat tetap terhubung
+            name = _check_name(conn, name, hidden["id"])
+            conn.execute("UPDATE division SET name = ?, is_active = 1 WHERE id = ?", (name, hidden["id"]))
+            return _one(conn, hidden["id"])
         add(conn, _check_name(conn, name))
         return _one(conn, conn.execute("SELECT last_insert_rowid()").fetchone()[0])
 
