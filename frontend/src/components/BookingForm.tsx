@@ -20,6 +20,7 @@ import {
   START_TIMES,
   timeChoices,
   validateBooking,
+  withStartDate,
   valuesFromBooking,
   workHoursLabel,
   type BookingFormErrors,
@@ -385,7 +386,7 @@ export function BookingForm({
         </fieldset>
 
         <Field label="Tanggal" htmlFor={id('start_date')}>
-          <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => setValues((c) => ({ ...c, start_date: v, end_date: c.end_date < v ? v : c.end_date }))} />
+          <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => setValues((c) => withStartDate(c, v))} />
           {error('start_date')}
         </Field>
 

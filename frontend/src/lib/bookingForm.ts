@@ -147,6 +147,13 @@ export function previewLines(v: BookingFormValues, divisionName: string, hours?:
   return lines
 }
 
+// Ganti tanggal mulai. Tanggal selesai ikut bila tadinya sama dengan tanggal mulai (perjalanan sehari), atau bila tertinggal sebelum tanggal baru.
+export const withStartDate = <T extends BookingFormValues>(v: T, start: string): T => ({
+  ...v,
+  start_date: start,
+  end_date: v.end_date === v.start_date || v.end_date < start ? start : v.end_date,
+})
+
 export interface BookingSource {
   driver: { id: number }
   requester_name: string

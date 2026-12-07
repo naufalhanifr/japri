@@ -3,7 +3,7 @@ import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, updateH
 import { ApiError } from '../api/client'
 import type { AdminBooking, AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, emptyBooking, END_TIMES, START_TIMES, validateBooking, valuesFromBooking, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, emptyBooking, END_TIMES, START_TIMES, validateBooking, valuesFromBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 
@@ -128,7 +128,7 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
 
       <Field label="Tanggal mulai" htmlFor={id('start_date')}>
         <DateField id={id('start_date')} labelId={`${id('start_date')}-label`} invalid={Boolean(errors.start_date)} value={values.start_date} today={today}
-          onChange={(v) => setValues((c) => ({ ...c, start_date: v, end_date: c.end_date < v ? v : c.end_date }))} />
+          onChange={(v) => setValues((c) => withStartDate(c, v))} />
         {err('start_date')}
       </Field>
 

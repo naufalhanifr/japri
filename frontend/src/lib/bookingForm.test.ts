@@ -10,6 +10,7 @@ import {
   timeChoices,
   overlapParams,
   previewLines,
+  withStartDate,
   scheduleComplete,
   validateBooking,
   valuesFromBooking,
@@ -174,5 +175,21 @@ describe('booking lintas hari (R5)', () => {
   it('menampilkan rentang hari di pratinjau', () => {
     expect(dayRange({ start_date: '2026-11-23', end_date: '2026-11-24' })).toBe('Senin, 23 Nov – Selasa, 24 Nov')
     expect(dayRange({ start_date: '2026-11-23', end_date: '2026-11-23' })).toBe('Senin, 23 Nov')
+  })
+})
+
+describe('withStartDate', () => {
+  const base = { ...emptyBooking('2026-12-07') }
+  it('ikut mengubah tanggal selesai bila perjalanan satu hari', () => {
+    const v = withStartDate(base, '2026-12-01')
+    expect([v.start_date, v.end_date]).toEqual(['2026-12-01', '2026-12-01'])
+  })
+  it('menaikkan tanggal selesai yang tertinggal sebelum tanggal mulai baru', () => {
+    const v = withStartDate({ ...base, end_date: '2026-12-03' }, '2026-12-05')
+    expect([v.start_date, v.end_date]).toEqual(['2026-12-05', '2026-12-05'])
+  })
+  it('mempertahankan rentang lintas hari bila tanggal selesai berbeda', () => {
+    const v = withStartDate({ ...base, start_date: '2026-12-01', end_date: '2026-12-07' }, '2026-12-02')
+    expect([v.start_date, v.end_date]).toEqual(['2026-12-02', '2026-12-07'])
   })
 })
