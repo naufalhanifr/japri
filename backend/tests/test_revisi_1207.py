@@ -155,6 +155,56 @@ def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn)
     assert r.status_code == 409 and r.json()["error"]["code"] == "booking_not_history"
 
 
+def past(setup, **extra):
+    (client, csrf), driver, division_id = setup
+    r = client.post("/api/admin/history", headers=hdr(csrf), json={**history_body(driver["id"], division_id), **extra})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def patch(setup, booking_id, **changes):
+    client, csrf = setup[0]
+    return client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf), json=changes)
+
+
+def test_history_patch_never_keeps_cancel_reason_on_completed(setup, conn):
+    booking = past(setup)["id"]
+    r = patch(setup, booking, cancel_reason="tidak boleh")
+    assert r.status_code == 200 and r.json()["cancel_reason"] is None
+
+
+def test_history_patch_keeps_old_requester_when_employee_unchanged_even_if_gone(setup, conn):
+    made = past(setup)
+    employee = made["requester_employee_id"]
+    conn.execute("UPDATE admin SET is_active = 0, deleted_at = 'x', display_name = 'Nama Lain' WHERE id = ?", (employee,))
+    r = patch(setup, made["id"], requester_employee_id=employee, category_id=made["category_id"], destination="Baru")
+    assert r.status_code == 200, r.text
+    for key in ("requester_name", "division_id", "category_id", "requester_employee_id"):
+        assert r.json()[key] == made[key], key
+
+
+def test_history_patch_resending_schedule_keeps_actual_completion(setup, conn):
+    made = past(setup)
+    conn.execute("UPDATE booking SET completed_at = '2026-11-02T01:15:42Z' WHERE id = ?", (made["id"],))
+    r = patch(setup, made["id"], schedule_type="per_jam", start_date="2026-10-31", start_time="08:00",
+              end_date="2026-11-02", end_time="10:00", destination="Baru")
+    assert r.json()["completed_at"] == "2026-11-02T08:15:42+07:00"
+
+
+def test_history_patch_accepts_multi_day_end_date_per_jam_and_full_day(setup, conn):
+    booking = past(setup)["id"]
+    r = patch(setup, booking, end_date="2026-11-05")
+    assert r.status_code == 200 and r.json()["end_at"] == "2026-11-05T10:00:00+07:00", r.text
+    r = patch(setup, booking, schedule_type="full_day", start_date="2026-11-02", end_date="2026-11-06")
+    assert r.status_code == 200, r.text
+    assert (r.json()["start_at"], r.json()["end_at"], r.json()["completed_at"]) == (
+        "2026-11-02T07:30:00+07:00", "2026-11-06T17:00:00+07:00", "2026-11-06T17:00:00+07:00")
+    r = patch(setup, booking, end_date="2026-11-13")
+    assert r.json()["end_at"] == "2026-11-13T17:00:00+07:00", r.text
+    r = patch(setup, booking, end_date="2026-12-30")
+    assert r.status_code == 422 and r.json()["error"]["code"] == "end_in_future"
+
+
 def test_public_timeline_follows_actual_end(setup, tclient, conn, clock):
     link_admin(conn)
     booking = book(setup, end_time="15:00")

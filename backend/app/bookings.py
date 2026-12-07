@@ -623,20 +623,29 @@ def history_update(conn, actor, now, booking_id, changes):
         values = dict(before)
         values.update({k: changes[k] for k in _EDITABLE + ("requester_employee_id", "cancel_reason") if k in changes})
         status = changes.get("status", "selesai" if row["status"] == "completed" else "dibatalkan")
-        moved = any(k in changes for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type"))
-        if moved:
+        moved = False
+        if any(k in changes for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type")):
             start = from_db(row["start_at"]).astimezone(WIB)
             end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
             full = values["schedule_type"] == "full_day"
-            values["start_at"], values["end_at"] = _history_span({
+            data = {
                 "start_date": changes.get("start_date", start.date()),
                 "start_time": changes.get("start_time", None if full else start.time()),
                 "end_date": changes.get("end_date", end.date() if end else None),
                 "end_time": changes.get("end_time", None if full or not end else end.time()),
-                "schedule_type": values["schedule_type"]}, now)
+                "schedule_type": values["schedule_type"]}
+            new = span(*(data[k] for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type")))
+            # Form mengirim ulang jadwal apa adanya; hanya jadwal yang benar-benar berubah (sampai menit) yang boleh
+            # menimpa completed_at, dan hanya itu yang dicek end_in_future.
+            moved = values["schedule_type"] != before["schedule_type"] or any(
+                (old or "")[:16] != (value or "")[:16] for old, value in zip((row["start_at"], row["end_at"]), new))
+            if moved:
+                values["start_at"], values["end_at"] = _history_span(data, now)
         _history_refs(conn, values, before)
         if moved or _HISTORY_STATUS[status] != before["status"]:
             _closed(values, status, values["end_at"])
+        if values["status"] == "completed":
+            values["cancel_reason"] = None
         if values != before:
             conn.execute(
                 f"UPDATE booking SET {', '.join(k + ' = ?' for k in _AUDIT_FIELDS)}, updated_at = ? WHERE id = ?",

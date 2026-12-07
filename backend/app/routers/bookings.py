@@ -147,7 +147,13 @@ def create_history(body: HistoryIn, conn=Depends(get_conn), now=Depends(get_now)
 @router.patch("/history/{booking_id}")
 def update_history(booking_id: int, body: HistoryPatch, conn=Depends(get_conn), now=Depends(get_now),
                    session=Depends(require_admin)):
-    changes = _resolve_requester(conn, body.model_dump(exclude_unset=True))
+    changes = body.model_dump(exclude_unset=True)
+    current = conn.execute("SELECT requester_employee_id FROM booking WHERE id = ?", (booking_id,)).fetchone()
+    if current and changes.get("requester_employee_id") == current[0] is not None:
+        # Pemesan tidak diganti: nama dan divisi lama tetap, juga bila pegawainya sudah dihapus atau nonaktif.
+        for key in ("requester_employee_id", "requester_name", "division_id"):
+            changes.pop(key, None)
+    changes = _resolve_requester(conn, changes)
     return bookings.history_update(conn, _actor(session), now, booking_id, changes)
 
 
