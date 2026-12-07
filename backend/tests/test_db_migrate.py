@@ -19,7 +19,7 @@ def test_connection_pragmas(conn):
 
 def test_migrations_discovered_with_down():
     found = migrate.discover()
-    assert [m.version for m in found] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    assert [m.version for m in found] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     assert all(m.up_sql.strip() and m.down_sql.strip() for m in found)
 
 
@@ -27,25 +27,25 @@ def test_up_creates_tables_and_is_idempotent(conn):
     names = {r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"admin", "session", "login_attempt", "audit_log", "driver", "division", "driver_telegram_link", "booking", "telegram_link_token", "telegram_message", "telegram_update", "schema_migration"} <= names
     assert migrate.up(conn) == []
-    assert migrate.current_version(conn) == 17
+    assert migrate.current_version(conn) == 18
 
 
 def test_up_down_up_gives_identical_schema(conn):
     first = schema(conn)
-    assert migrate.down(conn, steps=17) == [17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    assert migrate.down(conn, steps=18) == [18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
     assert [t for t in schema(conn) if t[1] != "schema_migration"] == []
     migrate.up(conn)
     assert schema(conn) == first
 
 
 def test_down_one_step_only_removes_latest(conn):
-    assert migrate.down(conn, steps=11) == [17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7]
+    assert migrate.down(conn, steps=12) == [18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7]
     assert "cancelled_by" not in [r[1] for r in conn.execute("PRAGMA table_info(booking)")]
     assert migrate.current_version(conn) == 6
 
 
 def test_driver_start_migration_blocks_loss_of_configured_time(conn):
-    assert migrate.down(conn, steps=8) == [17, 16, 15, 14, 13, 12, 11, 10]
+    assert migrate.down(conn, steps=9) == [18, 17, 16, 15, 14, 13, 12, 11, 10]
     conn.execute("INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, earliest_start_time, created_at, updated_at) "
                  "VALUES ('D', '0812', 'T', 'B 1', 'd', '12:00', 'x', 'x')")
     with pytest.raises(Exception, match="down_ditolak_jam_mulai_driver_terisi"):
@@ -66,14 +66,14 @@ def test_foreign_keys_enforced(conn):
 
 def test_failed_migration_rolls_back(tmp_path):
     shutil.copytree(migrate.MIGRATIONS_DIR, tmp_path / "m")
-    (tmp_path / "m" / "0018_bad.up.sql").write_text("CREATE TABLE ok_table (id INTEGER);\nCREATE TABLE ok_table (id INTEGER);")
-    (tmp_path / "m" / "0018_bad.down.sql").write_text("DROP TABLE ok_table;")
+    (tmp_path / "m" / "0019_bad.up.sql").write_text("CREATE TABLE ok_table (id INTEGER);\nCREATE TABLE ok_table (id INTEGER);")
+    (tmp_path / "m" / "0019_bad.down.sql").write_text("DROP TABLE ok_table;")
     c = connect(str(tmp_path / "x.db"))
     with pytest.raises(Exception, match="already exists"):
         migrate.up(c, directory=tmp_path / "m")
     names = {r["name"] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "ok_table" not in names and "admin" in names
-    assert migrate.current_version(c) == 17
+    assert migrate.current_version(c) == 18
     assert not c.in_transaction
 
 

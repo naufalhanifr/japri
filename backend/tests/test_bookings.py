@@ -386,7 +386,7 @@ def test_list_default_today_filters_labels_and_pagination(session, conn, driver,
     items = client.get("/api/admin/bookings").json()["items"]
     by_id = {i["id"]: (i["status"], i["status_label"]) for i in items}
     assert by_id == {
-        sched["id"]: ("terjadwal", "Terjadwal"), run["id"]: ("berjalan", "Berjalan"), done["id"]: ("selesai", "Selesai"),
+        sched["id"]: ("terjadwal", "Terkonfirmasi"), run["id"]: ("berjalan", "Berjalan"), done["id"]: ("selesai", "Selesai"),
         gone["id"]: ("dibatalkan", "Dibatalkan"), pend: ("menunggu_konfirmasi", "Menunggu konfirmasi"),
     }
     assert [i["start_at"] for i in items] == sorted(i["start_at"] for i in items)
