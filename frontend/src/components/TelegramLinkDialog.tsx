@@ -100,7 +100,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
             </p>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onClose} autoFocus>Batal</Button>
-              <Button variant="primary" onClick={() => void create()}>Buat tautan hubungkan ulang</Button>
+              <Button variant="primary" onClick={() => void create()}>Buat Tautan Hubungkan Ulang</Button>
             </div>
           </>
         )}

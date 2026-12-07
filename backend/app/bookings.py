@@ -255,11 +255,11 @@ def _require_bookable_driver(conn, driver_id):
     if row is None:
         raise AppError(404, "driver_not_found", "Driver tidak ditemukan.")
     if not row["is_active"]:
-        raise _bad_request("driver_inactive", "Driver sudah dinonaktifkan dan tidak bisa dibooking.", "driver_id")
+        raise _bad_request("driver_inactive", "Driver sudah dinonaktifkan dan tidak bisa dipesan.", "driver_id")
     if row["is_on_leave"]:
-        raise _bad_request("driver_on_leave", "Driver sedang Cuti dan tidak bisa dibooking.", "driver_id")
+        raise _bad_request("driver_on_leave", "Driver sedang Cuti dan tidak bisa dipesan.", "driver_id")
     if row["linked"] is None:
-        raise _bad_request("driver_not_linked", "Driver belum terhubung ke Telegram, jadi belum bisa dibooking.", "driver_id")
+        raise _bad_request("driver_not_linked", "Driver belum terhubung ke Telegram, jadi belum bisa dipesan.", "driver_id")
 
 
 def _check_driver_start(conn, driver_id, start_at):

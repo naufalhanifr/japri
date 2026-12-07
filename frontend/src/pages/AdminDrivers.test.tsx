@@ -299,7 +299,7 @@ describe('Tautan Telegram (S10)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Hubungkan Ulang Budi Santoso' }))
     const dialog = screen.getByRole('dialog', { name: 'Hubungkan Ulang Telegram' })
     expect(calls.some((c) => c.method === 'POST')).toBe(false)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Buat tautan hubungkan ulang' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Buat Tautan Hubungkan Ulang' }))
     expect(await within(dialog).findByLabelText('Atau kode (bila tautan tidak terbuka)')).toHaveValue('KODE123')
   })
 
