@@ -10,20 +10,21 @@ _CODE_BY_STATUS = {400: "bad_request", 403: "forbidden", 429: "rate_limited"}
 ALLOWED_UPDATES = ["message", "callback_query"]
 COMMANDS = [
     {"command": "booking", "description": "Admin: tautan masuk form booking"},
-    {"command": "oke", "description": "Driver: terima booking baru"},
-    {"command": "selesai", "description": "Driver: tandai booking selesai"},
-    {"command": "cancel", "description": "Driver: batalkan booking, tulis alasannya"},
+    {"command": "oke", "description": "Terima booking baru"},
+    {"command": "selesai", "description": "Tandai booking selesai"},
+    {"command": "cancel", "description": "Batalkan booking (driver wajib menulis alasan)"},
 ]
 _ADMIN_ONLY = {"booking"}
 
 
 def chat_commands(conn, chat_id):
-    """Menu satu chat pribadi (ARD 32 M7): perintah driver bila chat itu driver tertaut, /booking bila admin tertaut."""
+    """Menu satu chat pribadi (ARD 32 M7): /oke /selesai /cancel untuk driver dan admin tertaut,
+    ditambah /booking untuk admin (PRD 16 R1)."""
     driver = conn.execute("SELECT 1 FROM driver_telegram_link l JOIN driver d ON d.id = l.driver_id "
                           "WHERE l.telegram_chat_id = ? AND d.is_active = 1", (chat_id,)).fetchone()
     admin = conn.execute("SELECT 1 FROM admin WHERE telegram_chat_id = ? AND role = 'admin' AND is_active = 1",
                          (chat_id,)).fetchone()
-    return [c for c in COMMANDS if (driver and c["command"] not in _ADMIN_ONLY) or (admin and c["command"] in _ADMIN_ONLY)]
+    return [c for c in COMMANDS if admin or (driver and c["command"] not in _ADMIN_ONLY)]
 
 
 def apply_menus(conn, client):

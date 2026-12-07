@@ -116,7 +116,6 @@ def test_plain_group_chat_is_not_stored_or_answered(grp, tclient, tg, conn):
     ("/budi Bandara; besok 16:00-14:00; Maya; Operasional", "Jam selesai"),
     ("/budi Bandara; kemarin 14:00-16:00; Maya; Operasional", "tidak terbaca"),
     ("/budi Bandara; besok 14:00 s/d lusa; Maya; Operasional", "tidak terbaca"),
-    ("/budi Bandara; besok 14:00 s/d lusa 16:00; Maya; Operasional", "satu hari"),
     ("/budi Bandara; 2026-11-22 14:00-16:00; Maya; Operasional", "sudah lewat"),
 ])
 def test_malformed_command_gets_format_help_and_creates_nothing(grp, tclient, tg, conn, text, expect):

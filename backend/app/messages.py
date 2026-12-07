@@ -48,8 +48,8 @@ CANCEL_ALREADY = "Booking ini sudah {state}."
 CANCEL_REASON_MAX = 200
 FORMAT_HINT = (
     "Format: /{alias} tujuan; tanggal jam-mulai[-jam-selesai]; pemesan; Divisi; catatan (boleh kosong)\n"
-    "Contoh: /{alias} Bandara Halim; 30 Okt 15:30-17:30; Maya; SDM\n"
-    "Tanpa jam selesai: /{alias} Bandara Halim; 30 Okt 15:30; Maya; SDM"
+    "Contoh: /{alias} Bandara Halim; 30 Okt 15:30-17:30; Maya; SDMUK\n"
+    "Tanpa jam selesai: /{alias} Bandara Halim; 30 Okt 15:30; Maya; SDMUK"
 )
 
 
@@ -75,11 +75,15 @@ def _booking_notice(title, booking, extra=(), ask=False):
     end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
     hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
     role = "pegawai" if booking["creator_role"] == "employee" else "admin"
+    def day(dt):
+        return f"{_DAYS[dt.weekday()]}, {dt.day} {_MONTHS_LONG[dt.month - 1]} {dt.year}"
+
+    days = day(start) if end is None or end.date() == start.date() else f"{day(start)} sampai {day(end)}"
     lines = [
         f"<b>{title}</b>",
         "---",
         f"Driver: {escape(booking['driver_name'])}",
-        f"Hari: {_DAYS[start.weekday()]}, {start.day} {_MONTHS_LONG[start.month - 1]} {start.year}",
+        f"Hari: {days}",
         f"Jam: {hours}",
         f"Pemesan: {escape(booking['requester_name'])} ({escape(booking['division_name'])})",
         f"Kategori Tujuan: {escape(booking['category_name'] or '-')}",
@@ -109,6 +113,8 @@ def private_text(kind, booking, changed=()):
         return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
     if kind == "booking_completed_by_admin":
         return _booking_notice("Booking Selesai", booking)
+    if kind == "booking_confirmed":
+        return _booking_notice("Jadwal Diterima", booking)
     if booking["status"] == "pending":
         return _booking_notice("Jadwal Diubah, Mohon Konfirmasi", booking, changed, ask=True)
     return _booking_notice("Jadwal Diubah", booking, changed)
@@ -118,7 +124,11 @@ def _slot(start_at, end_at, schedule_type):
     start = from_db(start_at).astimezone(WIB)
     end = from_db(end_at).astimezone(WIB) if end_at else None
     hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
-    return f"{start.day} {_MONTHS[start.month - 1]} {start.year} {hours}"
+    text = f"{start.day} {_MONTHS[start.month - 1]} {start.year} {hours}"
+    if end and end.date() != start.date():
+        text = (f"{start.day} {_MONTHS[start.month - 1]} {start.year} {start:%H:%M} - "
+                f"{end.day} {_MONTHS[end.month - 1]} {end.year} {end:%H:%M}")
+    return text
 
 
 def change_lines(before, after, names):
@@ -158,9 +168,23 @@ def group_text(kind, booking, changed=()):
         return _booking_notice("Jadwal Diubah", booking, changed)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
-    if kind == "booking_cancelled_by_driver":
+    if kind in ("booking_cancelled", "booking_cancelled_by_driver"):
         return _booking_notice("Booking Dibatalkan", booking, _reason(booking))
     raise ValueError(f"bukan pesan grup: {kind}")
+
+
+ADMIN_PICK = {"oke": "Pilih booking yang diterima:", "done": "Pilih booking yang sudah selesai:",
+              "cancel": "Pilih booking yang dibatalkan:"}
+ADMIN_NONE = {"oke": OKE_NONE, "done": NONE_RUNNING, "cancel": CANCEL_NONE}
+ADMIN_OK = {"oke": "Jadwal {name} diterima: {what}.", "done": "Booking {name} selesai: {what}.",
+            "cancel": "Booking {name} dibatalkan: {what}."}
+ADMIN_PICK_MORE = "Masih ada {n} booking lain. Balas pesan booking yang dimaksud, atau kelola lewat web."
+REASON_PREFIX = "Alasan: "
+
+
+def admin_button_label(booking):
+    start = from_db(booking["start_at"]).astimezone(WIB)
+    return f"{booking['driver_name']} · {start.day} {_MONTHS[start.month - 1]} {start:%H:%M} · {booking['requester_name']}"[:60]
 
 
 def done_text(booking):

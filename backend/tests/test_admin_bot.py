@@ -250,7 +250,7 @@ def test_menus_are_per_chat_by_role(setup, tclient, tg, conn):
     by_scope = {(s["type"], s.get("chat_id")): cmds for cmds, s in tg.commands}
     assert by_scope[("default", None)] == []
     assert by_scope[("all_group_chats", None)] == ["booking", "oke", "selesai", "cancel"]
-    assert by_scope[("chat", ADMIN_CHAT)] == ["booking"]
+    assert by_scope[("chat", ADMIN_CHAT)] == ["booking", "oke", "selesai", "cancel"]
     assert by_scope[("chat", DRIVER_CHAT)] == ["booking", "oke", "selesai", "cancel"]  # akun dua peran
     conn.execute("DELETE FROM admin WHERE id = ?", (both,))
     tg.commands.clear()
@@ -266,7 +266,7 @@ def test_linking_an_account_sets_its_chat_menu(tsession, tclient, tg, conn):
     assert tg.commands[-1] == (["oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6001})
     admin_code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
     bot(tclient, f"/start {admin_code}", user=6002)
-    assert tg.commands[-1] == (["booking"], {"type": "chat", "chat_id": 6002})
+    assert tg.commands[-1] == (["booking", "oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6002})
 
 
 def messages_to_admin(conn):
@@ -328,7 +328,7 @@ def test_no_recipient_booking_still_succeeds_and_other_admin_gets_nothing(setup,
     assert messages_to_admin(conn) == []  # admin lain tidak menerima booking buatan admin
 
 
-def test_employee_booking_copy_only_for_admins_who_opted_in(setup, tclient, tapp, tg, conn):
+def test_employee_booking_events_are_copied_to_every_linked_admin(setup, tclient, tapp, tg, conn):
     (client, csrf), driver, division_id = setup
     link_admin(conn)
     maya, token = _ready_employee(client, csrf, division_id)
@@ -337,8 +337,9 @@ def test_employee_booking_copy_only_for_admins_who_opted_in(setup, tclient, tapp
         body.pop(field)
     assert maya.post("/api/employee/bookings", headers=token, json=body).status_code == 201
     flush(tapp)
-    assert messages_to_admin(conn) == []  # nilai awal mati
-    client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"notify_employee_bookings": True})
+    [first] = messages_to_admin(conn)  # tanpa sakelar (PRD 16 R2)
+    assert first["kind"] == "booking_created"
+    conn.execute("DELETE FROM telegram_message WHERE admin_id IS NOT NULL")
     body.update(start_time="17:00", end_time="18:00")
     assert maya.post("/api/employee/bookings", headers=token, json=body).status_code == 201
     flush(tapp)
@@ -364,7 +365,7 @@ def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
     migrate.up(conn, target=14)
     conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('a@example.test', 'h', 'A', 'x')")
     before = [tuple(r) for r in conn.execute("SELECT id, email FROM admin")]
-    assert migrate.up(conn) == [15]
+    assert migrate.up(conn, target=15) == [15]
     conn.execute("UPDATE admin SET notify_employee_bookings = 1")
     with pytest.raises(Exception, match="down_ditolak_tautan_atau_salinan_admin_tersimpan"):
         migrate.down(conn)
@@ -372,7 +373,7 @@ def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
     assert migrate.down(conn) == [15]
     assert [tuple(r) for r in conn.execute("SELECT id, email FROM admin")] == before
     assert "admin_id" not in [r[1] for r in conn.execute("PRAGMA table_info(telegram_message)")]
-    assert migrate.up(conn) == [15]
+    assert migrate.up(conn) == [15, 16]
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 

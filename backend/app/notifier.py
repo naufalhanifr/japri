@@ -5,14 +5,17 @@ from .timeutil import to_db
 _GROUP_KINDS = ("booking_confirmed", "booking_cancelled_by_driver", "booking_completed_by_driver")
 
 
-# Kejadian yang juga disalin ke chat pribadi admin (ARD 27 K3): dibuat, /oke, /cancel, /selesai oleh driver.
-_ADMIN_COPY_KINDS = ("booking_created", "booking_updated", "booking_confirmed", "booking_cancelled_by_driver", "booking_completed_by_driver")
+# Salinan ke chat pribadi admin (PRD 16 R2): aksi driver ke semua admin; kejadian booking buatan pegawai ke semua
+# admin; booking buatan admin: dibuat dan diubah tetap ke pembuatnya (ARD 27 K3).
+_CREATOR_KINDS = ("booking_created", "booking_updated")
+_EMPLOYEE_KINDS = _CREATOR_KINDS + ("booking_completed_by_admin",)
 
 
 class NullNotifier:
     """Tidak mengirim apa pun. Dipakai tes yang tidak menguji pesan; aplikasi memakai OutboxNotifier."""
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None,
+                copy_admins=False):
         return None
 
 
@@ -22,7 +25,8 @@ class OutboxNotifier:
     def __init__(self, settings):
         self.group_chat_id = settings.telegram_group_chat_id
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None,
+                copy_admins=False):
         """Mengembalikan {status, error_code} pesan yang dicatat, atau None bila tidak ada yang dikirim.
 
         `before`: isi booking sebelum diedit, dipakai pesan pembatalan ke driver lama agar menyebut jadwal yang dulu.
@@ -49,8 +53,12 @@ class OutboxNotifier:
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (driver_id, booking_id, kind, int(to_group), chat_id, text, status, error_code, to_db(now)),
         )
-        if to_group and kind in _ADMIN_COPY_KINDS:
-            self._copy_to_admins(conn, row, kind, text, driver_id, booking_id, now)
+        everyone = (to_group and kind in _GROUP_KINDS) or (row["creator_role"] == "employee" and (
+            (to_group and kind in _EMPLOYEE_KINDS) or copy_admins))
+        if everyone:
+            self._copy_to_admins(conn, kind, text, driver_id, booking_id, now)
+        elif to_group and kind in _CREATOR_KINDS and row["creator_role"] == "admin":
+            self._copy_to_admins(conn, kind, text, driver_id, booking_id, now, only=row["created_by_admin_id"])
         return {"status": status, "error_code": error_code}
 
     @staticmethod
@@ -67,16 +75,11 @@ class OutboxNotifier:
         return messages.change_lines(previous, row, names)
 
     @staticmethod
-    def _copy_to_admins(conn, row, kind, text, driver_id, booking_id, now):
-        """Booking buatan admin: ke admin pembuatnya. Buatan pegawai: ke admin yang mengaktifkan notifikasinya.
-        Tanpa penerima tidak ada baris dan booking tetap berhasil; kegagalan kirim tampil di daftar pesan."""
-        if row["creator_role"] == "admin":
-            where, params = "id = ?", (row["created_by_admin_id"],)
-        else:
-            where, params = "notify_employee_bookings = 1", ()
+    def _copy_to_admins(conn, kind, text, driver_id, booking_id, now, only=None):
+        """Tanpa penerima tidak ada baris dan booking tetap berhasil; kegagalan kirim tampil di daftar pesan."""
         recipients = conn.execute(
-            f"SELECT id, telegram_chat_id FROM admin WHERE {where} AND role = 'admin' AND is_active = 1 "
-            "AND telegram_chat_id IS NOT NULL ORDER BY id", params).fetchall()
+            "SELECT id, telegram_chat_id FROM admin WHERE (? IS NULL OR id = ?) AND role = 'admin' AND is_active = 1 "
+            "AND telegram_chat_id IS NOT NULL ORDER BY id", (only, only)).fetchall()
         for admin in recipients:
             conn.execute(
                 "INSERT INTO telegram_message (driver_id, booking_id, kind, to_group, chat_id, text, status, created_at, "

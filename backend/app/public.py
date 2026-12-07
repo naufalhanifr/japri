@@ -14,12 +14,14 @@ RECENT_HISTORY_SIZE = 5
 _FROM = " FROM booking b JOIN driver d ON d.id = b.driver_id JOIN division dv ON dv.id = b.division_id"
 _SELECT = (
     "SELECT b.id, b.driver_id, b.requester_name, b.destination, b.notes, b.schedule_type, b.start_at, b.end_at, "
-    "b.status, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate" + _FROM
+    "b.status, b.completed_at, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate" + _FROM
 )
-_OVERLAP = "b.start_at < :range_end AND " + bookings.EFFECTIVE_END + " > :range_start"
-_SHOWN = "b.status IN ('active', 'completed')"
+_SHOWN = "b.deleted_at IS NULL AND b.status IN ('active', 'completed')"
+# Timeline dan jadwal memakai akhir sebenarnya (PRD 16 R6); butuh :now.
+_ACTUAL_OVERLAP = "b.start_at < :range_end AND " + bookings.ACTUAL_END + " > :range_start"
 # Riwayat memuat semua status kecuali pending. terjadwal dan berjalan dibelah dari active, sama dengan bookings.derive.
 _HISTORY_ALL = "b.status IN ('active', 'completed', 'cancelled')"
+_NOT_DELETED = "b.deleted_at IS NULL"
 _HISTORY_STATUS = {
     "terjadwal": "b.status = 'active' AND b.start_at > :now",
     "berjalan": "b.status = 'active' AND b.start_at <= :now",
@@ -89,6 +91,7 @@ def _booking(row, now):
         "schedule_type": row["schedule_type"],
         "start_at": to_wib_iso(row["start_at"]),
         "end_at": to_wib_iso(row["end_at"]) if row["end_at"] else None,
+        "completed_at": to_wib_iso(row["completed_at"]) if row["completed_at"] else None,
         "status": status,
         "overdue": overdue,
     }
@@ -140,11 +143,11 @@ def dashboard(conn, now, day_from, day_to):
         _SELECT + " WHERE b.status = 'active' AND d.is_active = 1 ORDER BY b.start_at, b.id"
     ).fetchall()
     shown_rows = conn.execute(
-        _SELECT + f" WHERE {_SHOWN} AND d.is_active = 1 AND {_OVERLAP} ORDER BY b.start_at, b.id",
-        _bounds(day_from, day_to),
+        _SELECT + f" WHERE {_SHOWN} AND d.is_active = 1 AND {_ACTUAL_OVERLAP} ORDER BY b.start_at, b.id",
+        {**_bounds(day_from, day_to), "now": stamp},
     ).fetchall()
     recent_rows = conn.execute(
-        _SELECT + " WHERE b.status = 'completed' ORDER BY b.start_at DESC, b.id DESC LIMIT ?", (RECENT_HISTORY_SIZE,)
+        _SELECT + " WHERE b.status = 'completed' AND b.deleted_at IS NULL ORDER BY b.start_at DESC, b.id DESC LIMIT ?", (RECENT_HISTORY_SIZE,)
     ).fetchall()
     # Perjalanan hari ini (ARD 17, E2): Terjadwal, Sedang Jalan, dan Selesai yang mulai pada hari WIB ini, terbaru di
     # atas. Booking lintas hari lama dihitung pada hari mulainya. Selesai tetap ada sampai hari berganti. Booking
@@ -229,7 +232,7 @@ def _page(conn, now, where, params, order, page, page_size):
 
 
 def schedule(conn, now, day_from, day_to, driver_id, page, page_size):
-    where, params = [_SHOWN, _OVERLAP], _bounds(day_from, day_to)
+    where, params = [_SHOWN, _ACTUAL_OVERLAP], {**_bounds(day_from, day_to), "now": to_db(now)}
     if driver_id is not None:
         _require_driver(conn, driver_id)
         where.append("b.driver_id = :driver_id")
@@ -249,7 +252,7 @@ def open_bookings(conn, now, driver_id):
 
 
 def history(conn, now, day_from, day_to, driver_id, status, page, page_size):
-    where = [_HISTORY_ALL if status is None else _HISTORY_STATUS[status]]
+    where = [_NOT_DELETED, _HISTORY_ALL if status is None else _HISTORY_STATUS[status]]
     params = {"now": to_db(now)} if status in ("terjadwal", "berjalan") else {}
     if driver_id is not None:
         _require_driver(conn, driver_id)

@@ -1,10 +1,10 @@
 from datetime import date, time
 from typing import Annotated, Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
+from fastapi import APIRouter, Depends, Query, Response
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
-from .. import bookings, divisions
+from .. import bookings, divisions, export
 from ..audit import Actor
 from ..deps import get_conn, get_notifier, get_now, get_settings, require_admin
 from ..errors import AppError
@@ -25,6 +25,9 @@ Notes = Annotated[
     Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]], BeforeValidator(_blank_to_none)
 ]
 ScheduleType = Literal["per_jam", "full_day"]
+CancelReason = Annotated[
+    Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]], BeforeValidator(_blank_to_none)
+]
 
 
 class BookingIn(BaseModel):
@@ -83,9 +86,74 @@ def _resolve_requester(conn, data, *, creating=False):
     return {**data, "requester_name": row["display_name"], "division_id": row["division_id"]}
 
 
+class HistoryIn(BookingIn):
+    category_id: int
+    requester_employee_id: Optional[int] = None
+    status: Literal["selesai", "dibatalkan"]
+    cancel_reason: CancelReason = None
+
+
+class HistoryPatch(BookingPatch):
+    status: Literal["selesai", "dibatalkan"] = None
+    cancel_reason: CancelReason = None
+
+
+class DivisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+
+
+class DivisionPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(default=None, min_length=1, max_length=100)
+    is_active: bool = None
+
+
 @router.get("/divisions")
-def list_divisions(conn=Depends(get_conn)):
-    return {"items": divisions.list_active(conn)}
+def list_divisions(include_inactive: bool = False, conn=Depends(get_conn)):
+    return {"items": divisions.list_all(conn) if include_inactive else divisions.list_active(conn)}
+
+
+@router.post("/divisions", status_code=201)
+def create_division(body: DivisionIn, conn=Depends(get_conn)):
+    return divisions.create(conn, body.name)
+
+
+@router.patch("/divisions/{division_id}")
+def update_division(division_id: int, body: DivisionPatch, conn=Depends(get_conn)):
+    return divisions.update(conn, division_id, body.model_dump(exclude_unset=True))
+
+
+@router.delete("/divisions/{division_id}")
+def delete_division(division_id: int, conn=Depends(get_conn)):
+    return divisions.delete(conn, division_id)
+
+
+@router.get("/history/export")
+def export_history(month: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"), driver_id: Optional[int] = None,
+                   conn=Depends(get_conn), now=Depends(get_now)):
+    first = date(int(month[:4]), int(month[5:]), 1)
+    bookings.check_date(first, "month")
+    return Response(content=export.month_workbook(conn, now, first, driver_id),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="riwayat-{month}.xlsx"'})
+
+
+@router.post("/history", status_code=201)
+def create_history(body: HistoryIn, conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_admin)):
+    return bookings.history_create(conn, _actor(session), now, _resolve_requester(conn, body.model_dump(), creating=True))
+
+
+@router.patch("/history/{booking_id}")
+def update_history(booking_id: int, body: HistoryPatch, conn=Depends(get_conn), now=Depends(get_now),
+                   session=Depends(require_admin)):
+    changes = _resolve_requester(conn, body.model_dump(exclude_unset=True))
+    return bookings.history_update(conn, _actor(session), now, booking_id, changes)
+
+
+@router.delete("/history/{booking_id}", status_code=204)
+def delete_history(booking_id: int, conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_admin)):
+    bookings.history_delete(conn, _actor(session), now, booking_id)
 
 
 @router.get("/bookings")

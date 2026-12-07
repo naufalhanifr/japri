@@ -206,7 +206,7 @@ def test_state_precedence_and_boundaries(conn, admin_id, clock, division_id):
 def test_division_cli_and_dropdown_order(session, settings, capsys):
     env = {"JAPRI_DB_PATH": settings.db_path}
     assert [i["name"] for i in session[0].get("/api/admin/divisions").json()["items"]] == [
-        "PKP", "Yanfaskes", "SDM", "Kepesertaan", "Pelayanan"]  # daftar resmi dari migrasi 0008
+        "PKP", "YANFASKES", "SDMUK", "KEPESERTAAN", "MLK", "PMU"]  # migrasi 0008 dan 0016
     assert cli.main(["add-division", "--name", "Keuangan"], env) == 0
     assert cli.main(["add-division", "--name", "keuangan"], env) == 1
     assert "sudah ada" in capsys.readouterr().err
@@ -215,7 +215,7 @@ def test_division_cli_and_dropdown_order(session, settings, capsys):
     assert cli.main(["set-division-active", "--name", "PKP", "--active", "false"], env) == 0
     assert cli.main(["set-division-active", "--name", "Tidak Ada", "--active", "true"], env) == 1
     items = session[0].get("/api/admin/divisions").json()["items"]
-    assert [i["name"] for i in items] == ["Awal", "Yanfaskes", "SDM", "Kepesertaan", "Pelayanan", "Keuangan"]
+    assert [i["name"] for i in items] == ["Awal", "YANFASKES", "SDMUK", "KEPESERTAAN", "MLK", "PMU", "Keuangan"]
 
 
 def test_service_audit_actor_is_recorded(conn, admin_id, clock):

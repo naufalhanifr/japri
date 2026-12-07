@@ -90,7 +90,7 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
 
 
 def test_catalog_migration_rollback_preserves_options(conn):
-    assert migrate.down(conn, steps=5) == [15, 14, 13, 12, 11]
+    assert migrate.down(conn, steps=6) == [16, 15, 14, 13, 12, 11]
     division = conn.execute("INSERT INTO division (name) VALUES ('Uji')").lastrowid
     conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Kreden')", (division,))
     with pytest.raises(Exception, match="down_ditolak_katalog_tujuan_terpakai"):
@@ -122,7 +122,7 @@ def test_admin_manages_options_without_changing_booking_history(session, conn, d
     assert denied.status_code == 422 and denied.json()["error"]["code"] == "destination_option_invalid"
     conn.execute("UPDATE booking SET requester_employee_id = NULL WHERE id = ?", (booking_id,))
     with pytest.raises(Exception, match="down_ditolak_pilihan_nonaktif"):
-        migrate.down(conn, steps=4)
+        migrate.down(conn, steps=5)
 
 
 def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, clock, notifier, division_id):

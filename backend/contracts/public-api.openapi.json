@@ -314,6 +314,17 @@
       },
       "PublicBooking": {
         "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
           "destination": {
             "title": "Destination",
             "type": "string"
@@ -392,6 +403,7 @@
           "schedule_type",
           "start_at",
           "end_at",
+          "completed_at",
           "status",
           "overdue"
         ],
