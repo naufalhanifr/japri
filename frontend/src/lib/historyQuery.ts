@@ -35,7 +35,6 @@ export interface HistoryFilters {
 
 export interface HistoryParams extends HistoryFilters {
   tab: HistoryTab
-  failedOnly: boolean
   page: number
   rangeProblem: string | null
 }
@@ -61,7 +60,6 @@ export function parseHistorySearch(search: URLSearchParams): HistoryParams {
   const check = from && to ? validateRange(from, to, HISTORY_MAX_RANGE_DAYS) : null
   return {
     tab: search.get('tab') === 'telegram' ? 'telegram' : 'booking',
-    failedOnly: search.get('failed') === '1',
     driverId: Number.isInteger(rawDriver) && rawDriver > 0 ? rawDriver : null,
     from,
     to,

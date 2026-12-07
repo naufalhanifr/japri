@@ -7,10 +7,10 @@ const parse = (query: string) => parseHistorySearch(new URLSearchParams(query))
 describe('historyQuery', () => {
   it('reads valid filters and ignores junk', () => {
     expect(parse('driver=3&status=selesai&from=2026-11-01&to=2026-11-20&page=2')).toEqual({
-      tab: 'booking', failedOnly: false, driverId: 3, status: 'selesai', from: '2026-11-01', to: '2026-11-20', page: 2, rangeProblem: null,
+      tab: 'booking', driverId: 3, status: 'selesai', from: '2026-11-01', to: '2026-11-20', page: 2, rangeProblem: null,
     })
     expect(parse('driver=abc&status=bukan&from=nope&page=-4')).toEqual({
-      tab: 'booking', failedOnly: false, driverId: null, status: null, from: null, to: null, page: 1, rangeProblem: null,
+      tab: 'booking', driverId: null, status: null, from: null, to: null, page: 1, rangeProblem: null,
     })
   })
 
@@ -19,7 +19,7 @@ describe('historyQuery', () => {
   })
 
   it('reads the Telegram tab', () => {
-    expect(parse('tab=telegram&failed=1&page=3')).toMatchObject({ tab: 'telegram', failedOnly: true, page: 3 })
+    expect(parse('tab=telegram&page=3')).toMatchObject({ tab: 'telegram', page: 3 })
   })
 
   it('accepts all five statuses and labels them for Riwayat', () => {
