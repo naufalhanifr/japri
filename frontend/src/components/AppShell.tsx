@@ -19,6 +19,7 @@ const KELOLA: { to: string; label: string }[] = [
   { to: '/admin/driver', label: 'Driver' },
   { to: '/admin/pegawai', label: 'Pegawai' },
   { to: '/admin/kategori', label: 'Kategori Tujuan' },
+  { to: '/admin/divisi', label: 'Divisi' },
 ]
 const KELOLA_AFTER = '/admin/booking'
 const EMPLOYEE_LINKS: NavItem[] = [

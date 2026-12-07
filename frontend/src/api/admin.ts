@@ -186,3 +186,20 @@ export const adminBookingApi: BookingApi = {
   createCategory: (name, divisionId) => createCategory(Number(divisionId), name),
   overlap: checkOverlap,
 }
+
+export interface Division { id: number; name: string; is_active: boolean; employee_count: number }
+
+// Semua divisi, termasuk yang nonaktif (Kelola Divisi, R4).
+export function fetchDivisionList(signal?: AbortSignal): Promise<{ items: Division[] }> {
+  return sessionRequest('/api/admin/divisions', { params: { include_inactive: 'true' }, signal })
+}
+export function createDivision(name: string): Promise<Division> {
+  return sessionRequest('/api/admin/divisions', { method: 'POST', body: { name } })
+}
+export function updateDivision(id: number, changes: { name?: string; is_active?: boolean }): Promise<Division> {
+  return sessionRequest(`/api/admin/divisions/${id}`, { method: 'PATCH', body: changes })
+}
+// Server menghapus, atau menonaktifkan bila masih dipakai riwayat atau katalog.
+export function deleteDivision(id: number): Promise<{ result: 'deleted' | 'deactivated' }> {
+  return sessionRequest(`/api/admin/divisions/${id}`, { method: 'DELETE' })
+}
