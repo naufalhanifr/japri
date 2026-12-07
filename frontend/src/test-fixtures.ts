@@ -19,6 +19,7 @@ export function booking(overrides: Partial<PublicBooking> & { id: number }): Pub
     end_at: '2026-11-24T11:00:00+07:00',
     status: 'terjadwal',
     overdue: false,
+    completed_at: null,
     ...overrides,
   }
 }

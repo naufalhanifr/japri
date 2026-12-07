@@ -38,10 +38,17 @@ interface Clipped {
 
 const DAY_MINUTES = 24 * 60
 
-function clipToDay(booking: PublicBooking, date: string): Clipped | null {
+// R6: batang berhenti di selesai sebenarnya; booking berjalan yang lewat jadwal memanjang sampai sekarang.
+const barEnd = (booking: PublicBooking, nowIso: string | null) =>
+  booking.status === 'selesai' ? booking.completed_at ?? booking.end_at
+    : booking.status === 'berjalan' && booking.overdue && nowIso ? nowIso
+      : booking.end_at
+
+function clipToDay(booking: PublicBooking, date: string, nowIso: string | null): Clipped | null {
   const start = wibParts(booking.start_at)
   // Tanpa jam selesai booking terus berjalan: batangnya sampai ujung kanan dengan penanda terbuka.
-  const end = booking.end_at === null ? null : wibParts(booking.end_at)
+  const endIso = barEnd(booking, nowIso)
+  const end = endIso === null ? null : wibParts(endIso)
   const endDate = end?.date ?? null
   if ((endDate !== null && endDate < date) || start.date > date) return null
   const clippedStart = start.date < date
@@ -85,7 +92,7 @@ export function layoutTimeline(
   const perDriver = items.map((item) => ({
     driverId: item.driver_id,
     clipped: item.bookings.flatMap((b) => {
-      const c = clipToDay(b, date)
+      const c = clipToDay(b, date, nowIso)
       // Booking sepenuhnya di luar jendela jam tidak punya batang.
       return c && c.to > windowStart && c.from < windowEnd ? [c] : []
     }),

@@ -94,8 +94,6 @@ def test_moving_booking_into_the_past_is_rejected_but_other_edits_are_not(sessio
     [
         ({"end_time": "14:00"}, "invalid_range"),
         ({"end_date": "2026-11-22"}, "invalid_range"),
-        ({"end_date": "2026-11-24"}, "multi_day_not_allowed"),
-        ({"end_date": "2027-11-25"}, "multi_day_not_allowed"),
     ],
 )
 def test_range_validation(session, driver, division_id, patch, code):
@@ -243,25 +241,19 @@ def test_driver_on_leave_cannot_be_booked(session, driver, division_id):
     assert client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
 
 
-def test_new_multi_day_booking_is_rejected_but_legacy_one_stays_readable_and_editable(session, conn, driver, division_id):
+def test_full_day_multi_day_uses_work_hours_of_first_and_last_day_and_occupies_driver(session, driver, division_id):
     client, csrf = session
-    r = post(session, booking_body(driver["id"], division_id, schedule_type="full_day", end_date="2026-11-25",
+    r = post(session, booking_body(driver["id"], division_id, schedule_type="full_day", end_date="2026-11-27",
                                    start_time=None, end_time=None))
-    assert error(r) == (422, "multi_day_not_allowed")
-    assert r.json()["error"]["details"] == [{"field": "end_date", "reason": "multi_day_not_allowed"}]
-    legacy = conn.execute(
-        "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
-        "created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'full_day', '2026-11-23T01:00:00Z', "
-        "'2026-11-25T10:00:00Z', 'active', 1, '2026-11-22T00:00:00Z', '2026-11-22T00:00:00Z')", (driver["id"], division_id)).lastrowid
-    for day in ("2026-11-23", "2026-11-24", "2026-11-25"):
-        ids = [i["id"] for i in client.get("/api/admin/bookings", params={"date": day}).json()["items"]]
-        assert ids == [legacy], day
-    assert client.get(f"/api/admin/bookings/{legacy}").json()["end_at"] == "2026-11-25T17:00:00+07:00"
-    assert client.patch(f"/api/admin/bookings/{legacy}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
-    r = client.patch(f"/api/admin/bookings/{legacy}", json={"end_date": "2026-11-26"}, headers=hdr(csrf))
-    assert error(r) == (422, "multi_day_not_allowed")
-    r = client.patch(f"/api/admin/bookings/{legacy}", json={"end_date": "2026-11-23"}, headers=hdr(csrf))
-    assert r.status_code == 200 and r.json()["booking"]["end_at"] == "2026-11-23T16:30:00+07:00"
+    assert r.status_code == 201
+    b = r.json()["booking"]
+    assert (b["start_at"], b["end_at"]) == ("2026-11-23T07:30:00+07:00", "2026-11-27T17:00:00+07:00")  # selesai Jumat
+    for day in ("2026-11-23", "2026-11-25", "2026-11-27"):
+        assert [i["id"] for i in client.get("/api/admin/bookings", params={"date": day}).json()["items"]] == [b["id"]], day
+    inside = post(session, booking_body(driver["id"], division_id, start_date="2026-11-25", end_date="2026-11-25"))
+    assert error(inside)[0] == 409
+    r = client.patch(f"/api/admin/bookings/{b['id']}", json={"end_date": "2026-11-24"}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["booking"]["end_at"] == "2026-11-24T16:30:00+07:00"
 
 
 def test_no_artificial_limit_on_how_many_or_how_long_bookings_are_when_they_do_not_overlap(session, driver, division_id):

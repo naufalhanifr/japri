@@ -89,7 +89,7 @@ def create_employee(conn, npp, display_name, password, division_id, now, actor):
     npp, display_name, password_hash = prepare_employee(npp, display_name, password)
     with transaction(conn):
         divisions.require_active(conn, division_id)
-        if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE", (npp,)).fetchone():
+        if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND deleted_at IS NULL", (npp,)).fetchone():
             raise AppError(409, "npp_exists", "NPP sudah terdaftar.")
         cur = conn.execute(
             "INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, must_change_password, created_at) "
@@ -136,7 +136,7 @@ def update_employee(conn, employee_id, changes, actor, now):
         division_id = changes.get("division_id", row["division_id"])
         if division_id != row["division_id"]:
             divisions.require_active(conn, division_id)
-        if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND id != ?", (npp, employee_id)).fetchone():
+        if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND id != ? AND deleted_at IS NULL", (npp, employee_id)).fetchone():
             raise AppError(409, "npp_exists", "NPP sudah terdaftar.")
         active = changes.get("is_active", bool(row["is_active"]))
         before = {"npp": row["npp"], "display_name": row["display_name"],
@@ -307,7 +307,7 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
     lookup = "email" if "@" in identifier else "npp"
     admin = conn.execute(
         f"SELECT id, email, npp, display_name, password_hash, is_active, role, division_id, must_change_password "
-        f"FROM admin WHERE {lookup} = ? COLLATE NOCASE", (identifier,)
+        f"FROM admin WHERE {lookup} = ? COLLATE NOCASE AND deleted_at IS NULL", (identifier,)
     ).fetchone()
     if admin is None:
         security.verify_dummy(password)

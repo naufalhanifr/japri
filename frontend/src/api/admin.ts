@@ -186,3 +186,40 @@ export const adminBookingApi: BookingApi = {
   createCategory: (name, divisionId) => createCategory(Number(divisionId), name),
   overlap: checkOverlap,
 }
+
+export interface Division { id: number; name: string; is_active: boolean; employee_count: number }
+
+// Semua divisi, termasuk yang nonaktif (Kelola Divisi, R4).
+export function fetchDivisionList(signal?: AbortSignal): Promise<{ items: Division[] }> {
+  return sessionRequest('/api/admin/divisions', { params: { include_inactive: 'true' }, signal })
+}
+export function createDivision(name: string): Promise<Division> {
+  return sessionRequest('/api/admin/divisions', { method: 'POST', body: { name } })
+}
+export function updateDivision(id: number, changes: { name?: string; is_active?: boolean }): Promise<Division> {
+  return sessionRequest(`/api/admin/divisions/${id}`, { method: 'PATCH', body: changes })
+}
+// Server menghapus, atau menonaktifkan bila masih dipakai riwayat atau katalog.
+export function deleteDivision(id: number): Promise<{ result: 'deleted' | 'deactivated' }> {
+  return sessionRequest(`/api/admin/divisions/${id}`, { method: 'DELETE' })
+}
+
+// Riwayat admin (R9): perjalanan lampau tanpa pesan Telegram. Bentuk isian sama dengan booking, ditambah status.
+export type HistoryBody = BookingBody & { status: 'selesai' | 'dibatalkan'; cancel_reason: string | null }
+
+export function createHistory(body: HistoryBody): Promise<AdminBooking> {
+  return sessionRequest('/api/admin/history', { method: 'POST', body })
+}
+
+export function updateHistory(id: number, body: HistoryBody): Promise<AdminBooking> {
+  return sessionRequest(`/api/admin/history/${id}`, { method: 'PATCH', body })
+}
+
+// Hapus lunak: tersembunyi dari riwayat, ekspor, dan batas mingguan (R9).
+export function deleteHistory(id: number): Promise<void> {
+  return sessionRequest(`/api/admin/history/${id}`, { method: 'DELETE' })
+}
+
+// Ekspor Excel bulanan (R3): unduhan biasa lewat cookie sesi.
+export const historyExportUrl = (month: string, driverId: string): string =>
+  `/api/admin/history/export?${new URLSearchParams({ month, ...(driverId ? { driver_id: driverId } : {}) })}`

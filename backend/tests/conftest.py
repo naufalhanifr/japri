@@ -53,7 +53,8 @@ class RecordingNotifier:
     def __init__(self):
         self.calls = []
 
-    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None):
+    def enqueue(self, conn, *, kind, booking_id, driver_id, now, previous=None, before=None, to_group=None,
+                copy_admins=False):
         assert conn.in_transaction
         self.calls.append((kind, booking_id, driver_id))
 

@@ -96,7 +96,7 @@ def set_notify(conn, actor, now, value):
 def linked_admin(conn, user_id, chat_id):
     """Admin aktif yang tertaut ke akun dan chat pribadi ini, atau None."""
     return conn.execute(
-        "SELECT id, display_name FROM admin WHERE telegram_user_id = ? AND telegram_chat_id = ? AND is_active = 1 "
+        "SELECT id, email, display_name FROM admin WHERE telegram_user_id = ? AND telegram_chat_id = ? AND is_active = 1 "
         "AND role = 'admin'", (user_id, chat_id)).fetchone()
 
 

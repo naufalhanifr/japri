@@ -87,7 +87,7 @@ sudo editor /etc/japri/japri.env
    `sudo /srv/japri/deploy/japri-cli set-admin-telegram --email <email-admin> --telegram-user-id <id>`
 6. Setelah nginx dan HTTPS jalan (bagian 5), pasang webhook:
    `sudo /srv/japri/deploy/japri-cli set-webhook --url https://<domain>/api/telegram/webhook`
-   Menu perintah bot per chat (driver: `/oke`, `/selesai`, `/cancel`; admin: `/booking`; grup lengkap), tanpa menyentuh webhook:
+   Menu perintah bot per chat (driver: `/oke`, `/selesai`, `/cancel`; admin: tiga itu plus `/booking`; grup lengkap), tanpa menyentuh webhook:
    `sudo /srv/japri/deploy/japri-cli set-commands`
 7. Jika token bocor: kirim `/revoke` di BotFather, isi token baru, `systemctl restart japri`, lalu ulangi langkah 6.
 
@@ -175,7 +175,8 @@ Uji pemulihan ini sekali setelah deploy pertama, lalu setiap beberapa bulan.
 srv 'sudo systemctl start japri-backup'
 # lalu jalankan blok "Di komputer pengembang" di bagian 2: git archive, build, kirim
 srv 'set -e; sudo /srv/japri/backend/.venv/bin/pip install -q -r /srv/japri/backend/requirements.txt
-     sudo /srv/japri/deploy/japri-cli migrate; sudo systemctl restart japri; systemctl is-active japri'
+     sudo /srv/japri/deploy/japri-cli migrate; sudo systemctl restart japri; systemctl is-active japri
+     sudo /srv/japri/deploy/japri-cli set-commands'   # menu perintah bot; tidak menyentuh webhook
 ```
 
 Bila `deploy/systemd/` atau `deploy/nginx/japri.conf` ikut berubah, salin ulang file itu, lalu jalankan `systemctl daemon-reload` atau `nginx -t && systemctl reload nginx`. Versi yang sedang berjalan tercatat di `/srv/japri/REVISION`.

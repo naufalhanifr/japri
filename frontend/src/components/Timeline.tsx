@@ -9,7 +9,7 @@ import { TimelineBar } from './TimelineBar'
 
 const LANE_HEIGHT = 44
 const ZOOM_STEPS = [100, 150, 200] as const // ARD 37 H10: langkah 50%, maksimum 200%
-const LEGEND = ['berjalan', 'terjadwal', 'selesai', 'overdue'] as const
+const LEGEND = ['berjalan', 'terjadwal', 'selesai'] as const
 
 interface Props {
   drivers: PublicDriver[]
@@ -86,7 +86,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
                   {lanes.map((lane, laneIndex) => (
                     <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
                       {lane.map((bar) => (
-                        <TimelineBar key={bar.booking.id} bar={bar} nowPct={layout.nowPct} onOpen={onOpen} />
+                        <TimelineBar key={bar.booking.id} bar={bar} onOpen={onOpen} />
                       ))}
                     </div>
                   ))}

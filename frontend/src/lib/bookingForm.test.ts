@@ -3,12 +3,14 @@ import {
   bookingPayload,
   changedBookingFields,
   changeLabels,
+  dayRange,
   emptyBooking,
   END_TIMES,
   START_TIMES,
   timeChoices,
   overlapParams,
   previewLines,
+  withStartDate,
   scheduleComplete,
   validateBooking,
   valuesFromBooking,
@@ -49,7 +51,7 @@ describe('validateBooking', () => {
     })
   })
   it('rejects past dates, an end before the start, and long notes', () => {
-    expect(validateBooking({ ...filled, start_date: '2026-11-20', end_time: '12:00', notes: 'x'.repeat(501) }, '2026-11-23')).toEqual({
+    expect(validateBooking({ ...filled, start_date: '2026-11-20', end_date: '2026-11-20', end_time: '12:00', notes: 'x'.repeat(501) }, '2026-11-23')).toEqual({
       start_date: 'Booking tidak bisa untuk tanggal yang sudah lewat.',
       end_time: 'Jam selesai harus setelah jam mulai.',
       notes: 'Catatan maksimal 500 karakter.',
@@ -81,6 +83,7 @@ describe('bookingPayload', () => {
       notes: '',
       schedule_type: 'full_day',
       start_date: '2026-11-23',
+      end_date: '2026-11-23',
     })
   })
 })
@@ -97,7 +100,7 @@ describe('scheduleComplete and overlapParams', () => {
   it('leaves out the hours the server must not receive', () => {
     expect(overlapParams(filled)).toEqual({ driver_id: 3, schedule_type: 'per_jam', start_date: '2026-11-23', start_time: '13:00', end_date: '2026-11-23', end_time: '16:00' })
     expect(overlapParams({ ...filled, end_time: '' })).toEqual({ driver_id: 3, schedule_type: 'per_jam', start_date: '2026-11-23', start_time: '13:00' })
-    expect(overlapParams({ ...filled, schedule_type: 'full_day' })).toEqual({ driver_id: 3, schedule_type: 'full_day', start_date: '2026-11-23' })
+    expect(overlapParams({ ...filled, schedule_type: 'full_day' })).toEqual({ driver_id: 3, schedule_type: 'full_day', start_date: '2026-11-23', end_date: '2026-11-23' })
   })
 })
 
@@ -156,5 +159,37 @@ describe('editing helpers', () => {
   it('fills the end fields when an unknown end time is given', () => {
     const original = valuesFromBooking({ ...source, end_at: null })
     expect(changedBookingFields({ ...original, end_time: '15:00' }, original)).toEqual({ end_date: '2026-11-23', end_time: '15:00' })
+  })
+})
+
+describe('booking lintas hari (R5)', () => {
+  it('menerima per jam lintas hari dan menolak tanggal selesai sebelum mulai', () => {
+    const multi = { ...filled, end_date: '2026-11-24', end_time: '16:00' }
+    expect(validateBooking(multi, '2026-11-23')).toEqual({})
+    expect(validateBooking({ ...multi, end_date: '2026-11-22' }, '2026-11-23').end_date).toBe('Tanggal selesai sebelum tanggal mulai.')
+  })
+  it('mengirim tanggal selesai untuk Full day dan per jam lintas hari', () => {
+    expect(bookingPayload({ ...filled, schedule_type: 'full_day', end_date: '2026-11-25' })).toMatchObject({ start_date: '2026-11-23', end_date: '2026-11-25' })
+    expect(bookingPayload({ ...filled, end_date: '2026-11-24' })).toMatchObject({ end_date: '2026-11-24', end_time: '16:00' })
+  })
+  it('menampilkan rentang hari di pratinjau', () => {
+    expect(dayRange({ start_date: '2026-11-23', end_date: '2026-11-24' })).toBe('Senin, 23 Nov – Selasa, 24 Nov')
+    expect(dayRange({ start_date: '2026-11-23', end_date: '2026-11-23' })).toBe('Senin, 23 Nov')
+  })
+})
+
+describe('withStartDate', () => {
+  const base = { ...emptyBooking('2026-12-07') }
+  it('ikut mengubah tanggal selesai bila perjalanan satu hari', () => {
+    const v = withStartDate(base, '2026-12-01')
+    expect([v.start_date, v.end_date]).toEqual(['2026-12-01', '2026-12-01'])
+  })
+  it('menaikkan tanggal selesai yang tertinggal sebelum tanggal mulai baru', () => {
+    const v = withStartDate({ ...base, end_date: '2026-12-03' }, '2026-12-05')
+    expect([v.start_date, v.end_date]).toEqual(['2026-12-05', '2026-12-05'])
+  })
+  it('mempertahankan rentang lintas hari bila tanggal selesai berbeda', () => {
+    const v = withStartDate({ ...base, start_date: '2026-12-01', end_date: '2026-12-07' }, '2026-12-02')
+    expect([v.start_date, v.end_date]).toEqual(['2026-12-02', '2026-12-07'])
   })
 })

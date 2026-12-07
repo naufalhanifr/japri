@@ -13,6 +13,7 @@ from .timeutil import WIB, to_db
 _COMMAND = re.compile(r"^/([A-Za-z0-9_]+)(?:@([A-Za-z0-9_]+))?(?:\s+(.*))?$", re.DOTALL)
 _CODE = re.compile(r"^[A-Za-z0-9_-]{%d}$" % telegram_link.CODE_LENGTH)
 _DONE_DATA = re.compile(r"^done:(\d{1,18})$")
+_ADMIN_DATA = re.compile(r"^a:(oke|done|cancel):(\d{1,18})$")
 _RESERVED = ("start", "selesai", "help", "oke", "cancel")
 _MAX_BUTTONS = 10
 _STATE_LABELS = {"completed": "Selesai", "cancelled": "Dibatalkan"}
@@ -27,7 +28,6 @@ _WHEN = re.compile(
 _BOOKING_ERRORS = {
     "start_in_past": "Booking tidak bisa untuk waktu yang sudah lewat.",
     "invalid_range": "Jam selesai harus setelah jam mulai.",
-    "multi_day_not_allowed": "Booking hanya bisa untuk satu hari.",
 }
 
 
@@ -105,6 +105,9 @@ def _private(ctx, msg, chat_id, sender):
         ctx.send(chat_id, messages.LINK_ALREADY.format(name=_esc(driver["name"])) if driver else messages.LINK_NOT_LINKED)
     elif cmd is None and _CODE.match(text):
         _link(ctx, chat_id, sender, text)  # kode driver atau admin; akun dua peran tetap bisa menautkan yang lain
+    elif (action := _action(cmd, text)) and (admin := admin_telegram.linked_admin(ctx.conn, sender["id"], chat_id)) \
+            and not (driver and _driver_has(ctx, msg, chat_id, driver, action)):
+        _admin_command(ctx, msg, chat_id, admin, action, arg)
     elif driver is None:
         pass
     elif cmd == "selesai" or text.lower() == "selesai":
@@ -115,6 +118,71 @@ def _private(ctx, msg, chat_id, sender):
         _cancel(ctx, msg, chat_id, driver, arg)
     else:
         ctx.send(chat_id, messages.HELP)
+
+
+def _action(cmd, text):
+    if cmd == "selesai" or text.lower() == "selesai":
+        return "done"
+    return cmd if cmd in ("oke", "cancel") else None
+
+
+# Kandidat per perintah. `b.start_at <= :now` hanya dipakai "done".
+_CANDIDATES = {"oke": "b.status = 'pending'", "done": "b.status = 'active' AND b.start_at <= :now",
+               "cancel": "(b.status = 'pending' OR (b.status = 'active' AND b.start_at > :now))"}
+
+
+def _driver_has(ctx, msg, chat_id, driver, action):
+    """Akun driver sekaligus admin: perintah tetap dianggap aksi driver selama menyangkut booking miliknya."""
+    if _replied_booking(ctx, msg, chat_id, driver) is not None:
+        return True
+    return ctx.conn.execute(
+        f"SELECT 1 FROM booking b WHERE b.driver_id = :driver AND {_CANDIDATES[action]} LIMIT 1",
+        {"driver": driver["id"], "now": to_db(ctx.now)}).fetchone() is not None
+
+
+def _admin_command(ctx, msg, chat_id, admin, action, arg):
+    """/oke, /selesai, /cancel dari chat pribadi admin (PRD 16 R1). Alasan /cancel opsional."""
+    reason = " ".join((arg or "").split()) if action == "cancel" else ""
+    if len(reason) > messages.CANCEL_REASON_MAX:
+        return ctx.send(chat_id, messages.CANCEL_TOO_LONG)
+    replied = _obj(msg.get("reply_to_message")).get("message_id")
+    hit = replied is not None and ctx.conn.execute(
+        "SELECT booking_id FROM telegram_message WHERE admin_id = ? AND chat_id = ? AND telegram_message_id = ?",
+        (admin["id"], chat_id, replied)).fetchone()
+    if hit:
+        return _admin_act(ctx, chat_id, admin, action, hit["booking_id"], reason)
+    # Admin boleh membatalkan yang sedang berjalan, sama dengan web.
+    where = "b.status IN ('pending', 'active')" if action == "cancel" else _CANDIDATES[action]
+    ids = [r["id"] for r in ctx.conn.execute(
+        f"SELECT b.id FROM booking b WHERE {where} ORDER BY b.start_at, b.id", {"now": to_db(ctx.now)} if ":now" in where else {})]
+    if not ids:
+        return ctx.send(chat_id, messages.ADMIN_NONE[action])
+    if len(ids) == 1:
+        return _admin_act(ctx, chat_id, admin, action, ids[0], reason)
+    buttons = [[{"text": messages.admin_button_label(bookings._get(ctx.conn, i)), "callback_data": f"a:{action}:{i}"}]
+               for i in ids[:_MAX_BUTTONS]]
+    buttons.append([{"text": "Batal", "callback_data": "cancel"}])
+    text = messages.ADMIN_PICK[action]
+    if len(ids) > _MAX_BUTTONS:
+        text += "\n" + messages.ADMIN_PICK_MORE.format(n=len(ids) - _MAX_BUTTONS)
+    if reason:  # callback_data maksimal 64 byte, jadi alasan dibawa di teks pesan pemilih
+        text += "\n" + messages.REASON_PREFIX + _esc(reason)
+    ctx.send(chat_id, text, {"inline_keyboard": buttons})
+
+
+def _admin_act(ctx, chat_id, admin, action, booking_id, reason):
+    actor = Actor.admin(admin["id"], admin["email"])
+    try:
+        if action == "oke":
+            bookings.confirm(ctx.conn, actor, ctx.now, ctx.notifier, booking_id)
+        elif action == "done":
+            bookings.complete(ctx.conn, actor, ctx.now, ctx.notifier, booking_id)
+        else:
+            bookings.cancel(ctx.conn, actor, ctx.now, ctx.notifier, booking_id, reason or None, tell_group=True)
+    except AppError as exc:
+        return ctx.send(chat_id, _esc(exc.message))
+    row = bookings._get(ctx.conn, booking_id)
+    ctx.send(chat_id, messages.ADMIN_OK[action].format(name=_esc(row["driver_name"]), what=messages.summary(row)))
 
 
 def _link(ctx, chat_id, sender, code):
@@ -188,10 +256,18 @@ def _callback(ctx, query):
     chat_id = _obj(message.get("chat")).get("id")
     if not isinstance(sender.get("id"), int):
         return
+    data = query.get("data")
+    m = _ADMIN_DATA.match(data) if isinstance(data, str) else None
+    if m:
+        admin = admin_telegram.linked_admin(ctx.conn, sender["id"], chat_id)
+        if admin is not None:
+            lines = str(message.get("text") or "").split("\n")
+            reason = next((l[len(messages.REASON_PREFIX):] for l in lines if l.startswith(messages.REASON_PREFIX)), "")
+            _admin_act(ctx, chat_id, admin, m[1], int(m[2]), reason[:messages.CANCEL_REASON_MAX] if m[1] == "cancel" else "")
+        return
     driver = _linked_driver(ctx.conn, sender["id"])
     if driver is None or chat_id != driver["telegram_chat_id"]:
         return
-    data = query.get("data")
     m = _DONE_DATA.match(data) if isinstance(data, str) else None
     if m:
         _close(ctx, driver, chat_id, int(m[1]))

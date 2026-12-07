@@ -1,17 +1,23 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
+import { deleteHistory, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
+import { useAuth } from '../auth/AuthContext'
 import { AdminBookingTable } from '../components/AdminBookingTable'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
 import { Button } from '../components/Button'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { HistoryExportDialog } from '../components/HistoryExportDialog'
 import { HistoryFilters } from '../components/HistoryFilters'
+import { HistoryFormDialog } from '../components/HistoryFormDialog'
 import { Pagination } from '../components/Pagination'
 import { TelegramLog } from '../components/TelegramLog'
-import type { AdminBookingsPage } from '../api/types'
+import type { AdminBooking, AdminBookingsPage } from '../api/types'
 import { PAGE_SIZE } from '../config'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
+import { useToast } from '../components/Toast'
+import { historyActions, isHistoryBooking, type HistoryAction } from '../lib/bookings'
 import { todayWib } from '../lib/date'
 import {
   defaultWindow,
@@ -39,6 +45,15 @@ export function Riwayat() {
   const drivers = useResource('drivers', fetchAdminDrivers)
   const divisions = useResource('divisions', fetchDivisions)
   const [pending, setPending] = useState<PendingAction | null>(null)
+  // Aksi admin di Riwayat (R3, R9): hanya admin yang melihatnya.
+  const { state: auth } = useAuth()
+  const isAdmin = auth.status === 'admin'
+  const toast = useToast()
+  const [exporting, setExporting] = useState(false)
+  const [historyForm, setHistoryForm] = useState<AdminBooking | 'new' | null>(null)
+  const [deleting, setDeleting] = useState<AdminBooking | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const blocked = params.rangeProblem !== null
   const schedule = useResource(
@@ -73,6 +88,32 @@ export function Riwayat() {
   const divisionList = divisions.state.status === 'ready' ? divisions.state.data.items : null
   const filtered = hasFilters(filters)
   const categoryNames = useCategoryNames(divisionList)
+
+  const onAction = (action: HistoryAction, booking: AdminBooking) => {
+    if (action === 'delete') {
+      setDeleteError(null)
+      setDeleting(booking)
+    } else if (action === 'edit' && isHistoryBooking(booking)) {
+      setHistoryForm(booking)
+    } else {
+      setPending({ action, booking })
+    }
+  }
+
+  const confirmDelete = async (booking: AdminBooking) => {
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      await deleteHistory(booking.id)
+      setDeleting(null)
+      toast('Riwayat dihapus')
+      schedule.reload()
+    } catch {
+      setDeleteError('Riwayat belum dihapus. Coba lagi.')
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
 
   return (
     <main id="main" className="page" tabIndex={-1}>
@@ -114,6 +155,13 @@ export function Riwayat() {
         </div>
       ) : (
         <div id="panel-booking" role="tabpanel" aria-labelledby="tab-booking" className="tabs__panel">
+          {isAdmin && (
+            <div className="page__actions">
+              <Button onClick={() => setExporting(true)}>Ekspor Excel</Button>
+              <Button variant="primary" onClick={() => setHistoryForm('new')}>Tambah perjalanan</Button>
+            </div>
+          )}
+
           <HistoryFilters
             filters={filters}
             range={range}
@@ -149,10 +197,39 @@ export function Riwayat() {
                 categories={categoryNames}
                 onReset={reset}
                 onPage={(page) => go(filters, page)}
-                onAction={(action, booking) => setPending({ action, booking })}
+                actionsFor={isAdmin ? historyActions : noActions}
+                onAction={onAction}
               />
             )}
           </section>
+
+          {isAdmin && driverList && historyForm !== null && (
+            <HistoryFormDialog
+              booking={historyForm === 'new' ? null : historyForm}
+              drivers={driverList.filter((d) => d.is_active)}
+              today={today}
+              onSaved={() => { setHistoryForm(null); toast('Riwayat disimpan'); schedule.reload() }}
+              onCancel={() => setHistoryForm(null)}
+            />
+          )}
+          {isAdmin && driverList && exporting && (
+            <HistoryExportDialog today={today} drivers={driverList} onDone={() => setExporting(false)} onCancel={() => setExporting(false)} />
+          )}
+          {isAdmin && deleting && (
+            <ConfirmDialog
+              title={`Hapus riwayat ${deleting.driver.name}?`}
+              confirmLabel="Hapus"
+              busyLabel="Menghapus..."
+              cancelLabel="Batal"
+              tone="danger"
+              busy={deleteBusy}
+              error={deleteError}
+              onConfirm={() => void confirmDelete(deleting)}
+              onCancel={() => setDeleting(null)}
+            >
+              <p>Riwayat ini tidak tampil lagi di daftar dan ekspor. Tidak ada pesan Telegram yang dikirim.</p>
+            </ConfirmDialog>
+          )}
 
           {driverList && divisionList && (
             <BookingActionDialogs
@@ -170,12 +247,15 @@ export function Riwayat() {
   )
 }
 
+const noActions = (): HistoryAction[] => []
+
 function ResultBody({
   data,
   filtered,
   categories,
   onReset,
   onPage,
+  actionsFor,
   onAction,
 }: {
   data: { result: AdminBookingsPage; now: number }
@@ -183,7 +263,8 @@ function ResultBody({
   categories: Map<number, string>
   onReset: () => void
   onPage: (page: number) => void
-  onAction: (action: PendingAction['action'], booking: PendingAction['booking']) => void
+  actionsFor: (booking: AdminBooking) => HistoryAction[]
+  onAction: (action: HistoryAction, booking: AdminBooking) => void
 }) {
   const { result } = data
   if (result.total === 0) {
@@ -208,7 +289,7 @@ function ResultBody({
   }
   return (
     <>
-      <AdminBookingTable bookings={result.items} categories={categories} history onAction={onAction} />
+      <AdminBookingTable bookings={result.items} categories={categories} history actionsFor={actionsFor} onAction={onAction} />
       <Pagination
         page={result.page}
         pageSize={result.page_size}

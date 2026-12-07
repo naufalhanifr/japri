@@ -63,6 +63,8 @@ Login baru memakai `POST /api/login` dengan `{identifier, password}`. `identifie
 
 Semua route berikut juga wajib sesi, dan yang mengubah data wajib CSRF.
 
+Revisi 2026-12-07 (PRD 16): booking boleh lebih dari satu hari (Full day: jam mulai kerja hari pertama sampai jam selesai kerja hari terakhir); `GET|POST|PATCH|DELETE /api/admin/divisions` (`?include_inactive=true` menambah `is_active`, `employee_count`); `POST|PATCH|DELETE /api/admin/history` (perjalanan lampau, hapus lunak, tanpa Telegram); `GET /api/admin/history/export?month=YYYY-MM[&driver_id=]` (.xlsx); respons publik memuat `completed_at`.
+
 | | Hasil |
 |---|---|
 | `GET /api/admin/drivers?is_active=&telegram_linked=` | `{items, summary}`; tiap driver punya `state` (`cuti`, `sedang_jalan`, `standby`; hanya driver aktif), `telegram{linked,...}`, `open_bookings_count` |

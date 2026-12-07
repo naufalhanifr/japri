@@ -517,27 +517,6 @@ button.driver-card:hover {
 .tl-bar--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
 .tl-bar--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); text-decoration: line-through; }
 
-.tl-overrun {
-  position: absolute;
-  top: 4px;
-  height: 40px;
-  background-image: repeating-linear-gradient(135deg, var(--jp-overdue-fg) 0 2px, var(--jp-overdue-bg) 2px 8px);
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.tl-flag {
-  position: absolute;
-  top: 4px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 18px;
-  color: var(--jp-overdue-fg);
-  pointer-events: none;
-  z-index: 2;
-}
-
 /* Range schedule */
 .range-group + .range-group {
   margin-top: var(--jp-space-4);

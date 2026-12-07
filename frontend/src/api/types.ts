@@ -21,6 +21,8 @@ export interface PublicBooking {
   end_at: string | null
   status: BookingStatus
   overdue: boolean
+  // Selesai sebenarnya (R6); null bila belum selesai.
+  completed_at: string | null
 }
 
 export interface DriverCardData {

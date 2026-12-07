@@ -8,6 +8,8 @@ export interface BookingFormValues {
   division_id: string
   schedule_type: 'per_jam' | 'full_day'
   start_date: string
+  // Tanggal selesai (R5): sama dengan tanggal mulai untuk booking satu hari. Dipakai Full day, dan Per jam bila jam selesai diisi.
+  end_date: string
   start_time: string
   // Boleh kosong: jam selesai belum diketahui (ARD bagian 14, ADR-011).
   end_time: string
@@ -52,6 +54,7 @@ export const emptyBooking = (date: string): BookingFormValues => ({
   division_id: '',
   schedule_type: 'per_jam',
   start_date: date,
+  end_date: date,
   start_time: '',
   end_time: '',
   destination: '',
@@ -69,18 +72,22 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   if (!v.division_id) e.division_id = 'Pilih divisi.'
   if (!v.start_date) e.start_date = 'Pilih tanggal.'
   else if (checkPast && v.start_date < today) e.start_date = 'Booking tidak bisa untuk tanggal yang sudah lewat.'
+  if (isFullDay(v) || v.end_time) {
+    if (!v.end_date) e.end_date = 'Pilih tanggal selesai.'
+    else if (v.start_date && v.end_date < v.start_date) e.end_date = 'Tanggal selesai sebelum tanggal mulai.'
+  }
   if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
     else if (checkPast && nowTime && v.start_date === today && v.start_time < nowTime) e.start_time = 'Jam mulai sudah lewat.'
-    else if (v.end_time && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
+    else if (v.end_time && v.end_date === v.start_date && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
   if (!v.destination.trim()) e.destination = 'Lokasi tujuan wajib diisi.'
   if (v.notes.length > NOTES_MAX) e.notes = 'Catatan maksimal 500 karakter.'
   return e
 }
 
-// Booking selalu satu hari (D1). Full day tidak mengirim jam: server memakai jam kerja. Jam selesai kosong
-// mengirim end_date dan end_time sama-sama null, karena server menolak salah satunya saja.
+// Full day tidak mengirim jam: server memakai jam kerja (R5). Jam selesai kosong mengirim end_date dan end_time
+// sama-sama null, karena server menolak salah satunya saja.
 export function bookingPayload(v: BookingFormValues) {
   const base = {
     driver_id: Number(v.driver_id),
@@ -93,18 +100,18 @@ export function bookingPayload(v: BookingFormValues) {
     schedule_type: v.schedule_type,
     start_date: v.start_date,
   }
-  if (isFullDay(v)) return base
+  if (isFullDay(v)) return { ...base, end_date: v.end_date }
   return {
     ...base,
     start_time: v.start_time,
-    end_date: v.end_time ? v.start_date : null,
+    end_date: v.end_time ? v.end_date : null,
     end_time: v.end_time ? toServerTime(v.end_time) : null,
   }
 }
 
 // Cukup isian untuk menanyakan bentrok ke server.
 export const scheduleComplete = (v: BookingFormValues) =>
-  Boolean(v.driver_id && v.start_date) &&
+  Boolean(v.driver_id && v.start_date && (!isFullDay(v) || v.end_date)) &&
   (isFullDay(v) || (Boolean(v.start_time) && (!v.end_time || v.end_time > v.start_time)))
 
 // Parameter overlap-check dari isian form. Full day dan jam selesai kosong tidak mengirim jam yang bersangkutan.
@@ -115,7 +122,8 @@ export function overlapParams(v: BookingFormValues) {
     schedule_type: p.schedule_type,
     start_date: p.start_date,
     ...('start_time' in p ? { start_time: p.start_time } : {}),
-    ...('end_time' in p && p.end_time ? { end_date: p.end_date as string, end_time: p.end_time } : {}),
+    ...(p.end_date ? { end_date: p.end_date as string } : {}),
+    ...('end_time' in p && p.end_time ? { end_time: p.end_time } : {}),
   }
 }
 
@@ -123,8 +131,12 @@ export function overlapParams(v: BookingFormValues) {
 export const shortDay = (date: string) => formatLongDate(date).replace(/ \d{4}$/, '').replace(/(\d+ \w{3})\w*$/, '$1')
 
 // Baris pratinjau pesan konfirmasi ke driver di S5. Mengikuti teks server (backend/app/messages.py).
+// "Senin, 23 Nov – Selasa, 24 Nov" untuk booking lintas hari; satu hari tetap satu tanggal.
+export const dayRange = (v: Pick<BookingFormValues, 'start_date' | 'end_date'>) =>
+  v.end_date && v.end_date !== v.start_date ? `${shortDay(v.start_date)} – ${shortDay(v.end_date)}` : shortDay(v.start_date)
+
 export function previewLines(v: BookingFormValues, divisionName: string, hours?: Pick<WorkHours, 'start' | 'end'>): string[] {
-  const day = shortDay(v.start_date)
+  const day = dayRange(v)
   const when = isFullDay(v)
     ? `${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`
     : v.end_time
@@ -134,6 +146,13 @@ export function previewLines(v: BookingFormValues, divisionName: string, hours?:
   if (v.notes.trim()) lines.push(`Catatan: ${v.notes.trim()}`)
   return lines
 }
+
+// Ganti tanggal mulai. Tanggal selesai ikut bila tadinya sama dengan tanggal mulai (perjalanan sehari), atau bila tertinggal sebelum tanggal baru.
+export const withStartDate = <T extends BookingFormValues>(v: T, start: string): T => ({
+  ...v,
+  start_date: start,
+  end_date: v.end_date === v.start_date || v.end_date < start ? start : v.end_date,
+})
 
 export interface BookingSource {
   driver: { id: number }
@@ -161,6 +180,7 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
     division_id: String(b.division_id),
     schedule_type: b.schedule_type,
     start_date: datePart(b.start_at),
+    end_date: b.end_at ? datePart(b.end_at) : datePart(b.start_at),
     start_time: timePart(b.start_at),
     end_time: b.end_at ? fromServerTime(timePart(b.end_at)) : '',
     destination: b.destination,

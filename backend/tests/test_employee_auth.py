@@ -65,7 +65,7 @@ def test_employee_creation_validates_division_and_duplicate_npp(session, divisio
 def test_employee_migration_down_blocks_account_loss(conn, division_id):
     conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
                  "VALUES ('e@x.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'E', 'employee', ?, 'x')", (division_id,))
-    assert migrate.down(conn, steps=4) == [15, 14, 13, 12]
+    assert migrate.down(conn, steps=5) == [16, 15, 14, 13, 12]
     with pytest.raises(Exception, match="down_ditolak_akun_pegawai_tersimpan"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 11
@@ -163,7 +163,7 @@ def test_employee_booking_migration_down_preserves_requester(conn, division_id):
                  "VALUES (?, 'E', ?, 'Tujuan', 'per_jam', '2026-12-03T00:00:00Z', 'pending', ?, 'x', 'x', ?)",
                  (driver_id, division_id, employee_id, employee_id))
     with pytest.raises(Exception, match="down_ditolak_pemesan_pegawai_tersimpan"):
-        migrate.down(conn, steps=4)
+        migrate.down(conn, steps=5)
     assert migrate.current_version(conn) == 12
 
 

@@ -31,7 +31,6 @@ export async function changePassword(role: 'admin' | 'employee', currentPassword
 export interface AdminTelegram {
   linked: boolean
   linked_at: string | null
-  notify_employee_bookings: boolean
   bot_username: string | null
 }
 
@@ -42,6 +41,3 @@ export const createTelegramLinkCode = () =>
   sessionRequest<{ code: string; deep_link: string; expires_at: string }>('/api/admin/telegram/link-code', { method: 'POST' })
 
 export const unlinkAdminTelegram = () => sessionRequest<void>('/api/admin/telegram/link', { method: 'DELETE' })
-
-export const setTelegramNotify = (notify_employee_bookings: boolean) =>
-  sessionRequest<AdminTelegram>('/api/admin/telegram/settings', { method: 'PATCH', body: { notify_employee_bookings } })

@@ -71,4 +71,19 @@ describe('layoutTimeline', () => {
     expect(layoutTimeline(data, DAY, at(15, 0, '2026-11-25')).nowPct).toBeNull()
     expect(layoutTimeline(data, DAY, null).nowPct).toBeNull()
   })
+
+  it('berhenti di selesai sebenarnya, lebih awal atau lewat jadwal (R6)', () => {
+    const early = layoutTimeline(item(booking({ id: 1, status: 'selesai', start_at: at(9), end_at: at(11), completed_at: at(10) })), DAY, null).rows[0].lanes[0][0]
+    expect(early.leftPct + early.widthPct).toBeCloseTo(((10 - 6) / 18) * 100)
+    const late = layoutTimeline(item(booking({ id: 1, status: 'selesai', start_at: at(9), end_at: at(11), completed_at: at(12) })), DAY, null).rows[0].lanes[0][0]
+    expect(late.leftPct + late.widthPct).toBeCloseTo(((12 - 6) / 18) * 100)
+  })
+
+  it('memanjang sampai sekarang bila berjalan dan lewat jadwal, tetapi tidak sebelum jadwal', () => {
+    const now = at(12, 30)
+    const overrun = layoutTimeline(item(booking({ id: 1, status: 'berjalan', overdue: true, start_at: at(9), end_at: at(11) })), DAY, now).rows[0].lanes[0][0]
+    expect(overrun.leftPct + overrun.widthPct).toBeCloseTo(((12.5 - 6) / 18) * 100)
+    const onTime = layoutTimeline(item(booking({ id: 1, status: 'berjalan', start_at: at(9), end_at: at(11) })), DAY, now).rows[0].lanes[0][0]
+    expect(onTime.leftPct + onTime.widthPct).toBeCloseTo(((11 - 6) / 18) * 100)
+  })
 })
