@@ -138,7 +138,7 @@ def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn)
     booking = made.json()["id"]
     assert made.json()["status"] == "selesai" and made.json()["completed_at"] == "2026-11-02T10:00:00+07:00"
 
-    for month, expected in (("2026-10", 1), ("2026-11", 1), ("2026-12", 0)):
+    for month, expected in (("2026-10", 1), ("2026-11", 2), ("2026-12", 0)):  # satu baris per hari (PRD 17 S4)
         r = client.get("/api/admin/history/export", params={"month": month})
         sheet = load_workbook(BytesIO(r.content)).active
         assert sheet.max_row - 1 == expected, month

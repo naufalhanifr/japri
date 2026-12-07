@@ -378,6 +378,13 @@
             "title": "Schedule Type",
             "type": "string"
           },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/PublicSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
           "start_at": {
             "title": "Start At",
             "type": "string"
@@ -405,7 +412,8 @@
           "end_at",
           "completed_at",
           "status",
-          "overdue"
+          "overdue",
+          "segments"
         ],
         "title": "PublicBooking",
         "type": "object"
@@ -436,6 +444,24 @@
           "vehicle_plate"
         ],
         "title": "PublicDriver",
+        "type": "object"
+      },
+      "PublicSegment": {
+        "properties": {
+          "end_at": {
+            "title": "End At",
+            "type": "string"
+          },
+          "start_at": {
+            "title": "Start At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_at",
+          "end_at"
+        ],
+        "title": "PublicSegment",
         "type": "object"
       },
       "Timeline": {

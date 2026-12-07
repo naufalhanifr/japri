@@ -216,7 +216,8 @@ def change_admin_password(conn, admin_id, current_password, new_password, actor,
             raise AppError(401, "invalid_credentials", "Kata sandi saat ini salah.")
         if security.verify_password(row["password_hash"], new_password):
             raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
-        conn.execute("UPDATE admin SET password_hash = ? WHERE id = ?", (security.hash_password(new_password), admin_id))
+        conn.execute("UPDATE admin SET password_hash = ?, must_change_password = 0 WHERE id = ?",
+                     (security.hash_password(new_password), admin_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (admin_id,))
         audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id,
                     action="change_password", now=now, fields=[])

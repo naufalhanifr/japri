@@ -135,3 +135,79 @@ def test_pesan_membuka_tautan_dan_booking_tetap_diterima(setup, tclient, tg, con
     assert "form pesanan" in reply["text"] or "tautan" in reply["text"].lower()
     bot(tclient, "/booking")
     assert len(tg.to(ADMIN_CHAT)) == 2
+
+
+def test_sandi_sementara_menolak_aksi_sampai_diganti(session, conn, admin_id):
+    client, csrf = session
+    auth.set_superadmin(conn, EMAIL)
+    created = client.post("/api/admin/admins", headers=hdr(csrf), json={"email": "baru@example.test", "display_name": "Baru"})
+    temporary = created.json()["temporary_password"]
+
+    newcomer = type(client)(client.app, base_url="https://testserver")
+    login = newcomer.post("/api/admin/login", json={"email": "baru@example.test", "password": temporary})
+    assert login.status_code == 200
+    csrf_new = login.json()["csrf_token"]
+    assert newcomer.get("/api/admin/bookings").json()["error"]["code"] == "password_change_required"
+    assert newcomer.get("/api/admin/me").status_code == 200
+    changed = newcomer.post("/api/admin/change-password", headers=hdr(csrf_new),
+                            json={"current_password": temporary, "new_password": "sandi-baru-456"})
+    assert changed.status_code == 204
+    assert newcomer.get("/api/admin/bookings").status_code == 401  # ganti sandi mengakhiri sesi lama
+    again = type(client)(client.app, base_url="https://testserver")
+    assert again.post("/api/admin/login", json={"email": "baru@example.test", "password": "sandi-baru-456"}).status_code == 200
+    assert again.get("/api/admin/bookings").status_code == 200
+
+
+def test_pesanan_lama_tanpa_day_slots_diterima_bila_jadwal_sama(setup, conn):
+    client, csrf = setup[0]
+    driver, division_id = setup[1], setup[2]
+    made = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(
+        driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-16", start_time=None, end_time=None,
+        day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16")))
+    assert made.status_code == 201, made.text
+    booking_id = made.json()["booking"]["id"]
+    conn.execute("DELETE FROM booking_segment WHERE booking_id = ?", (booking_id,))  # simulasi data lama tanpa segmen
+
+    same = client.patch(f"/api/admin/bookings/{booking_id}", headers=hdr(csrf),
+                        json={"end_date": "2026-12-16", "destination": "Baru"})
+    assert same.status_code == 200, same.text
+    assert same.json()["booking"]["destination"] == "Baru"
+    assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 0
+
+    moved = client.patch(f"/api/admin/bookings/{booking_id}", headers=hdr(csrf), json={"end_date": "2026-12-17"})
+    assert moved.status_code == 422 and moved.json()["error"]["details"][0]["reason"] == "day_slots_required"
+
+
+def test_riwayat_menerima_day_slots_dan_simpan_tanpa_ubah_jadwal(setup, conn):
+    client, csrf = setup[0]
+    driver, division_id = setup[1], setup[2]
+    body = booking_body(driver["id"], division_id, start_date="2026-10-31", end_date="2026-11-02", start_time=None,
+                        end_time=None, day_slots=slots("2026-10-31", "2026-11-01", "2026-11-02"), status="selesai")
+    made = client.post("/api/admin/history", headers=hdr(csrf), json=body)
+    assert made.status_code == 201, made.text
+    booking_id = made.json()["id"]
+    completed_at = made.json()["completed_at"]
+
+    resend = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf),
+                          json={"end_date": "2026-11-02", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02")})
+    assert resend.status_code == 200 and resend.json()["completed_at"] == completed_at
+    assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 3
+
+    longer = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf), json={
+        "end_date": "2026-11-03", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03")})
+    assert longer.status_code == 200, longer.text
+    assert longer.json()["end_at"] == "2026-11-03T10:00:00+07:00"
+
+
+def test_jadwal_publik_memuat_segmen_hari(setup, conn):
+    client, csrf = setup[0]
+    driver, division_id = setup[1], setup[2]
+    made = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(
+        driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-16", start_time=None, end_time=None,
+        day_slots=slots("2026-12-14", "2026-12-15", "2026-12-16")))
+    assert made.status_code == 201, made.text
+    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (made.json()["booking"]["id"],))
+    body = client.get("/api/public/schedule", params={"from": "2026-12-14", "to": "2026-12-16"}).json()
+    [item] = body["items"]
+    assert [(seg["start_at"][:10], seg["end_at"][11:16]) for seg in item["segments"]] == [
+        ("2026-12-14", "10:00"), ("2026-12-15", "10:00"), ("2026-12-16", "10:00")]

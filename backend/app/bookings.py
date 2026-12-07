@@ -45,14 +45,17 @@ _AUDIT_FIELDS = (
 )
 _EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type")
 
+# Segmen jam per hari sebagai "start|end;..." (kolom segs); kosong untuk satu hari dan data lama.
+SEGS = ("(SELECT group_concat(x, ';') FROM (SELECT start_at || '|' || end_at AS x FROM booking_segment s "
+        "WHERE s.booking_id = b.id ORDER BY s.start_at)) AS segs")
+
 _SELECT = (
     "SELECT b.*, dv.name AS division_name, d.name AS driver_name, d.vehicle_type, d.vehicle_plate, "
     "d.is_active AS driver_is_active, a.display_name AS admin_name, a.role AS creator_role, dc.name AS category_name, "
     "(SELECT m.status FROM telegram_message m WHERE m.booking_id = b.id ORDER BY m.id DESC LIMIT 1) AS tg_status, "
     "(SELECT m.error_code FROM telegram_message m WHERE m.booking_id = b.id ORDER BY m.id DESC LIMIT 1) AS tg_error_code, "
-    "(SELECT group_concat(x, ';') FROM (SELECT start_at || '|' || end_at AS x FROM booking_segment s "
-    "WHERE s.booking_id = b.id ORDER BY s.start_at)) AS segs "
-    "FROM booking b "
+    + SEGS +
+    " FROM booking b "
     "JOIN driver d ON d.id = b.driver_id JOIN division dv ON dv.id = b.division_id "
     "JOIN admin a ON a.id = b.created_by_admin_id LEFT JOIN destination_category dc ON dc.id = b.category_id"
 )
@@ -76,6 +79,11 @@ def derive(row, now):
 
 def _iso(value):
     return to_wib_iso(value) if value else None
+
+
+def segments_list(raw):
+    """Segmen (start, end) dalam format database, urut mulai. Kosong bila tidak ada jam per hari."""
+    return [tuple(pair.split("|")) for pair in raw.split(";")] if raw else []
 
 
 def _day_slots(raw):
@@ -454,9 +462,10 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             after["requester_employee_id"] = changes["requester_employee_id"]
         schedule_keys = ("start_date", "start_time", "end_date", "end_time", "day_slots")
         segments_new = segments_of(conn, booking_id)
-        if any(k in changes for k in schedule_keys) or after["schedule_type"] != before["schedule_type"]:
-            cur_start = from_db(row["start_at"]).astimezone(WIB)
-            cur_end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
+        cur_start = from_db(row["start_at"]).astimezone(WIB)
+        cur_end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
+        if (any(k in changes for k in schedule_keys) or after["schedule_type"] != before["schedule_type"]) and \
+                not _schedule_unchanged(changes, cur_start, cur_end, before["schedule_type"], after["schedule_type"]):
             full = after["schedule_type"] == "full_day"
             # Full day: jam tidak pernah berasal dari booking lama, hanya dari jam kerja. Jam dari klien ditolak schedule().
             start_date = changes.get("start_date", cur_start.date())
@@ -643,6 +652,24 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
 _HISTORY_STATUS = {"selesai": "completed", "dibatalkan": "cancelled"}
 
 
+def _schedule_unchanged(changes, cur_start, cur_end, before_type, after_type):
+    """PATCH tanpa day_slots yang tidak mengubah jadwal tidak divalidasi ulang dan segmennya tetap (PO 2026-12-07).
+    Untuk lintas hari, jam tingkat atas yang null berarti tidak dikirim, bukan dihapus."""
+    if after_type != before_type or "day_slots" in changes:
+        return False
+    multi = cur_end is not None and cur_end.date() != cur_start.date()
+    current = {"start_date": cur_start.date(), "end_date": cur_end.date() if cur_end else None,
+               "start_time": cur_start.time(), "end_time": cur_end.time() if cur_end else None}
+    for key, value in changes.items():
+        if key not in current:
+            continue
+        if multi and key.endswith("_time") and value is None:
+            continue
+        if value != current[key]:
+            return False
+    return True
+
+
 def _history_span(data, now, day_slots=None):
     start_at, end_at, segments = schedule(data["start_date"], data.get("start_time"), data.get("end_date"),
                                           data.get("end_time"), data["schedule_type"], day_slots)
@@ -719,9 +746,10 @@ def history_update(conn, actor, now, booking_id, changes):
         values.update({k: changes[k] for k in _EDITABLE + ("requester_employee_id", "cancel_reason") if k in changes})
         status = changes.get("status", "selesai" if row["status"] == "completed" else "dibatalkan")
         moved, new_segments = False, None
-        if any(k in changes for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type", "day_slots")):
-            start = from_db(row["start_at"]).astimezone(WIB)
-            end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
+        start = from_db(row["start_at"]).astimezone(WIB)
+        end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
+        if any(k in changes for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type", "day_slots")) and \
+                not _schedule_unchanged(changes, start, end, before["schedule_type"], values["schedule_type"]):
             full = values["schedule_type"] == "full_day"
             data = {
                 "start_date": changes.get("start_date", start.date()),

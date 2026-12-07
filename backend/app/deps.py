@@ -69,16 +69,24 @@ def _require_session(
     return session
 
 
-def require_admin(
+def require_admin_session(
     request: Request,
     conn=Depends(get_conn),
     settings=Depends(get_settings),
     now=Depends(get_now),
 ):
+    """Admin yang sudah login, termasuk yang masih wajib ganti sandi. Hanya untuk me, ganti sandi, dan logout."""
     session = _require_session(request, conn, settings, now)
     if session.admin.role != "admin":
         raise AppError(403, "forbidden", "Hanya admin yang dapat mengakses halaman ini.")
     auth.touch_session(conn, session.token_hash, now)
+    return session
+
+
+def require_admin(session=Depends(require_admin_session)):
+    """Admin yang sudah ganti sandi sementara. Sandi sementara (must_change_password) menolak semua aksi lain (PO 2026-12-07)."""
+    if session.admin.must_change_password:
+        raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")
     return session
 
 
