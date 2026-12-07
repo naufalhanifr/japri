@@ -3,6 +3,8 @@ import { inclusiveDays, wibParts } from './date'
 import { bookingTimeLabel } from './format'
 
 export type BookingAction = 'edit' | 'cancel' | 'complete'
+// Riwayat admin menambah Hapus untuk baris selesai dan dibatalkan (R9).
+export type HistoryAction = BookingAction | 'delete'
 
 // S5: Ubah untuk semua kecuali Dibatalkan, Batalkan untuk yang belum berakhir, Tandai selesai hanya saat Berjalan.
 export function bookingActions(booking: AdminBooking): BookingAction[] {
@@ -16,6 +18,10 @@ export function bookingActions(booking: AdminBooking): BookingAction[] {
       return ['edit', 'cancel']
   }
 }
+
+// Riwayat admin (R9): baris selesai atau dibatalkan bisa diubah dan dihapus; baris lain memakai aksi biasa.
+export const isHistoryBooking = (booking: AdminBooking) => booking.status === 'selesai' || booking.status === 'dibatalkan'
+export const historyActions = (booking: AdminBooking): HistoryAction[] => (isHistoryBooking(booking) ? ['edit', 'delete'] : bookingActions(booking))
 
 // Jam di tabel admin. Booking lama yang lintas hari tetap tampil dengan kedua tanggalnya (D1).
 export function bookingTimeRange(booking: AdminBooking): string {

@@ -7,6 +7,9 @@ import { ToastProvider } from '../components/Toast'
 import { adminBooking, adminDriver } from '../test-fixtures'
 import { Riwayat } from './Riwayat'
 
+let authState: { status: string } = { status: 'admin' }
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ state: authState }) }))
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const fail = () => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500)
 const message = (id: number, overrides: Partial<TelegramMessage> = {}): TelegramMessage => ({
@@ -27,11 +30,16 @@ const message = (id: number, overrides: Partial<TelegramMessage> = {}): Telegram
 function stubApi(routes: { bookings?: (url: URL) => Response; messages?: (url: URL) => Response; status?: () => Response } = {}) {
   const calls: URL[] = []
   const posts: string[] = []
+  const deletes: string[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), 'http://x')
       calls.push(url)
+      if (init?.method === 'DELETE') {
+        deletes.push(url.pathname)
+        return json({ ok: true })
+      }
       if (init?.method === 'POST') {
         posts.push(url.pathname)
         return (routes.status ?? (() => json(adminBooking(1))))()
@@ -43,7 +51,7 @@ function stubApi(routes: { bookings?: (url: URL) => Response; messages?: (url: U
       return (routes.messages ?? (() => json({ items: [], page: 1, page_size: 10, total: 0, failed_count: 0 })))(url)
     }),
   )
-  return Object.assign(calls, { posts })
+  return Object.assign(calls, { posts, deletes })
 }
 
 const bookingCalls = (calls: URL[]) => calls.filter((c) => c.pathname === '/api/admin/bookings')
@@ -89,7 +97,8 @@ describe('Riwayat Booking', () => {
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
     expect(within(rows[1]).getByText('09:00 - selesai')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Dibatalkan').closest('td')).toHaveAttribute('title', 'Dibatalkan oleh driver. Alasan: Ban bocor')
-    expect(within(rows[2]).getByText('Tidak ada aksi')).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: /^Ubah booking Budi Santoso/ })).toBeInTheDocument()
+    expect(within(rows[2]).getByRole('button', { name: /^Hapus booking Budi Santoso/ })).toBeInTheDocument()
     expect(within(rows[3]).getByText('Menunggu Konfirmasi')).toBeInTheDocument()
     expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Ubah', 'Batalkan'])
     expect(within(rows[0]).getByText('Budi Santoso')).toBeInTheDocument()
@@ -110,6 +119,30 @@ describe('Riwayat Booking', () => {
     await screen.findByText('Tidak Ada Riwayat untuk Filter Ini')
     const query = bookingCalls(calls)[0].searchParams
     expect([query.get('driver_id'), query.get('status')]).toEqual(['2', 'selesai'])
+  })
+
+  it('hides the admin-only history controls from non-admins', async () => {
+    authState = { status: 'employee' }
+    try {
+      stubApi({ bookings: () => page([adminBooking(1, { status: 'dibatalkan', cancel_reason: null })]) })
+      renderAt()
+      expect(await screen.findByText('Tidak ada aksi')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ekspor Excel' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Tambah perjalanan' })).not.toBeInTheDocument()
+    } finally {
+      authState = { status: 'admin' }
+    }
+  })
+
+  it('deletes a history row after confirmation and reloads the list', async () => {
+    const calls = stubApi({ bookings: () => page([adminBooking(1, { status: 'selesai' })]) })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Hapus booking Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Hapus riwayat Budi Santoso?' })
+    const before = bookingCalls(calls).length
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Hapus' }))
+    await waitFor(() => expect(calls.deletes).toEqual(['/api/admin/history/1']))
+    await waitFor(() => expect(bookingCalls(calls).length).toBeGreaterThan(before))
   })
 
   it('cancels from the Aksi column and reloads the list', async () => {

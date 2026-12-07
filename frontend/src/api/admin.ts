@@ -203,3 +203,23 @@ export function updateDivision(id: number, changes: { name?: string; is_active?:
 export function deleteDivision(id: number): Promise<{ result: 'deleted' | 'deactivated' }> {
   return sessionRequest(`/api/admin/divisions/${id}`, { method: 'DELETE' })
 }
+
+// Riwayat admin (R9): perjalanan lampau tanpa pesan Telegram. Bentuk isian sama dengan booking, ditambah status.
+export type HistoryBody = BookingBody & { status: 'selesai' | 'dibatalkan'; cancel_reason: string | null }
+
+export function createHistory(body: HistoryBody): Promise<AdminBooking> {
+  return sessionRequest('/api/admin/history', { method: 'POST', body })
+}
+
+export function updateHistory(id: number, body: HistoryBody): Promise<AdminBooking> {
+  return sessionRequest(`/api/admin/history/${id}`, { method: 'PATCH', body })
+}
+
+// Hapus lunak: tersembunyi dari riwayat, ekspor, dan batas mingguan (R9).
+export function deleteHistory(id: number): Promise<void> {
+  return sessionRequest(`/api/admin/history/${id}`, { method: 'DELETE' })
+}
+
+// Ekspor Excel bulanan (R3): unduhan biasa lewat cookie sesi.
+export const historyExportUrl = (month: string, driverId: string): string =>
+  `/api/admin/history/export?${new URLSearchParams({ month, ...(driverId ? { driver_id: driverId } : {}) })}`

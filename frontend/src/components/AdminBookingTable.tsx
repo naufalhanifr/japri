@@ -1,30 +1,33 @@
 import type { AdminBooking } from '../api/types'
-import { bookingActions, bookingTimeRange, cancelNote, type BookingAction } from '../lib/bookings'
+import { bookingActions, bookingTimeRange, cancelNote, type BookingAction, type HistoryAction } from '../lib/bookings'
 import { formatShortDate, wibParts } from '../lib/date'
 import { HISTORY_STATUS_LABEL } from '../lib/historyQuery'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
 import { StatusBadge, type StatusKind } from './StatusBadge'
 
-const ACTION_LABELS: Record<BookingAction, string> = { edit: 'Ubah', cancel: 'Batalkan', complete: 'Tandai selesai' }
-const ACTION_ICONS: Record<BookingAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check' }
+const ACTION_LABELS: Record<HistoryAction, string> = { edit: 'Ubah', cancel: 'Batalkan', complete: 'Tandai selesai', delete: 'Hapus' }
+const ACTION_ICONS: Record<HistoryAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check', delete: 'trash' }
 
 // Satu lencana per baris: "Melewati Jam Selesai" menggantikan "Sedang Jalan" (D6).
 const statusKind = (booking: AdminBooking): StatusKind => (booking.status === 'berjalan' && booking.overdue ? 'overdue' : booking.status)
 
 // Tabel booking admin untuk Jadwal Hari Ini dan Riwayat Booking: satu nilai per sel, tanpa teks bertumpuk (ARD 32 D2, D4, D6).
 // `history` menambah kolom Tanggal dan memakai istilah status Riwayat (Booking, Sedang Jalan).
-export function AdminBookingTable({
+export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   bookings,
   categories,
   history = false,
+  actionsFor = bookingActions as (booking: AdminBooking) => A[],
   onAction,
 }: {
   bookings: AdminBooking[]
   // id kategori -> nama; kosong bila belum termuat.
   categories: Map<number, string>
   history?: boolean
-  onAction: (action: BookingAction, booking: AdminBooking) => void
+  // Aksi per baris; Riwayat memberi aksi admin untuk baris selesai dan dibatalkan.
+  actionsFor?: (booking: AdminBooking) => A[]
+  onAction: (action: A, booking: AdminBooking) => void
 }) {
   return (
     <div className="booking-table-wrap">
@@ -44,7 +47,7 @@ export function AdminBookingTable({
         </thead>
         <tbody>
           {bookings.map((booking, index) => {
-            const actions = bookingActions(booking)
+            const actions = actionsFor(booking)
             const kind = statusKind(booking)
             const date = wibParts(booking.start_at).date
             const cancelled = cancelNote(booking)
@@ -69,7 +72,7 @@ export function AdminBookingTable({
                         <IconButton
                           key={action}
                           icon={ACTION_ICONS[action]}
-                          tone={action === 'cancel' ? 'danger' : 'default'}
+                          tone={action === 'cancel' || action === 'delete' ? 'danger' : 'default'}
                           label={`${ACTION_LABELS[action]} booking ${booking.driver.name} ${bookingTimeRange(booking)}`}
                           onClick={() => onAction(action, booking)}
                         />
