@@ -11,7 +11,7 @@ const FAILED = 'Belum berhasil. Status pesanan tidak berubah. Coba lagi.'
 // 409 dari server: status booking sudah berubah di tempat lain (E5). Daftar dimuat ulang oleh pemanggil.
 function conflictMessage(code: string | null): string | null {
   if (code === 'booking_completed') return 'Pesanan sudah Selesai dan tidak bisa dibatalkan. Daftar jadwal sudah dimuat ulang.'
-  if (code === 'booking_not_active') return 'Pesanan ini sudah Dibatalkan. Daftar jadwal sudah dimuat ulang.'
+  if (code === 'booking_not_active') return 'Pesanan ini sudah tidak aktif, misalnya sudah Dibatalkan atau Selesai. Daftar jadwal sudah dimuat ulang.'
   if (code === 'booking_not_started') return 'Pesanan belum berjalan, jadi belum bisa ditandai selesai. Daftar jadwal sudah dimuat ulang.'
   return null
 }
