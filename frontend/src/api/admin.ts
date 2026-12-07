@@ -211,7 +211,7 @@ export function createHistory(body: HistoryBody): Promise<AdminBooking> {
   return sessionRequest('/api/admin/history', { method: 'POST', body })
 }
 
-export function updateHistory(id: number, body: HistoryBody): Promise<AdminBooking> {
+export function updateHistory(id: number, body: Partial<HistoryBody>): Promise<AdminBooking> {
   return sessionRequest(`/api/admin/history/${id}`, { method: 'PATCH', body })
 }
 

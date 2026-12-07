@@ -3,9 +3,10 @@ import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, updateH
 import { ApiError } from '../api/client'
 import type { AdminBooking, AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, emptyBooking, END_TIMES, START_TIMES, validateBooking, valuesFromBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, changedBookingFields, emptyBooking, END_TIMES, isMultiDay, slotsFor, START_TIMES, validateBooking, valuesFromBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
+import { DaySlotFields } from './DaySlotFields'
 
 type Status = 'selesai' | 'dibatalkan'
 type Values = BookingFormValues & { status: Status; cancel_reason: string }
@@ -20,6 +21,8 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
   onCancel: () => void
 }) {
   const base = useId()
+  // Pembanding saat ubah: hanya field yang berubah yang dikirim, agar jadwal lama (termasuk segmen) tidak ditulis ulang.
+  const [original] = useState(() => (booking ? valuesFromBooking(booking) : null))
   const [values, setValues] = useState<Values>(() => booking
     ? { ...valuesFromBooking(booking), status: booking.status === 'dibatalkan' ? 'dibatalkan' : 'selesai', cancel_reason: booking.cancel_reason ?? '' }
     : { ...emptyBooking(today), status: 'selesai', cancel_reason: '' })
@@ -42,23 +45,22 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
   const submit = async () => {
     // Riwayat boleh tanggal lampau, jadi cek mulai-lewat dimatikan; tanggal selesai tidak boleh melewati hari ini.
     const found: Errors = validateBooking(values, today, false)
-    if (values.schedule_type === 'per_jam' && !values.end_time && !found.end_time) found.end_time = 'Pilih jam selesai.'
+    if (values.schedule_type === 'per_jam' && !isMultiDay(values) && !values.end_time && !found.end_time) found.end_time = 'Pilih jam selesai.'
     if (values.end_date > today) found.end_date = 'Riwayat hanya untuk perjalanan yang sudah lewat.'
     if (values.cancel_reason.length > 200) found.cancel_reason = 'Alasan maksimal 200 karakter.'
     setErrors(found)
     setFailure(null)
     if (Object.keys(found).length > 0) return
 
-    // bookingPayload membuang jam untuk Full day, jadi tidak ada start_time/end_time yang terkirim (422 bila null).
-    const body: HistoryBody = {
-      ...bookingPayload(values),
-      status: values.status,
-      cancel_reason: values.status === 'dibatalkan' && values.cancel_reason.trim() ? values.cancel_reason.trim() : null,
-    }
+    // Tambah: bookingPayload membuang jam untuk Full day, jadi tidak ada start_time/end_time yang terkirim (422 bila null).
+    const status = values.status
+    const cancel_reason = status === 'dibatalkan' && values.cancel_reason.trim() ? values.cancel_reason.trim() : null
+    const schedule = booking && original ? changedBookingFields(values, original) : bookingPayload(values)
+    const body: Partial<HistoryBody> = { ...schedule, status, cancel_reason }
     setBusy(true)
     try {
       if (booking) await updateHistory(booking.id, body)
-      else await createHistory(body)
+      else await createHistory(body as HistoryBody)
       onSaved()
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'end_in_future') setErrors({ end_date: 'Tanggal selesai belum boleh di masa depan. Riwayat hanya untuk perjalanan yang sudah lewat.' })
@@ -138,7 +140,14 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
         {err('end_date')}
       </Field>
 
-      {values.schedule_type === 'per_jam' ? (
+      {values.schedule_type === 'per_jam' && isMultiDay(values) ? (
+        <DaySlotFields
+          idBase={id('day')}
+          slots={slotsFor(values)}
+          error={errors.day_slots}
+          onChange={(date, field, value) => set('day_slots', slotsFor(values).map((slot) => (slot.date === date ? { ...slot, [field]: value } : slot)))}
+        />
+      ) : values.schedule_type === 'per_jam' ? (
         <div className="field-row">
           <Field label="Jam mulai" htmlFor={id('start_time')}>
             <SelectField id={id('start_time')} labelId={`${id('start_time')}-label`} invalid={Boolean(errors.start_time)} value={values.start_time} placeholder="Pilih jam"

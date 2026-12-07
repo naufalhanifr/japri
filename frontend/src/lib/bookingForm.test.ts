@@ -170,7 +170,15 @@ describe('booking lintas hari (R5)', () => {
   })
   it('mengirim tanggal selesai untuk Full day dan per jam lintas hari', () => {
     expect(bookingPayload({ ...filled, schedule_type: 'full_day', end_date: '2026-11-25' })).toMatchObject({ start_date: '2026-11-23', end_date: '2026-11-25' })
-    expect(bookingPayload({ ...filled, end_date: '2026-11-24' })).toMatchObject({ end_date: '2026-11-24', end_time: '16:00' })
+    expect(bookingPayload({ ...filled, end_date: '2026-11-24' })).toMatchObject({
+      end_date: '2026-11-24',
+      start_time: null,
+      end_time: null,
+      day_slots: [
+        { date: '2026-11-23', start_time: '13:00', end_time: '16:00' },
+        { date: '2026-11-24', start_time: '13:00', end_time: '16:00' },
+      ],
+    })
   })
   it('menampilkan rentang hari di pratinjau', () => {
     expect(dayRange({ start_date: '2026-11-23', end_date: '2026-11-24' })).toBe('Senin, 23 Nov – Selasa, 24 Nov')

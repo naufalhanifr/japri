@@ -62,12 +62,23 @@ describe('HistoryFormDialog ubah entri', () => {
     expect(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Per jam' })).toBeChecked()
     await save()
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    // Tanpa perubahan jadwal, hanya status yang dikirim: jadwal dan segmen lama tidak ditulis ulang.
+    expect(patches[0]).toEqual({ status: 'selesai', cancel_reason: null })
+  })
+
+  it('mengirim jam per hari hanya saat jam satu hari diubah', async () => {
+    const { patches } = stubApi()
+    const onSaved = renderEdit({ start_at: '2026-11-20T09:00:00+07:00', end_at: '2026-11-22T10:00:00+07:00', schedule_type: 'per_jam' })
+    await userEvent.click(screen.getByRole('combobox', { name: 'Selesai Jumat, 20 Nov' }))
+    await userEvent.click(screen.getByRole('option', { name: '11:00' }))
+    await save()
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(patches[0]).toMatchObject({
-      schedule_type: 'per_jam',
-      start_date: '2026-11-20',
-      start_time: '09:00',
-      end_date: '2026-11-22',
-      end_time: '10:00',
+      day_slots: [
+        { date: '2026-11-20', start_time: '09:00', end_time: '11:00' },
+        { date: '2026-11-21', start_time: '09:00', end_time: '10:00' },
+        { date: '2026-11-22', start_time: '09:00', end_time: '10:00' },
+      ],
     })
   })
 
@@ -78,9 +89,8 @@ describe('HistoryFormDialog ubah entri', () => {
     expect(screen.queryByText('Jam mulai')).not.toBeInTheDocument()
     await save()
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(patches[0]).toMatchObject({ schedule_type: 'full_day', start_date: '2026-11-20', end_date: '2026-11-22' })
-    expect(patches[0]).not.toHaveProperty('start_time')
-    expect(patches[0]).not.toHaveProperty('end_time')
+    // Full day tidak mengirim jadwal sama sekali bila tidak diubah.
+    expect(patches[0]).toEqual({ status: 'selesai', cancel_reason: null })
   })
 })
 

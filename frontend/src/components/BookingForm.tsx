@@ -13,10 +13,12 @@ import {
   END_TIMES,
   NOTES_MAX,
   dayRange,
+  isMultiDay,
   overlapParams,
   previewLines,
   scheduleComplete,
   shortDay,
+  slotsFor,
   START_TIMES,
   timeChoices,
   validateBooking,
@@ -28,6 +30,7 @@ import {
   type BookingFormValues,
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
+import { DaySlotFields } from './DaySlotFields'
 import { ComboField, DateField, Field, FieldError, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -159,10 +162,12 @@ export function BookingForm({
   const currentOptions = options?.division === values.division_id ? options : null
   const division = divisions.find((d) => String(d.id) === values.division_id)
   const payload = bookingPayload(values)
-  const overlapQuery = scheduleComplete(values) && (values.schedule_type === 'full_day' || values.end_time)
+  // Pengecekan bentrok belum mengenal jam per hari (overlap-check memakai satu rentang), jadi lintas hari tidak diperiksa di depan.
+  const overlapQuery = scheduleComplete(values) && !isMultiDay(values) && (values.schedule_type === 'full_day' || values.end_time)
     ? { ...overlapParams(values), exclude_booking_id: booking?.id }
     : null
   const overlapKey = overlapQuery ? JSON.stringify(overlapQuery) : null
+  const conflictKey = JSON.stringify(payload)
 
   useEffect(() => {
     if (!overlapKey || !api.overlap) return
@@ -187,8 +192,8 @@ export function BookingForm({
   // PATCH hanya memeriksa bentrok bila driver atau jadwal berubah (03 API bagian 6).
   const scheduleChanged =
     !original ||
-    (['driver_id', 'start_date', 'end_date', 'start_time', 'end_time', 'schedule_type'] as const).some((k) => values[k] !== original[k])
-  const conflictOnSave = saveConflict && saveConflict.key === overlapKey ? saveConflict : null
+    (['driver_id', 'start_date', 'end_date', 'start_time', 'end_time', 'schedule_type', 'day_slots'] as const).some((k) => JSON.stringify(values[k]) !== JSON.stringify(original[k]))
+  const conflictOnSave = saveConflict && saveConflict.key === conflictKey ? saveConflict : null
   const blocked = scheduleChanged && overlaps.length > 0 && !conflictOnSave
   // Setelah 409 bentrok, mencoba lagi pasti gagal: simpan nonaktif sampai driver atau jadwal diganti (keputusan PO).
   const saveDisabled = blocked || conflictOnSave !== null
@@ -225,10 +230,10 @@ export function BookingForm({
       onSaved(saved)
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
-      if (error instanceof ApiError && error.code === 'booking_overlap' && overlapQuery && overlapKey) {
-        // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check.
-        const found = api.overlap ? await api.overlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[]) : []
-        setSaveConflict({ key: overlapKey, message: error.message, bookings: found })
+      if (error instanceof ApiError && error.code === 'booking_overlap') {
+        // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check (tidak untuk lintas hari).
+        const found = overlapQuery && api.overlap ? await api.overlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[]) : []
+        setSaveConflict({ key: conflictKey, message: error.message, bookings: found })
       } else if (error instanceof ApiError && error.code === 'booking_cancelled') {
         setCancelledElsewhere(true)
         onConflict?.()
@@ -275,7 +280,9 @@ export function BookingForm({
   const previewContent = !booking ? [
     `Driver: ${drivers.find((driver) => String(driver.id) === values.driver_id)?.name ?? '-'}`,
     `Hari: ${values.start_date ? dayRange(values) : '-'}`,
-    `Jam: ${values.schedule_type === 'full_day' ? (workHours?.start ?? 'jam kerja') : values.start_time} sampai ${values.schedule_type === 'full_day' ? (workHours?.end ?? 'selesai') : ('end_time' in payload && payload.end_time ? payload.end_time : 'selesai')}`,
+    ...(isMultiDay(values)
+      ? slotsFor(values).map((slot) => `${shortDay(slot.date)}: ${slot.start_time} sampai ${slot.end_time}`)
+      : [`Jam: ${values.schedule_type === 'full_day' ? (workHours?.start ?? 'jam kerja') : values.start_time} sampai ${values.schedule_type === 'full_day' ? (workHours?.end ?? 'selesai') : ('end_time' in payload && payload.end_time ? payload.end_time : 'selesai')}`]),
     `Pemesan: ${values.requester_name.trim()} (${division?.name ?? '-'})`,
     `Tujuan: ${values.destination.trim()}`,
     `Catatan: ${values.notes.trim() || '-'}`,
@@ -397,6 +404,13 @@ export function BookingForm({
 
         {values.schedule_type === 'full_day' ? (
           <p className="field__hint booking-form__workhours">{workHours ? `Jam kerja ${workHoursLabel(workHours)}. ` : ''}Full day memakai jam mulai hari pertama dan jam selesai hari terakhir.</p>
+        ) : isMultiDay(values) ? (
+          <DaySlotFields
+            idBase={idBase}
+            slots={slotsFor(values)}
+            error={errors.day_slots}
+            onChange={(date, field, value) => set('day_slots', slotsFor(values).map((slot) => (slot.date === date ? { ...slot, [field]: value } : slot)))}
+          />
         ) : (
           <>
             <div className="field-row">

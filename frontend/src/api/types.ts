@@ -115,6 +115,8 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   completed_at: string | null
   cancelled_at: string | null
   telegram: { status: string; error_code: string | null } | null
+  // Jam per hari (PRD 17 S4); null untuk pesanan satu hari dan pesanan lama.
+  day_slots?: { date: string; start: string; end: string }[] | null
 }
 
 export interface AdminBookingsPage {
