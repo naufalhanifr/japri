@@ -34,7 +34,8 @@ export function HistoryExportDialog({ today, drivers, onDone, onCancel }: {
       link.href = url
       link.download = `riwayat-${month}.xlsx`
       link.click()
-      URL.revokeObjectURL(url)
+      // Safari membatalkan unduhan bila URL dicabut sebelum unduhan dimulai.
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
       onDone()
     } catch {
       setFailure('Ekspor belum bisa diunduh. Coba lagi.')

@@ -3,14 +3,15 @@ import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, updateH
 import { ApiError } from '../api/client'
 import type { AdminBooking, AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, emptyBooking, END_TIMES, START_TIMES, valuesFromBooking, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, emptyBooking, END_TIMES, START_TIMES, validateBooking, valuesFromBooking, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 
 type Status = 'selesai' | 'dibatalkan'
 type Values = BookingFormValues & { status: Status; cancel_reason: string }
+type Errors = BookingFormErrors & { cancel_reason?: string }
 
-// Tambah dan ubah perjalanan lampau (R9): satu hari, jam mulai dan selesai wajib, tanpa pesan Telegram.
+// Tambah dan ubah perjalanan lampau (R9). Per jam atau Full day, satu atau lintas hari; tanpa pesan Telegram.
 export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }: {
   booking: AdminBooking | null
   drivers: AdminDriver[]
@@ -22,7 +23,7 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
   const [values, setValues] = useState<Values>(() => booking
     ? { ...valuesFromBooking(booking), status: booking.status === 'dibatalkan' ? 'dibatalkan' : 'selesai', cancel_reason: booking.cancel_reason ?? '' }
     : { ...emptyBooking(today), status: 'selesai', cancel_reason: '' })
-  const [errors, setErrors] = useState<BookingFormErrors & { status?: string; cancel_reason?: string }>({})
+  const [errors, setErrors] = useState<Errors>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -36,28 +37,21 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
 
   const set = <K extends keyof Values>(field: K, value: Values[K]) => setValues((c) => ({ ...c, [field]: value }))
   const id = (name: string) => `${base}-${name}`
-  const err = (name: keyof Values) => errors[name] && <FieldError id={`${id(name)}-error`}>{errors[name]}</FieldError>
+  const err = (name: keyof Errors) => errors[name] && <FieldError id={`${id(name)}-error`}>{errors[name]}</FieldError>
 
   const submit = async () => {
-    const found: typeof errors = {}
-    if (!values.driver_id) found.driver_id = 'Pilih driver.'
-    if (!values.requester_employee_id) found.requester_employee_id = 'Pilih pemesan.'
-    if (!values.category_id) found.category_id = 'Pilih kategori tujuan.'
-    if (!values.destination.trim()) found.destination = 'Lokasi tujuan wajib diisi.'
-    if (!values.start_date) found.start_date = 'Pilih tanggal.'
-    else if (values.start_date > today) found.start_date = 'Riwayat hanya untuk perjalanan yang sudah lewat.'
-    if (!values.start_time) found.start_time = 'Pilih jam mulai.'
-    if (!values.end_time) found.end_time = 'Pilih jam selesai.'
-    else if (values.start_time && values.end_time <= values.start_time) found.end_time = 'Jam selesai harus setelah jam mulai.'
+    // Riwayat boleh tanggal lampau, jadi cek mulai-lewat dimatikan; tanggal selesai tidak boleh melewati hari ini.
+    const found: Errors = validateBooking(values, today, false)
+    if (values.schedule_type === 'per_jam' && !values.end_time && !found.end_time) found.end_time = 'Pilih jam selesai.'
+    if (values.end_date > today) found.end_date = 'Riwayat hanya untuk perjalanan yang sudah lewat.'
     if (values.cancel_reason.length > 200) found.cancel_reason = 'Alasan maksimal 200 karakter.'
     setErrors(found)
     setFailure(null)
     if (Object.keys(found).length > 0) return
 
-    // Satu hari: tanggal selesai sama dengan tanggal mulai.
-    const payload = bookingPayload({ ...values, schedule_type: 'per_jam', end_date: values.start_date })
+    // bookingPayload membuang jam untuk Full day, jadi tidak ada start_time/end_time yang terkirim (422 bila null).
     const body: HistoryBody = {
-      ...payload,
+      ...bookingPayload(values),
       status: values.status,
       cancel_reason: values.status === 'dibatalkan' && values.cancel_reason.trim() ? values.cancel_reason.trim() : null,
     }
@@ -67,7 +61,7 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
       else await createHistory(body)
       onSaved()
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code === 'end_in_future') setErrors({ end_time: 'Jam selesai belum boleh di masa depan. Riwayat hanya untuk perjalanan yang sudah lewat.' })
+      if (caught instanceof ApiError && caught.code === 'end_in_future') setErrors({ end_date: 'Tanggal selesai belum boleh di masa depan. Riwayat hanya untuk perjalanan yang sudah lewat.' })
       else setFailure('Riwayat belum tersimpan. Isian Anda tetap ada. Coba lagi.')
       setBusy(false)
     }
@@ -106,6 +100,16 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
         {err('destination')}
       </Field>
 
+      <fieldset className="choice-cards booking-form__type">
+        <legend className="field__label">Tipe jadwal</legend>
+        {(['per_jam', 'full_day'] as const).map((type) => (
+          <label key={type} className={values.schedule_type === type ? 'is-selected' : ''}>
+            <input type="radio" name={`${base}-type`} checked={values.schedule_type === type} onChange={() => set('schedule_type', type)} />
+            {type === 'per_jam' ? 'Per jam' : 'Full day'}
+          </label>
+        ))}
+      </fieldset>
+
       <fieldset className="choice-cards">
         <legend className="field__label">Status</legend>
         {(['selesai', 'dibatalkan'] as const).map((status) => (
@@ -122,23 +126,34 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
         </Field>
       )}
 
-      <Field label="Tanggal" htmlFor={id('start_date')}>
-        <DateField id={id('start_date')} labelId={`${id('start_date')}-label`} invalid={Boolean(errors.start_date)} value={values.start_date} today={today} onChange={(v) => set('start_date', v)} />
+      <Field label="Tanggal mulai" htmlFor={id('start_date')}>
+        <DateField id={id('start_date')} labelId={`${id('start_date')}-label`} invalid={Boolean(errors.start_date)} value={values.start_date} today={today}
+          onChange={(v) => setValues((c) => ({ ...c, start_date: v, end_date: c.end_date < v ? v : c.end_date }))} />
         {err('start_date')}
       </Field>
 
-      <div className="field-row">
-        <Field label="Jam mulai" htmlFor={id('start_time')}>
-          <SelectField id={id('start_time')} labelId={`${id('start_time')}-label`} invalid={Boolean(errors.start_time)} value={values.start_time} placeholder="Pilih jam"
-            options={START_TIMES.map((t) => ({ value: t, label: t }))} onChange={(v) => set('start_time', v)} />
-          {err('start_time')}
-        </Field>
-        <Field label="Jam selesai" htmlFor={id('end_time')}>
-          <SelectField id={id('end_time')} labelId={`${id('end_time')}-label`} invalid={Boolean(errors.end_time)} value={values.end_time} placeholder="Pilih jam"
-            options={END_TIMES.map((t) => ({ value: t, label: t }))} onChange={(v) => set('end_time', v)} />
-          {err('end_time')}
-        </Field>
-      </div>
+      <Field label="Tanggal selesai" htmlFor={id('end_date')}>
+        <DateField id={id('end_date')} labelId={`${id('end_date')}-label`} invalid={Boolean(errors.end_date)} value={values.end_date} today={today} minDate={values.start_date || today}
+          onChange={(v) => set('end_date', v)} />
+        {err('end_date')}
+      </Field>
+
+      {values.schedule_type === 'per_jam' ? (
+        <div className="field-row">
+          <Field label="Jam mulai" htmlFor={id('start_time')}>
+            <SelectField id={id('start_time')} labelId={`${id('start_time')}-label`} invalid={Boolean(errors.start_time)} value={values.start_time} placeholder="Pilih jam"
+              options={START_TIMES.map((t) => ({ value: t, label: t }))} onChange={(v) => set('start_time', v)} />
+            {err('start_time')}
+          </Field>
+          <Field label="Jam selesai" htmlFor={id('end_time')}>
+            <SelectField id={id('end_time')} labelId={`${id('end_time')}-label`} invalid={Boolean(errors.end_time)} value={values.end_time} placeholder="Pilih jam"
+              options={END_TIMES.map((t) => ({ value: t, label: t }))} onChange={(v) => set('end_time', v)} />
+            {err('end_time')}
+          </Field>
+        </div>
+      ) : (
+        <p className="field__hint">Full day memakai jam kerja hari pertama dan hari terakhir.</p>
+      )}
       <p className="field__hint">Riwayat tidak mengirim pesan Telegram ke driver atau grup.</p>
     </FormDialog>
   )
