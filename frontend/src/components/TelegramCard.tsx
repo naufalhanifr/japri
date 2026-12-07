@@ -1,13 +1,12 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { ApiError } from '../api/client'
-import { createTelegramLinkCode, fetchAdminTelegram, setTelegramNotify, unlinkAdminTelegram } from '../api/account'
+import { createTelegramLinkCode, fetchAdminTelegram, unlinkAdminTelegram } from '../api/account'
 import { useResource } from '../hooks/useResource'
 import { formatClock, formatLongDate, wibParts } from '../lib/date'
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { StatusBadge } from './StatusBadge'
-import { Switch } from './Switch'
 import { useToast } from './Toast'
 
 type Code = { code: string; deep_link: string; expires_at: string }
@@ -16,7 +15,6 @@ type Code = { code: string; deep_link: string; expires_at: string }
 export function TelegramCard() {
   const toast = useToast()
   const status = useResource('admin-telegram', (signal) => fetchAdminTelegram(signal))
-  const labelId = useId()
   const [code, setCode] = useState<Code | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -46,12 +44,6 @@ export function TelegramCard() {
       toast('Tautan Telegram diputuskan')
     }
   }
-  const notify = async (next: boolean) => {
-    if (await run(() => setTelegramNotify(next), 'Pengaturan belum tersimpan. Coba lagi.')) {
-      status.reload()
-      toast('Pengaturan disimpan')
-    }
-  }
 
   if (status.state.status === 'loading') return <p className="field__hint" aria-busy="true">Memuat status Telegram...</p>
   if (status.state.status === 'error') {
@@ -72,10 +64,6 @@ export function TelegramCard() {
       {telegram.linked ? (
         <>
           <p className="field__hint">Kirim /booking ke bot di chat pribadi untuk membuka form Booking lewat tautan sekali pakai.</p>
-          <div className="telegram-card__row">
-            <span id={labelId}>Terima notifikasi booking dari pegawai</span>
-            <Switch checked={telegram.notify_employee_bookings} disabled={busy} labelId={labelId} onChange={(next) => void notify(next)} />
-          </div>
           <div className="telegram-card__actions">
             <Button className="btn--danger-line" disabled={busy} onClick={() => setConfirmUnlink(true)}>Putuskan tautan</Button>
           </div>
