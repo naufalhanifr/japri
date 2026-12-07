@@ -23,6 +23,8 @@ export interface PublicBooking {
   overdue: boolean
   // Selesai sebenarnya (R6); null bila belum selesai.
   completed_at: string | null
+  // Jam per hari (PRD 17 S4). Kosong: pakai start_at sampai end_at.
+  segments?: { start_at: string; end_at: string }[]
 }
 
 export interface DriverCardData {
