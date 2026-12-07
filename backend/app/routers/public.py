@@ -21,7 +21,7 @@ class PublicDriver(BaseModel):
 
 class PublicSegment(BaseModel):
     start_at: str
-    end_at: str
+    end_at: Optional[str]
 
 
 class PublicBooking(BaseModel):

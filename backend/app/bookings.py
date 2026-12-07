@@ -33,7 +33,7 @@ ACTUAL_END = (
 MIN_DATE = date(2000, 1, 1)
 MAX_DATE = date(2100, 12, 31)
 STATUS_LABELS = {
-    "terjadwal": "Terjadwal",
+    "terjadwal": "Terkonfirmasi",  # PRD 18 T8: hanya label tampilan, nilai kode dan API tetap "terjadwal"
     "berjalan": "Berjalan",
     "selesai": "Selesai",
     "dibatalkan": "Dibatalkan",
@@ -46,7 +46,7 @@ _AUDIT_FIELDS = (
 _EDITABLE = ("driver_id", "requester_name", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type")
 
 # Segmen jam per hari sebagai "start|end;..." (kolom segs); kosong untuk satu hari dan data lama.
-SEGS = ("(SELECT group_concat(x, ';') FROM (SELECT start_at || '|' || end_at AS x FROM booking_segment s "
+SEGS = ("(SELECT group_concat(x, ';') FROM (SELECT start_at || '|' || coalesce(end_at, '') AS x FROM booking_segment s "
         "WHERE s.booking_id = b.id ORDER BY s.start_at)) AS segs")
 
 _SELECT = (
@@ -82,16 +82,18 @@ def _iso(value):
 
 
 def segments_list(raw):
-    """Segmen (start, end) dalam format database, urut mulai. Kosong bila tidak ada jam per hari."""
-    return [tuple(pair.split("|")) for pair in raw.split(";")] if raw else []
+    """Segmen (start, end) dalam format database, urut mulai. End None untuk hari tanpa jam selesai (PRD 18 T3)."""
+    return [(s, e or None) for s, e in (pair.split("|") for pair in raw.split(";"))] if raw else []
 
 
 def _day_slots(raw):
     """Jam per hari (PRD 17 S4) dari kolom `segs` _SELECT, untuk pesanan lintas hari saja."""
     out = []
     for pair in raw.split(";"):
-        start, end = (from_db(v).astimezone(WIB) for v in pair.split("|"))
-        out.append({"date": start.date().isoformat(), "start": f"{start:%H:%M}", "end": f"{end:%H:%M}"})
+        start_v, end_v = pair.split("|")
+        start = from_db(start_v).astimezone(WIB)
+        end = from_db(end_v).astimezone(WIB) if end_v else None
+        out.append({"date": start.date().isoformat(), "start": f"{start:%H:%M}", "end": f"{end:%H:%M}" if end else None})
     return out
 
 
@@ -211,10 +213,10 @@ def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam"
     segments = []
     for day, first, last in windows:
         seg_start = datetime.combine(day, first.replace(second=0, microsecond=0), tzinfo=WIB)
-        seg_end = datetime.combine(day, last.replace(second=0, microsecond=0), tzinfo=WIB)
-        if seg_end <= seg_start:
+        seg_end = datetime.combine(day, last.replace(second=0, microsecond=0), tzinfo=WIB) if last else None
+        if seg_end is not None and seg_end <= seg_start:
             raise _bad_request("invalid_range", "Jam selesai harus setelah jam mulai pada setiap hari.", "day_slots")
-        segments.append((to_db(seg_start), to_db(seg_end)))
+        segments.append((to_db(seg_start), to_db(seg_end) if seg_end else None))  # hari tanpa jam selesai: None (PRD 18 T3)
     return segments[0][0], segments[-1][1], segments
 
 
@@ -266,18 +268,22 @@ def _check_driver_start(conn, driver_id, start_at):
         raise _bad_request("driver_start_too_early", "Jam mulai lebih awal dari jam tersedia driver.", "start_time")
 
 
-def _work_weeks(start_at, end_at):
-    """Senin dari tiap minggu yang punya hari kerja dalam rentang pesanan."""
-    first = wib_date(from_db(start_at))
-    last = wib_date(from_db(end_at) - timedelta(seconds=1)) if end_at else first
-    days = (first + timedelta(days=i) for i in range((last - first).days + 1))
+def _work_weeks(start_at, end_at, segments=None):
+    """Senin dari tiap minggu yang punya hari kerja dalam rentang pesanan. Dengan segmen, hanya hari yang dipesan
+    dihitung, termasuk hari tanpa jam selesai (PRD 18 T3)."""
+    if segments:
+        days = [wib_date(from_db(s)) for s, _ in segments]
+    else:
+        first = wib_date(from_db(start_at))
+        last = wib_date(from_db(end_at) - timedelta(seconds=1)) if end_at else first
+        days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     return {d - timedelta(days=d.weekday()) for d in days if d.weekday() < 5}
 
 
-def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None):
+def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None, segments=None):
     if category_id is None:
         return
-    weeks = _work_weeks(start_at, end_at)
+    weeks = _work_weeks(start_at, end_at, segments)
     if not weeks:
         return
     rows = conn.execute(
@@ -286,7 +292,7 @@ def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at
         (driver_id, division_id, category_id, exclude_id),
     ).fetchall()
     for row in rows:
-        if weeks & _work_weeks(row["start_at"], row["end_at"]):
+        if weeks & _work_weeks(row["start_at"], row["end_at"], segments_of(conn, row["id"])):
             raise AppError(409, "weekly_category_limit", "Driver sudah menerima kategori tujuan ini pada minggu kerja yang sama.",
                            [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"]}])
 
@@ -306,19 +312,19 @@ def _store_segments(conn, booking_id, segments):
 
 
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None, segments=None):
-    """Booking tanpa jam selesai tidak memblokir atau diperiksa bentroknya. Pesanan lintas hari hanya bentrok
+    """Hari tanpa jam selesai tidak memblokir atau diperiksa bentroknya (PRD 18 T3). Pesanan lintas hari hanya bentrok
     pada jam hari yang sama (segmen), bukan pada seluruh rentang."""
-    if end_at is None:
+    mine = [(s, e) for s, e in segments or [(start_at, end_at)] if e]
+    if not mine:
         return []
-    mine = segments or [(start_at, end_at)]
     rows = conn.execute(
         _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? "
-        "AND b.end_at > ? AND b.id IS NOT ? ORDER BY b.start_at, b.id",
+        "AND (b.end_at IS NULL OR b.end_at > ?) AND b.id IS NOT ? ORDER BY b.start_at, b.id",
         (driver_id, max(e for _, e in mine), min(s for s, _ in mine), exclude_id),
     ).fetchall()
     out = []
     for row in rows:
-        theirs = segments_of(conn, row["id"]) or [(row["start_at"], row["end_at"])]
+        theirs = [(s, e) for s, e in segments_of(conn, row["id"]) or [(row["start_at"], row["end_at"])] if e]
         if any(s < te and e > ts for s, e in mine for ts, te in theirs):
             out.append(row)
     return out
@@ -409,7 +415,8 @@ def create(conn, actor, now, notifier, data, *, status="pending", source="web"):
         location_name = destination_catalog.require_same_division(conn, "location", data.get("location_id"), data["division_id"])
         if location_name:
             data = {**data, "destination": location_name}
-        _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at, end_at)
+        _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at, end_at,
+                                 segments=segments)
         _reject_overlap(conn, data["driver_id"], start_at, end_at, segments=segments)
         stamp = to_db(now)
         cur = conn.execute(
@@ -505,7 +512,7 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
                 _check_driver_start(conn, after["driver_id"], after["start_at"])
             if any(after[k] != before[k] for k in ("driver_id", "division_id", "category_id", "start_at", "end_at")):
                 _reject_weekly_duplicate(conn, after["driver_id"], after["division_id"], after["category_id"],
-                                         after["start_at"], after["end_at"], booking_id)
+                                         after["start_at"], after["end_at"], booking_id, segments_new)
             # booking selesai tidak ikut dihitung bentrok, jadi memindahnya juga tidak dicek
             if moved and row["status"] in ("active", "pending"):
                 _reject_overlap(conn, after["driver_id"], after["start_at"], after["end_at"], booking_id, segments_new)
@@ -625,9 +632,10 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "pending":
+            segments = segments_of(conn, booking_id)
             _reject_weekly_duplicate(conn, row["driver_id"], row["division_id"], row["category_id"], row["start_at"],
-                                     row["end_at"], booking_id)
-            _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id)
+                                     row["end_at"], booking_id, segments)
+            _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id, segments)
         stamp = to_db(now)
         cur = conn.execute(
             "UPDATE booking SET status = 'active', ack_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
@@ -670,12 +678,17 @@ def _schedule_unchanged(changes, cur_start, cur_end, before_type, after_type):
     return True
 
 
+def _require_ends(status, spans):
+    """Riwayat Selesai harus punya jam selesai di setiap hari. Dibatalkan boleh kosong (PRD 18 T3)."""
+    if status == "selesai" and any(e is None for _, e in spans):
+        raise _invalid("required", "Jam selesai wajib diisi untuk riwayat Selesai.", "end_time")
+
+
 def _history_span(data, now, day_slots=None):
     start_at, end_at, segments = schedule(data["start_date"], data.get("start_time"), data.get("end_date"),
                                           data.get("end_time"), data["schedule_type"], day_slots)
-    if end_at is None:
-        raise _invalid("required", "Jam selesai wajib diisi.", "end_time")
-    if end_at > to_db(now):
+    _require_ends(data["status"], segments or [(start_at, end_at)])
+    if end_at is not None and end_at > to_db(now):
         raise _bad_request("end_in_future", "Riwayat hanya untuk perjalanan yang sudah berakhir.", "end_date")
     return start_at, end_at, segments
 
@@ -683,7 +696,7 @@ def _history_span(data, now, day_slots=None):
 def _minutes(start_at, end_at, segments):
     """Perbandingan sampai menit: form mengirim ulang jadwal apa adanya dan detik tidak boleh dianggap perubahan."""
     spans = segments or [(start_at, end_at)]
-    return [(s[:16], e[:16]) for s, e in spans]
+    return [(s[:16], e[:16] if e else None) for s, e in spans]
 
 
 def _history_refs(conn, values, before=None):
@@ -752,6 +765,7 @@ def history_update(conn, actor, now, booking_id, changes):
                 not _schedule_unchanged(changes, start, end, before["schedule_type"], values["schedule_type"]):
             full = values["schedule_type"] == "full_day"
             data = {
+                "status": status,
                 "start_date": changes.get("start_date", start.date()),
                 "start_time": changes.get("start_time", None if full else start.time()),
                 "end_date": changes.get("end_date", end.date() if end else None),
@@ -767,6 +781,7 @@ def history_update(conn, actor, now, booking_id, changes):
             if moved:
                 values["start_at"], values["end_at"] = new_start, new_end
         _history_refs(conn, values, before)
+        _require_ends(status, (new_segments if moved else segments_of(conn, booking_id)) or [(values["start_at"], values["end_at"])])
         if moved or _HISTORY_STATUS[status] != before["status"]:
             _closed(values, status, values["end_at"])
         if values["status"] == "completed":

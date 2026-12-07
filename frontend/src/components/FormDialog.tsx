@@ -60,7 +60,7 @@ export function FormDialog({
             <Icon name="close" size={16} />
           </button>
         </div>
-        {failure && <Banner tone="danger" title="Belum tersimpan">{failure}</Banner>}
+        {failure && <Banner tone="danger" title="Belum Tersimpan">{failure}</Banner>}
         {children}
         <div className="detail__actions confirm-dialog__actions">
           <Button onClick={cancel} disabled={busy}>Batal</Button>

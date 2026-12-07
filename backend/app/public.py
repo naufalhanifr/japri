@@ -96,7 +96,8 @@ def _booking(row, now):
         "status": status,
         "overdue": overdue,
         # Jam per hari (PRD 17 S4). Kosong: pakai rentang start_at sampai end_at seperti sebelumnya.
-        "segments": [{"start_at": to_wib_iso(s), "end_at": to_wib_iso(e)} for s, e in bookings.segments_list(row["segs"])],
+        "segments": [{"start_at": to_wib_iso(s), "end_at": to_wib_iso(e) if e else None}
+                     for s, e in bookings.segments_list(row["segs"])],
     }
 
 
@@ -105,7 +106,7 @@ def _occupied(row, stamp):
     segs = bookings.segments_list(row["segs"])
     if not segs:
         return row["start_at"] <= stamp
-    return any(s <= stamp < e for s, e in segs)
+    return any(s <= stamp and (e is None or stamp < e) for s, e in segs)  # hari tanpa jam selesai: terpakai sejak mulai
 
 
 def _next_start(row, stamp):
@@ -120,7 +121,7 @@ def _current_end(row, stamp):
     segs = bookings.segments_list(row["segs"])
     if not segs:
         return row["end_at"]
-    return next((e for s, e in segs if s <= stamp < e), None)
+    return next((e for s, e in segs if s <= stamp and (e is None or stamp < e)), None)
 
 
 def _require_driver(conn, driver_id, active_only=False):

@@ -42,7 +42,7 @@ describe('AdminAdmins', () => {
   it('menampilkan sandi sementara admin baru sekali saja', async () => {
     const { posts } = stubApi()
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Tambah admin' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah Admin' }))
     const dialog = screen.getByRole('dialog', { name: 'Tambah Admin' })
     await userEvent.type(within(dialog).getByLabelText('Nama'), 'Baru')
     await userEvent.type(within(dialog).getByLabelText('Email'), 'baru@contoh.id')

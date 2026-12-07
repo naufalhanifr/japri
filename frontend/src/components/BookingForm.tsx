@@ -31,6 +31,7 @@ import {
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
 import { DaySlotFields } from './DaySlotFields'
+import { TimeField } from './TimeField'
 import { ComboField, DateField, Field, FieldError, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -263,7 +264,7 @@ export function BookingForm({
   const error = (field: keyof BookingFormValues) =>
     errors[field] ? <FieldError id={`${id(field)}-error`}>{errors[field]!}</FieldError> : null
 
-  // Pratinjau mengikuti pesan server: ganti driver berarti "Jadwal baru" untuk driver baru (03 API, PATCH booking).
+  // Pratinjau mengikuti pesan server: ganti driver berarti "Jadwal Baru" untuk driver baru (03 API, PATCH booking).
   const driverChanged = original !== null && values.driver_id !== original.driver_id
   const changed = original && !driverChanged ? changeLabels(changedBookingFields(values, original)) : []
   // Booking baru dan booking yang pindah driver meminta /oke driver; booking menunggu konfirmasi yang diubah juga (messages.py).
@@ -301,7 +302,7 @@ export function BookingForm({
   }
 
   const conflictBanner = conflictOnSave && (
-    <Banner tone="danger" title={booking ? 'Perubahan belum tersimpan' : 'Pesanan belum tersimpan'}>
+    <Banner tone="danger" title={booking ? 'Perubahan Belum Tersimpan' : 'Pesanan Belum Tersimpan'}>
       <span className="booking-form__overlap">{conflictOnSave.message}</span>
       {conflictOnSave.bookings.map((b) => (
         <span key={b.id} className="booking-form__overlap">{overlapLine(b)}</span>
@@ -312,13 +313,13 @@ export function BookingForm({
   const form = (
       <form className="booking-form__fields" onSubmit={submit} noValidate>
         {cancelledElsewhere && (
-          <Banner tone="danger" title="Perubahan belum tersimpan">Pesanan ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.</Banner>
+          <Banner tone="danger" title="Perubahan Belum Tersimpan">Pesanan ini sudah dibatalkan, jadi perubahan tidak bisa disimpan.</Banner>
         )}
         {failed &&
           (booking ? (
-            <Banner tone="danger" title="Perubahan belum tersimpan">Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.</Banner>
+            <Banner tone="danger" title="Perubahan Belum Tersimpan">Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.</Banner>
           ) : (
-            <Banner tone="danger" title="Pesanan belum tersimpan">Pesanan belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
+            <Banner tone="danger" title="Pesanan Belum Tersimpan">Pesanan belum tersimpan, coba lagi. Isian Anda tetap ada.</Banner>
           ))}
         {booking && conflictBanner}
 
@@ -327,7 +328,7 @@ export function BookingForm({
             {...customProps('driver_id')}
             value={values.driver_id}
             options={driverOptions}
-            placeholder="Pilih driver"
+            placeholder="Pilih Driver"
             footer="Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram."
             onChange={(v) => set('driver_id', v)}
           />
@@ -348,16 +349,16 @@ export function BookingForm({
               }} />
           )}
           {error('requester_employee_id')}
-          {employees.state.status === 'error' && <Button onClick={employees.reload}>Coba lagi</Button>}
+          {employees.state.status === 'error' && <Button onClick={employees.reload}>Coba Lagi</Button>}
         </Field>
 
         <Field label="Divisi" htmlFor={id('division_id')}>
           <input {...fieldProps('division_id', `${id('division_id')}-hint`)} className="field__input" value={division?.name ?? ''} disabled />
-          <p id={`${id('division_id')}-hint`} className="field__hint">{requester ? 'Divisi dari profil Anda.' : 'Terisi otomatis dari pemesan. Tidak bisa diubah.'}</p>
+          <p id={`${id('division_id')}-hint`} className="field__hint">{!division ? 'Terisi otomatis setelah pemesan dipilih.' : requester ? 'Divisi dari profil Anda.' : 'Terisi otomatis dari pemesan.'}</p>
           {error('division_id')}
         </Field>
 
-        <Field label="Kategori tujuan" htmlFor={id('category_id')}>
+        <Field label="Kategori Tujuan" htmlFor={id('category_id')}>
           {api.createCategory ? (
             <ComboField
               {...customProps('category_id')}
@@ -374,30 +375,30 @@ export function BookingForm({
           {error('category_id')}
           {createError && <FieldError id={`${id('category_id')}-create-error`}>{createError}</FieldError>}
         </Field>
-        {optionError && <Banner tone="danger" title="Pilihan tujuan belum bisa diproses" action={<Button onClick={() => setOptionsAttempt((attempt) => attempt + 1)}>Coba lagi</Button>}>Periksa divisi dan coba lagi.</Banner>}
+        {optionError && <Banner tone="danger" title="Pilihan tujuan belum bisa diproses" action={<Button onClick={() => setOptionsAttempt((attempt) => attempt + 1)}>Coba Lagi</Button>}>Periksa divisi dan coba lagi.</Banner>}
 
-        <Field label="Lokasi tujuan" htmlFor={id('destination')}>
+        <Field label="Lokasi Tujuan" htmlFor={id('destination')}>
           <input {...fieldProps('destination', `${id('destination')}-hint`)} className="field__input" value={values.destination} maxLength={200} placeholder="Contoh: Bandara Soekarno-Hatta" onChange={(e) => set('destination', e.target.value)} />
           <p id={`${id('destination')}-hint`} className="field__hint">Tulis alamat atau nama tempat tujuan.</p>
           {error('destination')}
         </Field>
 
         <fieldset className="choice-cards booking-form__type">
-          <legend className="field__label">Tipe jadwal</legend>
+          <legend className="field__label">Tipe Jadwal</legend>
           {(['per_jam', 'full_day'] as const).map((type) => (
             <label key={type} className={values.schedule_type === type ? 'is-selected' : ''}>
               <input type="radio" name={`${idBase}-type`} checked={values.schedule_type === type} onChange={() => set('schedule_type', type)} />
-              {type === 'per_jam' ? 'Per jam' : 'Full day'}
+              {type === 'per_jam' ? 'Per Jam' : 'Full Day'}
             </label>
           ))}
         </fieldset>
 
-        <Field label="Tanggal" htmlFor={id('start_date')}>
+        <Field label="Tanggal Mulai" htmlFor={id('start_date')}>
           <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => setValues((c) => withStartDate(c, v))} />
           {error('start_date')}
         </Field>
 
-        <Field label="Tanggal selesai" htmlFor={id('end_date')}>
+        <Field label="Tanggal Selesai" htmlFor={id('end_date')}>
           <DateField {...customProps('end_date')} value={values.end_date} today={today} minDate={values.start_date || today} onChange={(v) => set('end_date', v)} />
           {error('end_date')}
         </Field>
@@ -414,24 +415,14 @@ export function BookingForm({
         ) : (
           <>
             <div className="field-row">
-              <Field label="Jam mulai" htmlFor={id('start_time')}>
-                <SelectField
-                  {...customProps('start_time')}
-                  value={values.start_time}
-                  options={timeChoices(START_TIMES, values.start_time).map((t) => ({ value: t, label: t, disabled: values.start_date === today && t < formatClock(new Date().toISOString()) && t !== original?.start_time }))}
-                  placeholder="Pilih jam"
-                  onChange={(v) => set('start_time', v)}
-                />
+              <Field label="Jam Mulai" htmlFor={id('start_time')}>
+                <TimeField id={id('start_time')} value={values.start_time} choices={timeChoices(START_TIMES, values.start_time)} placeholder="Ketik atau pilih jam"
+                  invalid={Boolean(errors.start_time)} describedBy={errors.start_time ? `${id('start_time')}-error` : undefined} onChange={(v) => set('start_time', v)} />
                 {error('start_time')}
               </Field>
-              <Field label="Jam selesai (opsional)" htmlFor={id('end_time')}>
-                <SelectField
-                  {...customProps('end_time')}
-                  value={values.end_time}
-                  options={[{ value: '', label: 'Sampai Selesai' }, ...timeChoices(END_TIMES, values.end_time).map((t) => ({ value: t, label: t }))]}
-                  placeholder="Sampai Selesai"
-                  onChange={(v) => set('end_time', v)}
-                />
+              <Field label="Jam Selesai (opsional)" htmlFor={id('end_time')}>
+                <TimeField id={id('end_time')} value={values.end_time} choices={timeChoices(END_TIMES, values.end_time)} placeholder="Sampai Selesai" open midnight
+                  invalid={Boolean(errors.end_time)} describedBy={errors.end_time ? `${id('end_time')}-error` : undefined} onChange={(v) => set('end_time', v)} />
                 {error('end_time')}
               </Field>
             </div>
@@ -473,8 +464,8 @@ export function BookingForm({
 
         {scheduleComplete(values) && values.destination.trim() && values.requester_name.trim() && (
           <div className="message-preview">
-            <p className="field__label">Pesan yang diterima driver</p>
-            <p className="field__hint">Pratinjau, bukan data nyata</p>
+            <p className="field__label">Pesan yang Diterima Driver</p>
+            <p className="field__hint">Pratinjau, Bukan Data Nyata</p>
             <div className="message-preview__bubble">
               <p className="message-preview__title">{previewTitle}</p>
               {[...previewContent, ...previewExtra].map((line) => <p key={line}>{line}</p>)}
@@ -487,11 +478,11 @@ export function BookingForm({
             <p className="field__hint">Perubahan otomatis dikirim ke driver.</p>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onCancel} disabled={saving}>Batal</Button>
-              <SubmitButton saving={saving} disabled={saveDisabled}>Simpan perubahan</SubmitButton>
+              <SubmitButton saving={saving} disabled={saveDisabled}>Simpan Perubahan</SubmitButton>
             </div>
           </>
         ) : (
-          <SubmitButton saving={saving} disabled={saveDisabled} full>Simpan dan kirim ke driver</SubmitButton>
+          <SubmitButton saving={saving} disabled={saveDisabled} full>Simpan dan Kirim ke Driver</SubmitButton>
         )}
       </form>
   )

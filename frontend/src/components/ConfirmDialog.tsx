@@ -62,7 +62,7 @@ export function ConfirmDialog({
           </button>
         </div>
         <div className="confirm-dialog__body">{children}</div>
-        {error && <Banner tone="danger" title="Belum berhasil">{error}</Banner>}
+        {error && <Banner tone="danger" title="Belum Berhasil">{error}</Banner>}
         <div className="detail__actions confirm-dialog__actions">
           <Button onClick={cancel} disabled={busy} autoFocus>{cancelLabel}</Button>
           {onConfirm && (

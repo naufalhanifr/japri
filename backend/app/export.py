@@ -56,7 +56,7 @@ def _day_rows(row, done, first_day, last_day):
         start = from_db(s).astimezone(WIB)
         if not first_day <= start.date() <= last_day:
             continue
-        end = from_db(e).astimezone(WIB)
+        end = from_db(e).astimezone(WIB) if e else None
         actual = (done if index == len(segs) - 1 else end) if done else None
         out.append((start, end, actual))
     return out

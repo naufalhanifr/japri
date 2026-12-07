@@ -68,13 +68,13 @@ export function AdminAdmins() {
           <p className="page__lead">Superadmin bisa melihat, menambah, mengubah, menonaktifkan admin, dan mengatur ulang sandi. Tercatat di audit.</p>
         </div>
         <div className="page__actions">
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!items}>Tambah admin</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!items}>Tambah Admin</Button>
         </div>
       </div>
 
       {data.state.status === 'loading' && <div className="skeleton skeleton--block" aria-busy="true" />}
       {data.state.status === 'error' && (
-        <Banner tone="danger" title="Admin belum bisa dimuat" action={<Button onClick={data.reload}>Coba lagi</Button>}>
+        <Banner tone="danger" title="Admin Belum Bisa Dimuat" action={<Button onClick={data.reload}>Coba Lagi</Button>}>
           Periksa koneksi, lalu coba lagi.
         </Banner>
       )}
@@ -181,9 +181,9 @@ function ResetPasswordDialog({ admin, onCancel, onDone }: { admin: AdminAccount;
   }
 
   return (
-    <FormDialog title={`Atur ulang sandi ${admin.display_name}`} submitLabel="Atur ulang" busy={busy} failure={failure} onSubmit={() => void submit()} onCancel={onCancel}>
+    <FormDialog title={`Atur ulang sandi ${admin.display_name}`} submitLabel="Atur Ulang" busy={busy} failure={failure} onSubmit={() => void submit()} onCancel={onCancel}>
       <p>Sandi lama tidak bisa dipakai lagi. Tercatat di audit. Admin harus mengganti sandi ini saat login.</p>
-      <Field label="Sandi sementara baru" htmlFor={`${base}-password`}>
+      <Field label="Sandi Sementara Baru" htmlFor={`${base}-password`}>
         <PasswordField id={`${base}-password`} value={password} autoComplete="new-password" invalid={Boolean(error)} describedBy={error ? `${base}-password-error` : undefined} onChange={setPassword} />
         {error && <FieldError id={`${base}-password-error`}>{error}</FieldError>}
       </Field>

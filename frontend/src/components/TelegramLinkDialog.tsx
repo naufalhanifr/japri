@@ -117,17 +117,17 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
 
         {step.kind === 'failed' && (
           <>
-            <Banner tone="danger" title="Tautan belum bisa dibuat">Tautan belum bisa dibuat. Coba lagi.</Banner>
+            <Banner tone="danger" title="Tautan Belum Bisa Dibuat">Tautan belum bisa dibuat. Coba lagi.</Banner>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onClose}>Tutup</Button>
-              <Button variant="primary" onClick={() => void create()} autoFocus>Coba lagi</Button>
+              <Button variant="primary" onClick={() => void create()} autoFocus>Coba Lagi</Button>
             </div>
           </>
         )}
 
         {step.kind === 'inactive' && (
           <>
-            <Banner tone="danger" title="Tautan belum bisa dibuat">Driver ini sudah dinonaktifkan, jadi tautan tidak bisa dibuat.</Banner>
+            <Banner tone="danger" title="Tautan Belum Bisa Dibuat">Driver ini sudah dinonaktifkan, jadi tautan tidak bisa dibuat.</Banner>
             <div className="detail__actions confirm-dialog__actions">
               <Button onClick={onClose} autoFocus>Tutup</Button>
             </div>
@@ -174,7 +174,7 @@ function ReadyLink({
 
       {link.deep_link && (
         <div className="field">
-          <label className="field__label" htmlFor={linkId}>Tautan untuk driver</label>
+          <label className="field__label" htmlFor={linkId}>Tautan untuk Driver</label>
           <div className="copy-field">
             <input ref={linkRef} id={linkId} className="field__input" value={link.deep_link} readOnly onFocus={(e) => e.target.select()} />
             <Button onClick={() => onCopy('link', link.deep_link!, linkRef.current)}>{copied === 'link' ? 'Tersalin' : 'Salin'}</Button>
@@ -194,7 +194,7 @@ function ReadyLink({
 
       {!copied && (
         <div className="telegram-link__steps">
-          <h3 className="telegram-link__steps-title">Langkah berikutnya</h3>
+          <h3 className="telegram-link__steps-title">Langkah Berikutnya</h3>
           <ol>
             <li>Kirim tautan ini ke driver lewat chat biasa. Sistem tidak mengirimnya.</li>
             <li>Minta driver membuka tautan, lalu menekan Start di Telegram.</li>
@@ -208,7 +208,7 @@ function ReadyLink({
       )}
 
       <div className="detail__actions confirm-dialog__actions">
-        <Button onClick={onRenew}>Buat tautan baru</Button>
+        <Button onClick={onRenew}>Buat Tautan Baru</Button>
         <Button variant="primary" onClick={onDone} autoFocus>Selesai</Button>
       </div>
     </>

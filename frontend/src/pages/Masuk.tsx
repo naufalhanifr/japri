@@ -91,27 +91,27 @@ export function Masuk() {
         </div>
 
         {linkFailed && !failure && (
-          <Banner tone="warning" title="Tautan tidak berlaku">
+          <Banner tone="warning" title="Tautan Tidak Berlaku">
             Tautan masuk tidak berlaku. Login dengan akun Anda, atau minta tautan baru dari bot.
           </Banner>
         )}
         {locationState.expired === true && !failure && (
-          <Banner tone="warning" icon="scheduled" title="Sesi berakhir">
+          <Banner tone="warning" icon="scheduled" title="Sesi Berakhir">
             Sesi berakhir, silakan login lagi. Isian yang belum disimpan tidak ikut tersimpan.
           </Banner>
         )}
         {failure?.kind === 'invalid' && (
-          <Banner tone="danger" title="Login gagal">NPP, email, atau password salah. Periksa isian Anda, lalu coba lagi.</Banner>
+          <Banner tone="danger" title="Login Gagal">NPP, email, atau password salah. Periksa isian Anda, lalu coba lagi.</Banner>
         )}
         {failure?.kind === 'rate_limited' && (
-          <Banner tone="danger" title="Terlalu banyak percobaan">
+          <Banner tone="danger" title="Terlalu Banyak Percobaan">
             {waitUntil === null || waitSeconds > 0
               ? `Terlalu banyak percobaan. Coba lagi dalam ${waitUntil === null ? 'beberapa menit' : waitLabel(waitSeconds)}.`
               : 'Anda bisa mencoba login lagi.'}
           </Banner>
         )}
         {failure?.kind === 'failed' && (
-          <Banner tone="danger" icon="offline" title="Login belum bisa diproses">Login belum bisa diproses. Periksa koneksi, lalu coba lagi.</Banner>
+          <Banner tone="danger" icon="offline" title="Login Belum Bisa Diproses">Login belum bisa diproses. Periksa koneksi, lalu coba lagi.</Banner>
         )}
 
         <div className="field">

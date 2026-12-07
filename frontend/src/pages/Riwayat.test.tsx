@@ -93,7 +93,7 @@ describe('Riwayat Booking', () => {
     expect(await screen.findByText('4 pesanan · terbaru di atas')).toBeInTheDocument()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['No', 'Tanggal', 'Jam', 'Driver', 'Pemesan', 'Kategori Tujuan', 'Tujuan', 'Status', 'Aksi'])
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getByText('Pesanan')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Terkonfirmasi')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
     expect(within(rows[1]).getByText('09:00 - selesai')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Dibatalkan').closest('td')).toHaveAttribute('title', 'Dibatalkan oleh driver. Alasan: Ban bocor')
@@ -128,7 +128,7 @@ describe('Riwayat Booking', () => {
       renderAt()
       expect(await screen.findByText('Tidak ada aksi')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Ekspor Excel' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Tambah perjalanan' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Tambah Perjalanan' })).not.toBeInTheDocument()
     } finally {
       authState = { status: 'admin' }
     }
@@ -151,7 +151,7 @@ describe('Riwayat Booking', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Batalkan pesanan Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Batalkan Pesanan?' })
     const before = bookingCalls(calls).length
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan pesanan' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan Pesanan' }))
     await waitFor(() => expect(calls.posts).toEqual(['/api/admin/bookings/1/cancel']))
     await waitFor(() => expect(bookingCalls(calls).length).toBeGreaterThan(before))
   })
@@ -168,7 +168,7 @@ describe('Riwayat Booking', () => {
     stubApi({ bookings: () => (first ? ((first = false), fail()) : page([adminBooking(1)])) })
     renderAt()
     expect(await screen.findByText('Riwayat Belum Bisa Dimuat')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Coba Lagi' }))
     expect(await screen.findByText('1 pesanan · terbaru di atas')).toBeInTheDocument()
   })
 })
@@ -184,7 +184,7 @@ describe('Pesan Telegram', () => {
     expect(bookingCalls(calls)).toHaveLength(1)
   })
 
-  it('explains failed messages, links to Kelola Driver, filters to failures and pages ten at a time', async () => {
+  it('explains failed messages, links to Kelola Driver, shows details and pages ten at a time', async () => {
     const calls = stubApi({
       messages: (url) =>
         url.searchParams.get('status') === 'failed'
@@ -205,8 +205,11 @@ describe('Pesan Telegram', () => {
     expect(within(log).getByRole('button', { name: 'Halaman 3' })).toBeInTheDocument()
     expect(calls.find((c) => c.pathname === '/api/admin/telegram-messages')?.searchParams.get('page_size')).toBe('10')
 
-    await userEvent.click(within(log).getByRole('radio', { name: 'Gagal (1)' }))
-    await waitFor(() => expect(within(log).getAllByRole('listitem')).toHaveLength(1))
-    expect(calls.some((c) => c.searchParams.get('status') === 'failed')).toBe(true)
+    expect(within(log).queryByRole('radio', { name: /Gagal/ })).not.toBeInTheDocument()
+    await userEvent.click(within(log).getAllByRole('button', { name: 'Detail' })[1])
+    const dialog = await screen.findByRole('dialog', { name: 'Detail Pesan' })
+    expect(within(dialog).getByText(/Terkirim|Gagal/, { selector: 'p' })).toBeInTheDocument()
+    // Tombol Tutup di bawah dialog (ikon X di kepala juga bernama Tutup).
+    await userEvent.click(within(dialog).getAllByRole('button', { name: 'Tutup' }).at(-1)!)
   })
 })

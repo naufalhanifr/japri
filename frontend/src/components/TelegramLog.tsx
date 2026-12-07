@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchTelegramMessages } from '../api/admin'
 import { PAGE_SIZE } from '../config'
+import type { TelegramMessage } from '../api/types'
 import { useResource } from '../hooks/useResource'
 import { messageFailure, messageSummary, messageTitle } from '../lib/bookings'
-import { formatWhen, todayWib } from '../lib/date'
-import type { TelegramMessage } from '../api/types'
+import { formatClock, formatWhen, todayWib } from '../lib/date'
 import { Button } from './Button'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { Pagination } from './Pagination'
 import { StatusBadge, type StatusKind } from './StatusBadge'
@@ -17,24 +19,17 @@ const MESSAGE_BADGE: Record<TelegramMessage['status'], StatusKind> = {
   skipped: 'pesan_tidak_dikirim',
 }
 
-// Tab Pesan Telegram di Riwayat: terbaru di atas, 10 pesan per halaman (ARD bagian 16, D6).
-export function TelegramLog({
-  onlyFailed,
-  page,
-  onFilter,
-  onPage,
-}: {
-  onlyFailed: boolean
-  page: number
-  onFilter: (onlyFailed: boolean) => void
-  onPage: (page: number) => void
-}) {
-  const result = useResource(`telegram:${onlyFailed}:${page}`, (signal) =>
-    fetchTelegramMessages({ onlyFailed, page, pageSize: PAGE_SIZE }, signal),
-  )
-  // Jumlah Semua dan Gagal ikut tampil di pilihan; dua-duanya dibaca dari respons yang sama bila memungkinkan.
-  const all = useResource('telegram:counts', (signal) => fetchTelegramMessages({ onlyFailed: false, page: 1, pageSize: 1 }, signal))
-  const counts = all.state.status === 'ready' ? all.state.data : null
+const MESSAGE_STATUS_TEXT: Record<TelegramMessage['status'], string> = {
+  sent: 'Terkirim',
+  failed: 'Gagal',
+  pending: 'Menunggu',
+  skipped: 'Tidak dikirim',
+}
+
+// Tab Pesan Telegram di Riwayat: terbaru di atas, 10 pesan per halaman (ARD bagian 16, D6). Tanpa filter (PRD 18 T12).
+export function TelegramLog({ page, onPage }: { page: number; onPage: (page: number) => void }) {
+  const [detail, setDetail] = useState<TelegramMessage | null>(null)
+  const result = useResource(`telegram:${page}`, (signal) => fetchTelegramMessages({ onlyFailed: false, page, pageSize: PAGE_SIZE }, signal))
 
   return (
     <section className="panel" aria-labelledby="log-title">
@@ -43,31 +38,17 @@ export function TelegramLog({
         <p className="panel__meta">Terbaru di atas · {PAGE_SIZE} pesan per halaman</p>
       </div>
 
-      {counts && counts.total > 0 && (
-        <fieldset className="choice-cards">
-          <legend className="visually-hidden">Tampilkan pesan</legend>
-          <label className={onlyFailed ? '' : 'is-selected'}>
-            <input type="radio" name="log-filter" checked={!onlyFailed} onChange={() => onFilter(false)} />
-            Semua ({counts.total})
-          </label>
-          <label className={onlyFailed ? 'is-selected' : ''}>
-            <input type="radio" name="log-filter" checked={onlyFailed} disabled={counts.failed_count === 0 && !onlyFailed} onChange={() => onFilter(true)} />
-            Gagal ({counts.failed_count})
-          </label>
-        </fieldset>
-      )}
-
       {result.state.status === 'loading' && <p className="panel__empty" aria-busy="true">Memuat pesan...</p>}
       {result.state.status === 'error' && (
         <div className="state-panel state-panel--center state-panel--flat" role="alert">
           <h3 className="state-panel__title">Pesan Belum Bisa Dimuat</h3>
           <p className="state-panel__body">Periksa koneksi, lalu coba lagi.</p>
-          <Button variant="primary" onClick={result.reload}>Coba lagi</Button>
+          <Button variant="primary" onClick={result.reload}>Coba Lagi</Button>
         </div>
       )}
       {result.state.status === 'ready' && result.state.data.items.length === 0 && (
         <div className="state-panel state-panel--center state-panel--flat">
-          <h3 className="state-panel__title">{onlyFailed ? 'Tidak Ada Pesan Gagal' : 'Belum Ada Pesan Terkirim'}</h3>
+          <h3 className="state-panel__title">Belum Ada Pesan Terkirim</h3>
           <p className="state-panel__body">Pesan ke driver muncul di sini setelah pesanan disimpan.</p>
         </div>
       )}
@@ -92,6 +73,7 @@ export function TelegramLog({
                   <div className="log-item__meta">
                     <StatusBadge kind={MESSAGE_BADGE[message.status]} />
                     <span className="booking-table__sub">{formatWhen(message.sent_at ?? message.created_at, todayWib())}</span>
+                    <Button onClick={() => setDetail(message)}>Detail</Button>
                   </div>
                 </li>
               )
@@ -107,6 +89,18 @@ export function TelegramLog({
             onPage={onPage}
           />
         </>
+      )}
+
+      {detail && (
+        <ConfirmDialog title="Detail Pesan" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setDetail(null)}>
+          <p><span className="fact__label">Dari:</span> {messageTitle(detail)}</p>
+          <p><span className="fact__label">Isi:</span> {messageSummary(detail)}</p>
+          <p>
+            <span className="fact__label">Status:</span> {MESSAGE_STATUS_TEXT[detail.status]}
+            {detail.sent_at && ` pukul ${formatClock(detail.sent_at)}`}
+          </p>
+          {messageFailure(detail) && <p className="booking-table__warn">{messageFailure(detail)!.text}</p>}
+        </ConfirmDialog>
       )}
     </section>
   )

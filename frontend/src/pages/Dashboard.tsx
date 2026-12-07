@@ -71,14 +71,14 @@ export function Dashboard() {
       {state.status === 'error' && (
         <section className="state-panel" role="alert">
           <h2 className="state-panel__title">
-            {state.error.kind === 'rate_limited' ? 'Terlalu banyak permintaan' : 'Dashboard belum bisa dimuat'}
+            {state.error.kind === 'rate_limited' ? 'Terlalu Banyak Permintaan' : 'Dashboard Belum Bisa Dimuat'}
           </h2>
           <p className="state-panel__body">
             {state.error.kind === 'rate_limited'
               ? 'Coba lagi sebentar lagi.'
               : 'Data driver dan jadwal tidak berhasil diambil. Periksa koneksi, lalu coba lagi.'}
           </p>
-          <Button variant="primary" onClick={retry}>Coba lagi</Button>
+          <Button variant="primary" onClick={retry}>Coba Lagi</Button>
         </section>
       )}
 

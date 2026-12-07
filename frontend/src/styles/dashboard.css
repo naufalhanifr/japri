@@ -516,6 +516,7 @@ button.driver-card:hover {
 .tl-bar--terjadwal { background: var(--jp-running-bg) var(--jp-dots); color: var(--jp-running-fg); }
 .tl-bar--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
 .tl-bar--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); text-decoration: line-through; }
+.tl-bar--overdue { background: var(--jp-overdue-bg); color: var(--jp-overdue-fg); box-shadow: inset 0 0 0 1px var(--jp-overdue-fg); }
 
 /* Range schedule */
 .range-group + .range-group {
@@ -771,8 +772,12 @@ button.driver-card:hover {
   width: 100%;
 }
 
-.filters__reset {
-  align-self: end;
+.filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--jp-space-2);
+  margin-top: var(--jp-space-4);
 }
 
 .field__opt {

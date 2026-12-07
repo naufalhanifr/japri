@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <aside id={drawerId} className={`sidebar${open ? ' is-open' : ''}`}>
-        <nav aria-label="Menu utama">
+        <nav aria-label="Menu Utama">
           <ul className="sidebar__list">
             {links.map((link) => (
               <Fragment key={link.to}>

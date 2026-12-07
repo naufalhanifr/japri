@@ -65,13 +65,13 @@ export function AdminCategories() {
           <p className="page__lead">Kategori dipilih pegawai saat membuat pesanan. Batas mingguan dihitung per kategori.</p>
         </div>
         <div className="page__actions">
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!loaded}>Tambah kategori</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!loaded}>Tambah Kategori</Button>
         </div>
       </div>
 
       {data.state.status === 'loading' && <div className="skeleton skeleton--block" aria-busy="true" />}
       {data.state.status === 'error' && (
-        <Banner tone="danger" title="Kategori belum bisa dimuat" action={<Button onClick={data.reload}>Coba lagi</Button>}>
+        <Banner tone="danger" title="Kategori Belum Bisa Dimuat" action={<Button onClick={data.reload}>Coba Lagi</Button>}>
           Periksa koneksi, lalu coba lagi.
         </Banner>
       )}
@@ -81,7 +81,7 @@ export function AdminCategories() {
           <span className="state-panel__icon"><Icon name="tag" size={20} /></span>
           <h2 className="state-panel__title">Belum Ada Kategori Tujuan</h2>
           <p className="state-panel__body">Tambahkan kategori untuk tiap divisi agar pegawai bisa membuat pesanan.</p>
-          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah kategori</Button>
+          <Button variant="primary" onClick={() => setPending({ kind: 'create' })}>Tambah Kategori</Button>
         </section>
       )}
 
@@ -94,7 +94,7 @@ export function AdminCategories() {
             </div>
             <div className="field">
               <label id="category-division-label" className="field__label" htmlFor="category-division">Divisi</label>
-              <SelectField id="category-division" labelId="category-division-label" value={division} options={[{ value: '', label: 'Semua divisi' }, ...divisions.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
+              <SelectField id="category-division" labelId="category-division-label" value={division} options={[{ value: '', label: 'Semua Divisi' }, ...divisions.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua Divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
             </div>
           </div>
           {shown.length === 0 ? (
@@ -103,12 +103,12 @@ export function AdminCategories() {
             <>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Kategori tujuan</th><th scope="col">Divisi</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Kategori Tujuan</th><th scope="col">Divisi</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
                   <tbody>
                     {pageItems.map((category, index) => (
                       <tr key={category.id}>
                         <td data-label="No" className="col-no">{index + 1}</td>
-                        <td data-label="Kategori tujuan" className="col-grow">{category.name}</td>
+                        <td data-label="Kategori Tujuan" className="col-grow">{category.name}</td>
                         <td data-label="Divisi">{divisionName(category.division_id)}</td>
                         <td data-label="Aksi" className="col-aksi">
                           <span className="booking-table__actions">
@@ -136,7 +136,7 @@ export function AdminCategories() {
         />
       )}
       {pending?.kind === 'delete' && (
-        <ConfirmDialog title="Hapus Kategori?" confirmLabel="Hapus kategori" busyLabel="Menghapus..." cancelLabel="Jangan hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.category)} onCancel={close}>
+        <ConfirmDialog title="Hapus Kategori?" confirmLabel="Hapus Kategori" busyLabel="Menghapus..." cancelLabel="Jangan Hapus" tone="danger" busy={deleting} error={deleteError} onConfirm={() => void confirmDelete(pending.category)} onCancel={close}>
           <p>Kategori dihapus dari pilihan pesanan. Pesanan lama tetap menampilkan kategorinya.</p>
           <p><strong>{pending.category.name}</strong><br />{divisionName(pending.category.division_id)}</p>
         </ConfirmDialog>

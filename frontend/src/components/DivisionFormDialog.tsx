@@ -34,8 +34,8 @@ export function DivisionFormDialog({ division, onSaved, onCancel }: {
   }
 
   return (
-    <FormDialog title={division ? 'Ubah Divisi' : 'Tambah Divisi'} submitLabel="Simpan divisi" busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
-      <Field label="Nama divisi" htmlFor={`${base}-name`}>
+    <FormDialog title={division ? 'Ubah Divisi' : 'Tambah Divisi'} submitLabel="Simpan Divisi" busy={busy} failure={failure} onSubmit={submit} onCancel={onCancel}>
+      <Field label="Nama Divisi" htmlFor={`${base}-name`}>
         <input id={`${base}-name`} className="field__input" value={name} maxLength={100} placeholder="Contoh: SDMUK (dulu SDM)" autoFocus autoComplete="off" aria-invalid={error ? true : undefined} aria-describedby={error ? `${base}-error` : undefined} onChange={(e) => setName(e.target.value)} />
         <p className="field__hint">Ganti nama mempertahankan id divisi, jadi riwayat ikut nama baru.</p>
         {error && <FieldError id={`${base}-error`}>{error}</FieldError>}
