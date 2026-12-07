@@ -31,6 +31,7 @@ import {
 } from '../lib/bookingForm'
 import { Banner } from './Banner'
 import { DaySlotFields } from './DaySlotFields'
+import { TimeField } from './TimeField'
 import { ComboField, DateField, Field, FieldError, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
 import { Icon } from './Icon'
@@ -353,7 +354,7 @@ export function BookingForm({
 
         <Field label="Divisi" htmlFor={id('division_id')}>
           <input {...fieldProps('division_id', `${id('division_id')}-hint`)} className="field__input" value={division?.name ?? ''} disabled />
-          <p id={`${id('division_id')}-hint`} className="field__hint">{requester ? 'Divisi dari profil Anda.' : 'Terisi otomatis dari pemesan. Tidak bisa diubah.'}</p>
+          <p id={`${id('division_id')}-hint`} className="field__hint">{!division ? 'Terisi otomatis setelah pemesan dipilih.' : requester ? 'Divisi dari profil Anda.' : 'Terisi otomatis dari pemesan.'}</p>
           {error('division_id')}
         </Field>
 
@@ -415,23 +416,13 @@ export function BookingForm({
           <>
             <div className="field-row">
               <Field label="Jam mulai" htmlFor={id('start_time')}>
-                <SelectField
-                  {...customProps('start_time')}
-                  value={values.start_time}
-                  options={timeChoices(START_TIMES, values.start_time).map((t) => ({ value: t, label: t, disabled: values.start_date === today && t < formatClock(new Date().toISOString()) && t !== original?.start_time }))}
-                  placeholder="Pilih jam"
-                  onChange={(v) => set('start_time', v)}
-                />
+                <TimeField id={id('start_time')} value={values.start_time} choices={timeChoices(START_TIMES, values.start_time)} placeholder="Ketik atau pilih jam"
+                  invalid={Boolean(errors.start_time)} describedBy={errors.start_time ? `${id('start_time')}-error` : undefined} onChange={(v) => set('start_time', v)} />
                 {error('start_time')}
               </Field>
               <Field label="Jam selesai (opsional)" htmlFor={id('end_time')}>
-                <SelectField
-                  {...customProps('end_time')}
-                  value={values.end_time}
-                  options={[{ value: '', label: 'Sampai Selesai' }, ...timeChoices(END_TIMES, values.end_time).map((t) => ({ value: t, label: t }))]}
-                  placeholder="Sampai Selesai"
-                  onChange={(v) => set('end_time', v)}
-                />
+                <TimeField id={id('end_time')} value={values.end_time} choices={timeChoices(END_TIMES, values.end_time)} placeholder="Sampai Selesai" open midnight
+                  invalid={Boolean(errors.end_time)} describedBy={errors.end_time ? `${id('end_time')}-error` : undefined} onChange={(v) => set('end_time', v)} />
                 {error('end_time')}
               </Field>
             </div>

@@ -93,7 +93,7 @@ describe('Riwayat Booking', () => {
     expect(await screen.findByText('4 pesanan · terbaru di atas')).toBeInTheDocument()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['No', 'Tanggal', 'Jam', 'Driver', 'Pemesan', 'Kategori Tujuan', 'Tujuan', 'Status', 'Aksi'])
     const rows = screen.getAllByRole('row').slice(1)
-    expect(within(rows[0]).getByText('Pesanan')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Terkonfirmasi')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
     expect(within(rows[1]).getByText('09:00 - selesai')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Dibatalkan').closest('td')).toHaveAttribute('title', 'Dibatalkan oleh driver. Alasan: Ban bocor')

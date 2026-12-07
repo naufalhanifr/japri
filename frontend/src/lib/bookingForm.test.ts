@@ -15,6 +15,7 @@ import {
   validateBooking,
   valuesFromBooking,
   workHoursLabel,
+  normalizeTime,
   type BookingFormValues,
 } from './bookingForm'
 
@@ -199,5 +200,43 @@ describe('withStartDate', () => {
   it('mempertahankan rentang lintas hari bila tanggal selesai berbeda', () => {
     const v = withStartDate({ ...base, start_date: '2026-12-01', end_date: '2026-12-07' }, '2026-12-02')
     expect([v.start_date, v.end_date]).toEqual(['2026-12-02', '2026-12-07'])
+  })
+})
+
+describe('normalizeTime (PRD 18 T2)', () => {
+  it('rapikan ketikan 24 jam menjadi HH:MM', () => {
+    expect(normalizeTime('9')).toBe('09:00')
+    expect(normalizeTime('0900')).toBe('09:00')
+    expect(normalizeTime('09.00')).toBe('09:00')
+    expect(normalizeTime(' 13:30 ')).toBe('13:30')
+  })
+  it('menolak jam yang tidak valid', () => {
+    expect(normalizeTime('25:00')).toBeNull()
+    expect(normalizeTime('12:60')).toBeNull()
+    expect(normalizeTime('123')).toBeNull()
+    expect(normalizeTime('abc')).toBeNull()
+    expect(normalizeTime('24:00')).toBeNull()
+  })
+  it('kosong dan Sampai Selesai hanya untuk jam selesai, 24:00 hanya untuk jam selesai', () => {
+    expect(normalizeTime('')).toBe('')
+    expect(normalizeTime('Sampai Selesai', { open: true })).toBe('')
+    expect(normalizeTime('Sampai Selesai')).toBeNull()
+    expect(normalizeTime('24:00', { open: true, midnight: true })).toBe('24:00')
+  })
+})
+
+describe('Sampai Selesai per hari (PRD 18 T3)', () => {
+  it('mengirim end_time null untuk hari tanpa jam selesai dan tidak memblokir validasi', () => {
+    const multi = { ...filled, end_date: '2026-11-24', day_slots: [{ date: '2026-11-23', start_time: '13:00', end_time: '' }] }
+    expect(validateBooking(multi, '2026-11-23')).toEqual({})
+    expect(bookingPayload(multi)).toMatchObject({ day_slots: [
+      { date: '2026-11-23', start_time: '13:00', end_time: null },
+      { date: '2026-11-24', start_time: '13:00', end_time: '16:00' },
+    ] })
+    expect(scheduleComplete(multi)).toBe(true)
+  })
+  it('menolak jam mulai kosong dan jam yang tidak valid di tiap hari', () => {
+    const multi = { ...filled, end_date: '2026-11-24', day_slots: [{ date: '2026-11-23', start_time: '13:00', end_time: '25:00' }] }
+    expect(validateBooking(multi, '2026-11-23').day_slots).toBe('Jam tidak valid. Pakai format 24 jam, misalnya 09:00.')
   })
 })

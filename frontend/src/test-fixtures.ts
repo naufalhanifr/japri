@@ -71,7 +71,7 @@ export const adminBooking = (id: number, overrides: Partial<AdminBooking> = {}):
   category_id: 1,
   location_id: 1,
   status: 'terjadwal',
-  status_label: 'Terjadwal',
+  status_label: 'Terkonfirmasi',
   source: 'web',
   ack_at: null,
   cancelled_by: null,

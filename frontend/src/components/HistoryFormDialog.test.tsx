@@ -55,6 +55,14 @@ const save = async () => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+// Jam diketik lalu keluar dari isian (PRD 18 T2).
+async function typeTime(label: string, value: string) {
+  const input = screen.getByLabelText(label)
+  await userEvent.clear(input)
+  await userEvent.type(input, value)
+  await userEvent.tab()
+}
+
 describe('HistoryFormDialog ubah entri', () => {
   it('menyimpan entri per jam lintas hari tanpa mengubah jadwalnya', async () => {
     const { patches } = stubApi()
@@ -69,8 +77,7 @@ describe('HistoryFormDialog ubah entri', () => {
   it('mengirim jam per hari hanya saat jam satu hari diubah', async () => {
     const { patches } = stubApi()
     const onSaved = renderEdit({ start_at: '2026-11-20T09:00:00+07:00', end_at: '2026-11-22T10:00:00+07:00', schedule_type: 'per_jam' })
-    await userEvent.click(screen.getByRole('combobox', { name: 'Selesai Jumat, 20 Nov' }))
-    await userEvent.click(screen.getByRole('option', { name: '11:00' }))
+    await typeTime('Selesai Jumat, 20 Nov', '11:00')
     await save()
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(patches[0]).toMatchObject({
@@ -111,10 +118,8 @@ describe('HistoryFormDialog tambah', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Selasa, 1 Desember 2026' }))
     expect(screen.getByRole('button', { name: 'Tanggal selesai' })).toHaveTextContent('1 Des 2026')
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Jam mulai' }))
-    await userEvent.click(screen.getByRole('option', { name: '08:00' }))
-    await userEvent.click(screen.getByRole('combobox', { name: 'Jam selesai' }))
-    await userEvent.click(screen.getByRole('option', { name: '10:00' }))
+    await typeTime('Jam mulai', '0800')
+    await typeTime('Jam selesai', '10.00')
     await save()
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled())

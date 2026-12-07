@@ -130,11 +130,11 @@
 .badge--berjalan { background: var(--jp-running-bg); color: var(--jp-running-fg); }
 .badge--standby { background: var(--jp-standby-bg); color: var(--jp-standby-fg); }
 .badge--cuti { background: var(--jp-cuti-bg); color: var(--jp-cuti-fg); }
-/* Terjadwal: garis dan teks primary di atas putih (05 Design System 2.1). */
-.badge--terjadwal { background: var(--jp-card); color: var(--jp-running-fg); box-shadow: inset 0 0 0 1px var(--jp-running-fg); }
+/* Terkonfirmasi: biru berpola titik, sama dengan batang Jadwal Hari Ini (PRD 18 T7). */
+.badge--terjadwal { background: var(--jp-running-bg) var(--jp-dots); color: var(--jp-running-fg); }
 .badge--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
-.badge--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
-.badge--overdue { background: var(--jp-overdue-bg); color: var(--jp-overdue-fg); }
+.badge--dibatalkan { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); text-decoration: line-through; }
+.badge--overdue { background: var(--jp-overdue-bg); color: var(--jp-overdue-fg); box-shadow: inset 0 0 0 1px var(--jp-overdue-fg); }
 .badge--aktif { background: var(--jp-standby-bg); color: var(--jp-standby-fg); }
 .badge--nonaktif { background: var(--jp-cancel-bg); color: var(--jp-cancel-fg); }
 .badge--terhubung { background: var(--jp-sent-bg); color: var(--jp-sent-fg); }
@@ -371,6 +371,13 @@
   border: 1px solid var(--jp-line-strong);
   border-radius: var(--jp-radius-control);
   background: var(--jp-card);
+}
+
+/* Isian yang tidak bisa diubah (PRD 18 T1): abu-abu dan tidak ada kursor teks. */
+.field__input:disabled {
+  background: var(--jp-disabled-bg);
+  color: var(--jp-disabled-fg);
+  cursor: not-allowed;
 }
 
 .field__input[aria-invalid="true"] {

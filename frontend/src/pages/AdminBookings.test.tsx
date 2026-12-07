@@ -60,6 +60,14 @@ async function choose(label: string, option: string, container?: HTMLElement) {
   await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${option}`) }))
 }
 
+// Jam diketik lalu keluar dari isian (PRD 18 T2). "" mengosongkan jam selesai (Sampai Selesai).
+async function typeTime(label: string, value: string, container?: HTMLElement) {
+  const input = (container ? within(container) : screen).getByLabelText(label)
+  await userEvent.clear(input)
+  if (value) await userEvent.type(input, value)
+  await userEvent.tab()
+}
+
 // Pemesan memakai combobox pencarian: ketik, lalu pilih hasilnya.
 async function pickRequester(name: string) {
   await userEvent.type(await screen.findByRole('combobox', { name: 'Pemesan' }), name)
@@ -192,8 +200,8 @@ describe('Form booking (S5)', () => {
     await choose('Driver', 'Budi Santoso')
     await pickRequester('Sari')
     await choose('Kategori tujuan', 'Rapat')
-    await choose('Jam mulai', '13:00')
-    await choose('Jam selesai (opsional)', '16:00')
+    await typeTime('Jam mulai', '13:00')
+    await typeTime('Jam selesai (opsional)', '16:00')
     await typeLocation('Bandara Soekarno-Hatta')
   }
   const bogor = adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })
@@ -243,7 +251,7 @@ describe('Form booking (S5)', () => {
     renderAt()
     await fillForm()
     await screen.findByText('Driver sudah punya pesanan pada waktu ini.')
-    await choose('Jam selesai (opsional)', 'Sampai Selesai')
+    await typeTime('Jam selesai (opsional)', '')
     expect(screen.queryByText('Driver sudah punya pesanan pada waktu ini.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled()
   })
@@ -271,8 +279,8 @@ describe('Form booking (S5)', () => {
 
     // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
     found = []
-    await choose('Jam mulai', '16:00')
-    await choose('Jam selesai (opsional)', '17:00')
+    await typeTime('Jam mulai', '16:00')
+    await typeTime('Jam selesai (opsional)', '17:00')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' })).toBeEnabled())
     expect(screen.queryByText('Pesanan belum tersimpan')).not.toBeInTheDocument()
   })
@@ -283,20 +291,12 @@ describe('Form booking (S5)', () => {
     await choose('Driver', 'Budi Santoso')
     await pickRequester('Sari')
     await choose('Kategori tujuan', 'Rapat')
-    await choose('Jam mulai', '13:00')
-    await choose('Jam selesai (opsional)', '16:00')
+    await typeTime('Jam mulai', '13:00')
+    await typeTime('Jam selesai (opsional)', '16:00')
     await typeLocation('Bandara Halim')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
     expect(await screen.findByText('Pesanan belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Lokasi tujuan' })).toHaveValue('Bandara Halim')
-  })
-
-  it('menonaktifkan jam mulai yang sudah lewat untuk hari ini', async () => {
-    stubApi({ drivers: [budi] })
-    renderAt()
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Jam mulai' }))
-    expect(screen.getByRole('option', { name: '07:45' })).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('option', { name: '08:15' })).not.toHaveAttribute('aria-disabled')
   })
 
   it('shows the driver start-time rejection on the time field', async () => {
@@ -326,7 +326,7 @@ describe('Ubah pesanan (S6)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
     expect(within(dialog).getByText('Senin, 23 Nov · Budi Santoso')).toBeInTheDocument()
     expect(await within(dialog).findByRole('textbox', { name: 'Lokasi tujuan' })).toBeInTheDocument()
-    expect(within(dialog).getByRole('combobox', { name: 'Jam mulai' })).toHaveTextContent('13:00')
+    expect(within(dialog).getByLabelText('Jam mulai')).toHaveValue('13:00')
 
     await typeLocation('Bandara Halim', dialog)
     expect(within(dialog).getByText('Jadwal diubah')).toBeInTheDocument()
@@ -441,14 +441,12 @@ describe('Ubah pesanan dan bentrok (S6)', () => {
     renderAt()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah pesanan Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
-    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Jam selesai (opsional)' }))
-    await userEvent.click(screen.getByRole('option', { name: '17:30' }))
+    await typeTime('Jam selesai (opsional)', '17:30', dialog)
     expect(await within(dialog).findByText('Driver sudah punya pesanan pada waktu ini.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeDisabled()
 
     found = []
-    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Jam selesai (opsional)' }))
-    await userEvent.click(screen.getByRole('option', { name: '17:00' }))
+    await typeTime('Jam selesai (opsional)', '17:00', dialog)
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simpan perubahan' })).toBeEnabled())
     found = [other]
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan perubahan' }))
