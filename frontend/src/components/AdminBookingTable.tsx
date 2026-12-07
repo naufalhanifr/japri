@@ -1,12 +1,11 @@
 import type { AdminBooking } from '../api/types'
-import { bookingActions, bookingTimeRange, cancelNote, type BookingAction, type HistoryAction } from '../lib/bookings'
+import { ACTION_LABELS, bookingActions, bookingTimeRange, cancelNote, type BookingAction, type HistoryAction } from '../lib/bookings'
 import { formatShortDate, wibParts } from '../lib/date'
 import { HISTORY_STATUS_LABEL } from '../lib/historyQuery'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
 import { StatusBadge, type StatusKind } from './StatusBadge'
 
-const ACTION_LABELS: Record<HistoryAction, string> = { edit: 'Ubah', cancel: 'Batalkan', complete: 'Tandai selesai', delete: 'Hapus' }
 const ACTION_ICONS: Record<HistoryAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check', delete: 'trash' }
 
 // Satu lencana per baris: "Melewati Jam Selesai" menggantikan "Sedang Jalan" (D6).

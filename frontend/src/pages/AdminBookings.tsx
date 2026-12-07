@@ -12,6 +12,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { todayWib } from '../lib/date'
+import { bookingActions } from '../lib/bookings'
 import type { AdminBooking } from '../api/types'
 
 export function AdminBookings() {
@@ -65,7 +66,7 @@ export function AdminBookings() {
             <div className="panel__titles">
               <h2 id="schedule-title" className="panel__title">Jadwal Hari Ini</h2>
               {schedule.state.status === 'ready' && (
-                <p className="panel__meta">{schedule.state.data.result.total} pesanan · urut jam mulai</p>
+                <p className="panel__meta">{schedule.state.data.result.total} pesanan · jam paling akhir di atas</p>
               )}
             </div>
 
@@ -74,7 +75,7 @@ export function AdminBookings() {
               <div className="state-panel state-panel--center state-panel--flat" role="alert">
                 <h3 className="state-panel__title">Jadwal Belum Bisa Dimuat</h3>
                 <p className="state-panel__body">Periksa koneksi, lalu coba lagi.</p>
-                <Button variant="primary" onClick={schedule.reload}>Coba lagi</Button>
+                <Button variant="primary" onClick={schedule.reload}>Coba Lagi</Button>
               </div>
             )}
             {schedule.state.status === 'ready' && schedule.state.data.result.items.length === 0 && (
@@ -83,7 +84,7 @@ export function AdminBookings() {
                 <p className="state-panel__body">
                   {page > 1 ? 'Kembali ke halaman pertama.' : 'Pesanan yang dibuat untuk hari ini akan muncul di sini.'}
                 </p>
-                {page > 1 && <Button variant="primary" onClick={() => setPage(1)}>Ke halaman pertama</Button>}
+                {page > 1 && <Button variant="primary" onClick={() => setPage(1)}>Ke Halaman Pertama</Button>}
               </div>
             )}
             {schedule.state.status === 'ready' && schedule.state.data.result.items.length > 0 && (
@@ -110,7 +111,8 @@ export function AdminBookings() {
       </div>
 
       {detail && (
-        <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+        <BookingDetailDialog booking={detail} chatHref={`/api/admin/drivers/${detail.driver.id}/chat`} actions={bookingActions(detail)}
+          onAction={(action) => { setDetail(null); setPending({ action, booking: detail }) }} onClose={() => setDetail(null)} />
       )}
 
       {driverList && divisionList && (

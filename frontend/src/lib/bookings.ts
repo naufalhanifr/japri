@@ -5,6 +5,7 @@ import { bookingTimeLabel } from './format'
 export type BookingAction = 'edit' | 'cancel' | 'complete'
 // Riwayat admin menambah Hapus untuk baris selesai dan dibatalkan (R9).
 export type HistoryAction = BookingAction | 'delete'
+export const ACTION_LABELS: Record<HistoryAction, string> = { edit: 'Ubah', cancel: 'Batalkan', complete: 'Tandai Selesai', delete: 'Hapus' }
 
 // S5: Ubah untuk semua kecuali Dibatalkan, Batalkan untuk yang belum berakhir, Tandai selesai hanya saat Berjalan.
 export function bookingActions(booking: AdminBooking): BookingAction[] {
@@ -42,7 +43,7 @@ export function bookingStatusNote(booking: AdminBooking, now: number, today: str
   return null
 }
 
-// "Dibatalkan oleh driver" dengan alasannya, atau oleh admin. Alasan hanya ada di API admin (FR-23).
+// "Dibatalkan oleh Driver" dengan alasannya, atau oleh admin. Alasan hanya ada di API admin (FR-23).
 export function cancelNote(booking: AdminBooking): { by: string; reason: string | null } | null {
   if (booking.status !== 'dibatalkan') return null
   return { by: `Dibatalkan oleh ${booking.cancelled_by === 'driver' ? 'driver' : 'admin'}`, reason: booking.cancel_reason }

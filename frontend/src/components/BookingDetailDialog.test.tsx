@@ -9,7 +9,8 @@ describe('BookingDetailDialog (PRD 17 S9)', () => {
     const b = booking({ id: 1, requester_name: 'Sari', destination: 'Bandara Halim' })
     const { unmount } = render(<BookingDetailDialog booking={b} chatHref="/api/admin/drivers/1/chat" onClose={() => {}} />)
     expect(screen.getByRole('link', { name: 'Chat Driver' })).toHaveAttribute('href', '/api/admin/drivers/1/chat')
-    expect(screen.getByText(/Nomor tidak ditampilkan di browser/)).toBeInTheDocument()
+    expect(screen.queryByText(/Nomor tidak ditampilkan/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Detail Pesanan' })).toBeInTheDocument()
     unmount()
     render(<BookingDetailDialog booking={b} onClose={() => {}} />)
     expect(screen.queryByRole('link', { name: 'Chat Driver' })).not.toBeInTheDocument()
@@ -20,5 +21,12 @@ describe('BookingDetailDialog (PRD 17 S9)', () => {
     render(<BookingDetailDialog booking={booking({ id: 2 })} onClose={onClose} />)
     await userEvent.click(screen.getByRole('button', { name: 'Tutup' }))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('mengirim aksi yang diizinkan ke induk', async () => {
+    const onAction = vi.fn()
+    render(<BookingDetailDialog booking={booking({ id: 3 })} actions={['edit', 'cancel']} onAction={onAction} onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Batalkan' }))
+    expect(onAction).toHaveBeenCalledWith('cancel')
   })
 })
