@@ -58,7 +58,8 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
   const trips = useMemo(() => {
     if (dashboard.state.status !== 'ready') return null
     const all: PublicBooking[] = dashboard.state.data.drivers.flatMap((card) => card.trips ?? [])
-    return all.sort((a, b) => a.start_at.localeCompare(b.start_at))
+    // Semua pesanan hari ini sudah ada di dashboard (tidak per halaman), jadi urutan terakhir di atas cukup di sini (PRD 18 T6)
+    return all.sort((a, b) => b.start_at.localeCompare(a.start_at))
   }, [dashboard.state])
 
   const loadError = drivers.state.status === 'error' || divisions.state.status === 'error'
@@ -70,7 +71,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
       </div>
       <div className="booking-layout">
         {loadError ? (
-          <Banner tone="danger" title="Form Belum Bisa Dimuat" action={<Button onClick={() => { drivers.reload(); divisions.reload() }}>Coba lagi</Button>}>
+          <Banner tone="danger" title="Form Belum Bisa Dimuat" action={<Button onClick={() => { drivers.reload(); divisions.reload() }}>Coba Lagi</Button>}>
             Daftar driver atau divisi belum bisa dimuat.
           </Banner>
         ) : drivers.state.status === 'ready' && divisions.state.status === 'ready' ? (
@@ -92,13 +93,13 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
           <h2 className="panel__title" id="jadwal-hari-ini">Jadwal Hari Ini</h2>
           {trips === null ? (
             dashboard.state.status === 'error'
-              ? <Banner tone="danger" title="Jadwal Belum Bisa Dimuat" action={<Button onClick={dashboard.retry}>Coba lagi</Button>}>Coba lagi sebentar lagi.</Banner>
+              ? <Banner tone="danger" title="Jadwal Belum Bisa Dimuat" action={<Button onClick={dashboard.retry}>Coba Lagi</Button>}>Coba lagi sebentar lagi.</Banner>
               : <p className="field__hint" aria-busy="true">Memuat jadwal...</p>
           ) : trips.length === 0 ? (
             <p className="field__hint">Belum ada pesanan hari ini.</p>
           ) : (
             <>
-              <p className="field__hint">{trips.length} pesanan · urut jam mulai</p>
+              <p className="field__hint">{trips.length} pesanan · jam paling akhir di atas</p>
               <div className="booking-table-wrap">
                 <table className="booking-table">
                   <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Jam</th><th scope="col">Driver</th><th scope="col">Pemesan</th><th scope="col">Status</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
@@ -111,7 +112,7 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
                         </td>
                         <td data-label="Driver">{trip.driver.name}</td>
                         <td data-label="Pemesan">{trip.requester_name}</td>
-                        <td data-label="Status"><StatusBadge kind={trip.status} /></td>
+                        <td data-label="Status"><StatusBadge kind={trip.overdue && trip.status === 'berjalan' ? 'overdue' : trip.status} /></td>
                         <td data-label="Aksi" className="col-aksi">
                           <IconButton icon="eye" label={`Detail pesanan ${trip.driver.name} ${formatClock(trip.start_at)}`} onClick={() => setDetail(trip)} />
                         </td>
@@ -190,7 +191,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
 
       {bookings.state.status === 'loading' && <p className="field__hint" aria-busy="true">Memuat riwayat...</p>}
       {bookings.state.status === 'error' && (
-        <Banner tone="danger" title="Riwayat Belum Bisa Dimuat" action={<Button onClick={bookings.reload}>Coba lagi</Button>}>Coba lagi sebentar lagi.</Banner>
+        <Banner tone="danger" title="Riwayat Belum Bisa Dimuat" action={<Button onClick={bookings.reload}>Coba Lagi</Button>}>Coba lagi sebentar lagi.</Banner>
       )}
       {bookings.state.status === 'ready' && (bookings.state.data.items.length === 0 ? (
         <section className="panel"><p className="field__hint">Belum ada pesanan pada rentang ini.</p></section>
@@ -231,7 +232,8 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
           </div>
           <Pagination page={bookings.state.data.page} pageSize={bookings.state.data.page_size} total={bookings.state.data.total} itemsOnPage={bookings.state.data.items.length} noun="pesanan" label="Halaman pesanan" onPage={setPage} />
           {detail && (
-            <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} onClose={() => setDetail(null)} />
+            <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} actions={bookingActions(detail).filter((a) => a !== 'complete')}
+              onAction={(action) => { setDetail(null); setPending({ action, booking: detail }) }} onClose={() => setDetail(null)} />
           )}
         </section>
       ))}

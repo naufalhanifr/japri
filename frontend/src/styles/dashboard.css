@@ -772,8 +772,12 @@ button.driver-card:hover {
   width: 100%;
 }
 
-.filters__reset {
-  align-self: end;
+.filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--jp-space-2);
+  margin-top: var(--jp-space-4);
 }
 
 .field__opt {

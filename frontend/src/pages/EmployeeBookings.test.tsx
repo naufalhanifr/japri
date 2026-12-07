@@ -73,9 +73,9 @@ it('shows a driver without Telegram as disabled', async () => {
 it('creates a new category from the typed name and selects it', async () => {
   const fetcher = stubApi()
   renderAt('/pegawai/booking')
-  await userEvent.type(await screen.findByRole('combobox', { name: 'Kategori tujuan' }), 'Kunjungan')
+  await userEvent.type(await screen.findByRole('combobox', { name: 'Kategori Tujuan' }), 'Kunjungan')
   await userEvent.click(await screen.findByRole('option', { name: 'Tambah “Kunjungan”' }))
-  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Kategori tujuan' })).toHaveValue('Kunjungan'))
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Kategori Tujuan' })).toHaveValue('Kunjungan'))
   const post = fetcher.mock.calls.find(([input, init]) => String(input) === '/api/employee/destination-options/category' && init?.method === 'POST')!
   expect(JSON.parse(String(post[1]?.body))).toEqual({ name: 'Kunjungan' })
 })
@@ -83,7 +83,7 @@ it('creates a new category from the typed name and selects it', async () => {
 it('shows the Full day hours from the server for the chosen date', async () => {
   stubApi()
   renderAt('/pegawai/booking')
-  await userEvent.click(await screen.findByRole('radio', { name: 'Full day' }))
+  await userEvent.click(await screen.findByRole('radio', { name: 'Full Day' }))
   expect(await screen.findByText(/Jam kerja 07\.30–16\.30/)).toBeInTheDocument()
 })
 
@@ -133,10 +133,10 @@ it('books on behalf of the signed-in employee without sending requester or divis
   expect(await screen.findByDisplayValue('Sari (100245)')).toHaveAttribute('readonly')
   expect(screen.getByDisplayValue('SDM')).toBeDisabled()
   await choose('Driver', 'Budi')
-  await choose('Kategori tujuan', 'Rapat')
-  await userEvent.type(screen.getByRole('textbox', { name: 'Lokasi tujuan' }), 'Kantor Pajak')
-  await userEvent.click(screen.getByRole('radio', { name: 'Full day' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Simpan dan kirim ke driver' }))
+  await choose('Kategori Tujuan', 'Rapat')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Lokasi Tujuan' }), 'Kantor Pajak')
+  await userEvent.click(screen.getByRole('radio', { name: 'Full Day' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
   await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true))
   const request = fetcher.mock.calls.find(([, init]) => init?.method === 'POST')!
   expect(String(request[0])).toBe('/api/employee/bookings')
@@ -154,7 +154,7 @@ it('lists the trips of today from the public dashboard', async () => {
       trips: [{ id: 5, driver: { id: 1, name: 'Budi', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }, requester_name: 'Maya', division: 'SDM', destination: 'X', notes: null, schedule_type: 'per_jam', start_at: '2026-11-24T10:00:00+07:00', end_at: '2026-11-24T12:00:00+07:00', status: 'terjadwal', overdue: false }] }],
   }) : null)
   renderAt('/pegawai/booking')
-  expect(await screen.findByText('1 pesanan · urut jam mulai')).toBeInTheDocument()
+  expect(await screen.findByText('1 pesanan · jam paling akhir di atas')).toBeInTheDocument()
   expect(screen.getByText('Maya')).toBeInTheDocument()
 })
 
@@ -175,7 +175,7 @@ it('cancels an own booking after confirming', async () => {
   })
   renderAt('/pegawai/riwayat')
   await userEvent.click(await screen.findByRole('button', { name: /^Batalkan pesanan/ }))
-  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Batalkan pesanan' }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Batalkan Pesanan' }))
   await waitFor(() => expect(fetcher.mock.calls.some(([input]) => String(input) === '/api/employee/bookings/1/cancel')).toBe(true))
 })
 
