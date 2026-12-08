@@ -192,7 +192,7 @@ def test_pesanan_lama_tanpa_day_slots_diterima_bila_jadwal_sama(setup, conn):
     assert moved.status_code == 422 and moved.json()["error"]["details"][0]["reason"] == "day_slots_required"
 
 
-def test_riwayat_menerima_day_slots_dan_simpan_tanpa_ubah_jadwal(setup, conn):
+def test_riwayat_menerima_day_slots_dan_tolak_ubah_pesanan_tertutup(setup, conn):
     client, csrf = setup[0]
     driver, division_id = setup[1], setup[2]
     body = booking_body(driver["id"], division_id, start_date="2026-10-31", end_date="2026-11-02", start_time=None,
@@ -200,17 +200,12 @@ def test_riwayat_menerima_day_slots_dan_simpan_tanpa_ubah_jadwal(setup, conn):
     made = client.post("/api/admin/history", headers=hdr(csrf), json=body)
     assert made.status_code == 201, made.text
     booking_id = made.json()["id"]
-    completed_at = made.json()["completed_at"]
-
-    resend = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf),
-                          json={"end_date": "2026-11-02", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02")})
-    assert resend.status_code == 200 and resend.json()["completed_at"] == completed_at
     assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 3
 
     longer = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf), json={
         "end_date": "2026-11-03", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03")})
-    assert longer.status_code == 200, longer.text
-    assert longer.json()["end_at"] == "2026-11-03T10:00:00+07:00"
+    assert longer.status_code == 409 and longer.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
+    assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 3
 
 
 def test_jadwal_publik_memuat_segmen_hari(setup, conn):

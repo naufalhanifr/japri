@@ -238,10 +238,15 @@ def _check_not_past(start_at, now, schedule_type="per_jam"):
     # Berlaku sampai ke jam: mulai hari ini yang sudah lewat juga ditolak (ARD 32 M6).
     # Full day hari ini tetap boleh walau 07:30 sudah lewat: hanya tanggal sebelum hari ini yang ditolak.
     if schedule_type == "full_day":
-        past = wib_date(from_db(start_at)) < wib_date(now)
-    else:
-        past = start_at < to_db(now)
-    if past:
+        day, today = wib_date(from_db(start_at)), wib_date(now)
+        if day < today:
+            raise _bad_request("start_in_past", "Waktu mulai tidak boleh sudah lewat.", "start_date")
+        # PRD 19 U11: Full Day hari ini ditutup setelah jam kerja habis (16:30, Jumat 17:00).
+        if day == today and now.astimezone(WIB).time() >= work_hours(today)[1]:
+            raise _bad_request("full_day_closed", "Jam kerja hari ini sudah habis, pesanan Full Day tidak bisa dibuat.",
+                               "start_date")
+        return
+    if start_at < to_db(now):
         raise _bad_request("start_in_past", "Waktu mulai tidak boleh sudah lewat.", "start_date")
 
 
@@ -311,12 +316,18 @@ def _store_segments(conn, booking_id, segments):
                          [(booking_id, s, e) for s, e in segments])
 
 
+def _span_end(start_at, end_at):
+    """Jam selesai kosong (Sampai Selesai) berlaku sampai 24:00 WIB hari mulainya (PRD 19 U11)."""
+    if end_at:
+        return end_at
+    day = wib_date(from_db(start_at)) + timedelta(days=1)
+    return to_db(datetime.combine(day, time(0), tzinfo=WIB))
+
+
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None, segments=None):
-    """Hari tanpa jam selesai tidak memblokir atau diperiksa bentroknya (PRD 18 T3). Pesanan lintas hari hanya bentrok
-    pada jam hari yang sama (segmen), bukan pada seluruh rentang."""
-    mine = [(s, e) for s, e in segments or [(start_at, end_at)] if e]
-    if not mine:
-        return []
+    """Pesanan lintas hari hanya bentrok pada jam hari yang sama (segmen), bukan pada seluruh rentang. Jam selesai
+    kosong memblokir sampai 24:00 WIB, dua arah (PRD 19 U11)."""
+    mine = [(s, _span_end(s, e)) for s, e in segments or [(start_at, end_at)]]
     rows = conn.execute(
         _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? "
         "AND (b.end_at IS NULL OR b.end_at > ?) AND b.id IS NOT ? ORDER BY b.start_at, b.id",
@@ -324,7 +335,7 @@ def overlapping(conn, driver_id, start_at, end_at, exclude_id=None, segments=Non
     ).fetchall()
     out = []
     for row in rows:
-        theirs = [(s, e) for s, e in segments_of(conn, row["id"]) or [(row["start_at"], row["end_at"])] if e]
+        theirs = [(s, _span_end(s, e)) for s, e in segments_of(conn, row["id"]) or [(row["start_at"], row["end_at"])]]
         if any(s < te and e > ts for s, e in mine for ts, te in theirs):
             out.append(row)
     return out
@@ -693,12 +704,6 @@ def _history_span(data, now, day_slots=None):
     return start_at, end_at, segments
 
 
-def _minutes(start_at, end_at, segments):
-    """Perbandingan sampai menit: form mengirim ulang jadwal apa adanya dan detik tidak boleh dianggap perubahan."""
-    spans = segments or [(start_at, end_at)]
-    return [(s[:16], e[:16] if e else None) for s, e in spans]
-
-
 def _history_refs(conn, values, before=None):
     if conn.execute("SELECT 1 FROM driver WHERE id = ?", (values["driver_id"],)).fetchone() is None:
         raise AppError(404, "driver_not_found", "Driver tidak ditemukan.")
@@ -749,53 +754,8 @@ def _get_history(conn, booking_id):
 
 
 def history_update(conn, actor, now, booking_id, changes):
-    with transaction(conn):
-        row = _get_history(conn, booking_id)
-        if row["requester_employee_id"] is not None and "requester_employee_id" not in changes:
-            if "requester_name" in changes or "division_id" in changes:
-                raise AppError(422, "employee_invalid", "Pilih pegawai pemesan untuk mengubah divisi atau nama.")
-        before = _snapshot(row)
-        values = dict(before)
-        values.update({k: changes[k] for k in _EDITABLE + ("requester_employee_id", "cancel_reason") if k in changes})
-        status = changes.get("status", "selesai" if row["status"] == "completed" else "dibatalkan")
-        moved, new_segments = False, None
-        start = from_db(row["start_at"]).astimezone(WIB)
-        end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
-        if any(k in changes for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type", "day_slots")) and \
-                not _schedule_unchanged(changes, start, end, before["schedule_type"], values["schedule_type"]):
-            full = values["schedule_type"] == "full_day"
-            data = {
-                "status": status,
-                "start_date": changes.get("start_date", start.date()),
-                "start_time": changes.get("start_time", None if full else start.time()),
-                "end_date": changes.get("end_date", end.date() if end else None),
-                "end_time": changes.get("end_time", None if full or not end else end.time()),
-                "schedule_type": values["schedule_type"]}
-            if data["end_date"] is not None and data["end_date"] != data["start_date"]:
-                data["start_time"], data["end_time"] = changes.get("start_time"), changes.get("end_time")
-            new_start, new_end, new_segments = _history_span(data, now, changes.get("day_slots"))
-            # Form mengirim ulang jadwal apa adanya; hanya jadwal yang benar-benar berubah (sampai menit) yang boleh
-            # menimpa completed_at, dan hanya itu yang dicek end_in_future.
-            moved = values["schedule_type"] != before["schedule_type"] or _minutes(new_start, new_end, new_segments) != \
-                _minutes(row["start_at"], row["end_at"], segments_of(conn, booking_id))
-            if moved:
-                values["start_at"], values["end_at"] = new_start, new_end
-        _history_refs(conn, values, before)
-        _require_ends(status, (new_segments if moved else segments_of(conn, booking_id)) or [(values["start_at"], values["end_at"])])
-        if moved or _HISTORY_STATUS[status] != before["status"]:
-            _closed(values, status, values["end_at"])
-        if values["status"] == "completed":
-            values["cancel_reason"] = None
-        if values != before or moved:
-            conn.execute(
-                f"UPDATE booking SET {', '.join(k + ' = ?' for k in _AUDIT_FIELDS)}, updated_at = ? WHERE id = ?",
-                [*(values[k] for k in _AUDIT_FIELDS), to_db(now), booking_id])
-            if moved:
-                _store_segments(conn, booking_id, new_segments)
-            audit.write(conn, actor=actor, entity_type="booking", entity_id=booking_id, action="update", now=now,
-                        before=before, after=values)
-        row = _get(conn, booking_id)
-    return view(row, now)
+    """PRD 19 U13: pesanan Selesai atau Dibatalkan tidak bisa diubah. Admin hanya melihat dan menghapusnya."""
+    raise AppError(409, "booking_closed", "Pesanan Selesai atau Dibatalkan tidak bisa diubah.")
 
 
 def history_delete(conn, actor, now, booking_id):
