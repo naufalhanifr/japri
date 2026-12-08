@@ -42,7 +42,6 @@ Telegram (SA 6, 8). Secret hanya dari environment, tidak pernah ke repo, log, AP
 | `TELEGRAM_BOT_TOKEN` | kosong | dari BotFather; tanpa ini tidak ada pengiriman dan worker tidak jalan |
 | `TELEGRAM_WEBHOOK_SECRET` | kosong | dicocokkan dengan header `X-Telegram-Bot-Api-Secret-Token` (waktu-konstan); kosong berarti webhook menolak semua |
 | `TELEGRAM_BOT_USERNAME` | kosong | tanpa `@`; perintah `/x@bot_lain` diabaikan |
-| `GRAB_CONTACT_TELEGRAM` | kosong | username Telegram (tanpa `@`) kontak kode Grab Bisnis; hanya lewat redirect untuk pengguna login |
 | `TELEGRAM_GROUP_CHAT_ID` | kosong | satu-satunya grup yang diproses; kosong berarti alur grup mati |
 | `PUBLIC_BASE_URL` | kosong | alamat publik `https://...` untuk tombol login `/booking` di bot; kosong: tombol tidak dibuat |
 | `LINK_TOKEN_TTL_HOURS` | 72 | masa berlaku tautan driver (SA A7, Needs confirmation) |

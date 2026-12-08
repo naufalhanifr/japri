@@ -1,17 +1,14 @@
 """PRD 19 (gelombang 4, JAPRI-169)."""
 
-from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import bookings, messages, migrate
-from app.config import Settings
+from app import auth, bookings, messages, migrate
 from app.db import connect
 from app.errors import AppError
-from app.main import create_app
-from conftest import booking_body, hdr, link_driver, login, make_driver, message_update, post_update
+from conftest import booking_body, hdr, link_driver, make_driver, message_update, post_update
 from test_admin_bot import setup  # noqa: F401
 
 
@@ -177,8 +174,8 @@ def test_login_driver(setup, conn, tapp):
 def test_migrasi_0019_naik_dari_18_dan_turun_dijaga(tmp_path):
     conn = connect(str(tmp_path / "m.db"))
     migrate.up(conn, target=18)
-    assert migrate.up(conn) == [19]
-    assert migrate.down(conn) == [19] and migrate.up(conn) == [19]
+    assert migrate.up(conn, target=19) == [19]
+    assert migrate.down(conn) == [19] and migrate.up(conn, target=19) == [19]
     driver = conn.execute("INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, created_at, updated_at) "
                           "VALUES ('B', '081', 'Avanza', 'B 1', 'b', 'x', 'x')").lastrowid
     conn.execute("INSERT INTO driver_login (driver_id, npp, password_hash, updated_at) VALUES (?, 'DRV-9', 'h', 'x')", (driver,))
@@ -212,23 +209,46 @@ def test_pending_mengunci_saat_pesan_tetapi_oke_pertama_data_lama_lolos(setup, t
     assert tg.sent[-1]["text"] == messages.OKE_WEEKLY
 
 
-@pytest.mark.parametrize("configured", ["", "alvin_grab"])
-def test_kontak_grab_hanya_lewat_redirect_untuk_yang_login(settings, admin_id, clock, configured):
-    app = create_app(replace(settings, grab_contact_telegram=configured), clock)
-    client = TestClient(app, base_url="https://testserver")
-    for url in ("/api/admin/grab-contact", "/api/admin/grab-contact/chat", "/api/employee/grab-contact/chat"):
-        assert client.get(url, follow_redirects=False).status_code == 401
-    assert login(client).status_code == 200
-    assert client.get("/api/admin/grab-contact").json() == {"configured": bool(configured)}
+def test_kontak_grab_dari_profil_admin(session, conn, admin_id, app):
+    client, csrf = session
+
+    def profile(**changes):
+        return client.patch("/api/admin/profile", headers=hdr(csrf), json=changes)
+
+    assert client.get("/api/admin/grab-contact").json() == {"configured": False, "display_name": None}
+    assert code(profile(is_grab_contact=True)) == (422, "grab_contact_needs_link")
+    for bad in ("abc", "https://evil.test/alvin_grab", "https://t.me/alvin_grab?x=1", "a b c d e"):
+        assert code(profile(telegram_link=bad)) == (422, "telegram_link_invalid"), bad
+    for good in ("alvin_grab", "@alvin_grab", "https://t.me/alvin_grab"):
+        assert profile(telegram_link=good).json()["admin"]["telegram_link"] == "alvin_grab", good
+
+    other = conn.execute("INSERT INTO admin (email, password_hash, display_name, role, contact_telegram, is_grab_contact, "
+                         "created_at) VALUES ('b@example.test', 'h', 'B', 'admin', 'admin_lain', 1, 'x')").lastrowid
+    assert profile(is_grab_contact=True).json()["admin"]["is_grab_contact"] is True
+    assert conn.execute("SELECT is_grab_contact FROM admin WHERE id = ?", (other,)).fetchone()[0] == 0
+    public = client.get("/api/admin/grab-contact")
+    assert public.json()["configured"] is True and "alvin_grab" not in public.text
     r = client.get("/api/admin/grab-contact/chat", follow_redirects=False)
-    if configured:
-        assert (r.status_code, r.headers["location"], r.headers["cache-control"]) == (302, "https://t.me/alvin_grab", "no-store")
-    else:
-        assert code(r) == (404, "grab_contact_missing")
+    assert (r.status_code, r.headers["location"], r.headers["cache-control"]) == (302, "https://t.me/alvin_grab", "no-store")
+
+    anonymous = TestClient(app, base_url="https://testserver")
+    for url in ("/api/admin/grab-contact/chat", "/api/employee/grab-contact", "/api/employee/grab-contact/chat"):
+        assert anonymous.get(url, follow_redirects=False).status_code == 401
+
+    conn.execute("UPDATE admin SET is_active = 0 WHERE id = ?", (admin_id,))
+    assert auth.grab_contact(conn) is None  # admin nonaktif tidak dipakai
+    conn.execute("UPDATE admin SET is_active = 1 WHERE id = ?", (admin_id,))
+    cleared = profile(telegram_link="").json()["admin"]
+    assert (cleared["telegram_link"], cleared["is_grab_contact"]) == (None, False)
+    assert code(client.get("/api/admin/grab-contact/chat", follow_redirects=False)) == (404, "grab_contact_missing")
 
 
-@pytest.mark.parametrize("value", ["https://t.me/x", "a b", "abc", "1abcde"])
-def test_kontak_grab_tidak_valid_ditolak(value):
-    with pytest.raises(ValueError):
-        Settings.from_env({"JAPRI_GRAB_CONTACT_TELEGRAM": value})
-    assert Settings.from_env({"JAPRI_GRAB_CONTACT_TELEGRAM": "@Alvin_1"}).grab_contact_telegram == "Alvin_1"
+def test_migrasi_0020_hanya_menambah_dan_turun_dijaga(tmp_path):
+    conn = connect(str(tmp_path / "m.db"))
+    migrate.up(conn, target=19)
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('a@example.test', 'h', 'A', 'x')")
+    assert migrate.up(conn) == [20] and migrate.down(conn) == [20] and migrate.up(conn) == [20]
+    conn.execute("UPDATE admin SET contact_telegram = 'alvin_grab'")
+    with pytest.raises(Exception, match="down_ditolak_link_telegram"):
+        migrate.down(conn)
+    assert migrate.current_version(conn) == 20

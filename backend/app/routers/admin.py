@@ -42,6 +42,8 @@ class ProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(default=None, min_length=1, max_length=100)
     email: str = Field(default=None, min_length=3, max_length=254)
+    telegram_link: str = Field(default=None, max_length=100)  # "" menghapus
+    is_grab_contact: bool = None
 
     @model_validator(mode="before")
     @classmethod
@@ -112,6 +114,11 @@ def login(
 def me(response: Response, session=Depends(require_admin_session)):
     response.headers["Cache-Control"] = "no-store"
     return {"admin": _admin_body(session.admin), "csrf_token": session.csrf_token}
+
+
+@admin_router.get("/profile")
+def get_profile(conn=Depends(get_conn), session=Depends(require_admin)):
+    return {"admin": auth.admin_profile(conn, session.admin.id)}
 
 
 @admin_router.patch("/profile")

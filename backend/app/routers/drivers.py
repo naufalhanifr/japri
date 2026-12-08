@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
-from .. import drivers
+from .. import auth, drivers
 from ..audit import Actor
-from ..deps import get_conn, get_now, get_settings, require_admin
+from ..deps import get_conn, get_now, require_admin
+from ..errors import AppError
 
 router = APIRouter()
 
@@ -64,14 +65,26 @@ def chat_driver(driver_id: int, conn=Depends(get_conn), session=Depends(require_
     return RedirectResponse(drivers.chat_url(conn, driver_id), 302, headers={"Cache-Control": "no-store"})
 
 
+def grab_contact_body(conn):
+    row = auth.grab_contact(conn)
+    return {"configured": row is not None, "display_name": row["display_name"] if row else None}
+
+
+def grab_contact_redirect(conn):
+    row = auth.grab_contact(conn)
+    if row is None:
+        raise AppError(404, "grab_contact_missing", "Kontak Grab Bisnis belum diatur.")
+    return RedirectResponse("https://t.me/" + row["contact_telegram"], 302, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/grab-contact")
-def grab_contact(settings=Depends(get_settings)):
-    return {"configured": bool(settings.grab_contact_telegram)}
+def grab_contact(conn=Depends(get_conn)):
+    return grab_contact_body(conn)
 
 
 @router.get("/grab-contact/chat", status_code=302)
-def chat_grab_contact(settings=Depends(get_settings)):
-    return RedirectResponse(drivers.grab_contact_url(settings), 302, headers={"Cache-Control": "no-store"})
+def chat_grab_contact(conn=Depends(get_conn)):
+    return grab_contact_redirect(conn)
 
 
 @router.post("/drivers", status_code=201)

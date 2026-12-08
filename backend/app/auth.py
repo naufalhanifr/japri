@@ -208,9 +208,37 @@ def delete_employee(conn, employee_id, now, actor):
                     before=before, after={**before, "is_active": False, "deleted_at": to_db(now)})
 
 
+def _contact_username(value):
+    """Terima username, @username, atau https://t.me/username (PRD 19.1 U19). Kosong berarti dihapus."""
+    value = value.strip()
+    if not value:
+        return None
+    match = re.fullmatch(r"(?:https://t\.me/|@)?([A-Za-z][A-Za-z0-9_]{4,31})/?", value)
+    if not match:
+        raise AppError(422, "telegram_link_invalid", "Isi username Telegram atau tautan https://t.me/username.",
+                       [{"field": "telegram_link", "reason": "telegram_link_invalid"}])
+    return match[1]
+
+
+def admin_profile(conn, admin_id):
+    row = conn.execute("SELECT id, email, display_name, is_superadmin, contact_telegram, is_grab_contact FROM admin "
+                       "WHERE id = ?", (admin_id,)).fetchone()
+    return {"id": row["id"], "email": row["email"], "display_name": row["display_name"],
+            "is_superadmin": bool(row["is_superadmin"]), "telegram_link": row["contact_telegram"],
+            "is_grab_contact": bool(row["is_grab_contact"])}
+
+
+def grab_contact(conn):
+    """Admin yang ditandai sebagai kontak dan masih aktif, atau None."""
+    return conn.execute(
+        "SELECT display_name, contact_telegram FROM admin WHERE is_grab_contact = 1 AND role = 'admin' AND is_active = 1 "
+        "AND deleted_at IS NULL AND contact_telegram IS NOT NULL").fetchone()
+
+
 def update_admin_profile(conn, admin_id, changes, actor, now):
     with transaction(conn):
-        row = conn.execute("SELECT email, display_name FROM admin WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
+        row = conn.execute("SELECT email, display_name, contact_telegram, is_grab_contact FROM admin "
+                           "WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
         email = normalize_email(changes.get("email", row["email"]))
         name = changes.get("display_name", row["display_name"]).strip()
         if "@" not in email or not 3 <= len(email) <= 254:
@@ -219,13 +247,26 @@ def update_admin_profile(conn, admin_id, changes, actor, now):
             raise AppError(422, "name_invalid", "Nama harus 1 sampai 100 karakter.")
         if conn.execute("SELECT 1 FROM admin WHERE email = ? AND id != ?", (email, admin_id)).fetchone():
             raise AppError(409, "email_exists", "Email sudah terdaftar.")
-        before = {"email": row["email"], "display_name": row["display_name"]}
-        after = {"email": email, "display_name": name}
-        conn.execute("UPDATE admin SET email = ?, display_name = ? WHERE id = ?", (email, name, admin_id))
+        link = _contact_username(changes["telegram_link"]) if "telegram_link" in changes else row["contact_telegram"]
+        contact = changes.get("is_grab_contact", bool(row["is_grab_contact"]) and link is not None)
+        if contact and link is None:
+            raise AppError(422, "grab_contact_needs_link", "Isi Link Telegram sebelum menjadi kontak Grab Bisnis.",
+                           [{"field": "telegram_link", "reason": "grab_contact_needs_link"}])
+        before = {"email": row["email"], "display_name": row["display_name"], "telegram_link": row["contact_telegram"],
+                  "is_grab_contact": bool(row["is_grab_contact"])}
+        after = {"email": email, "display_name": name, "telegram_link": link, "is_grab_contact": contact}
+        if contact:  # hanya satu kontak: yang lama dimatikan di transaksi yang sama
+            for other in conn.execute("SELECT id FROM admin WHERE is_grab_contact = 1 AND id != ?", (admin_id,)).fetchall():
+                conn.execute("UPDATE admin SET is_grab_contact = 0 WHERE id = ?", (other["id"],))
+                audit.write(conn, actor=actor, entity_type="account", entity_id=other["id"], action="update", now=now,
+                            before={"is_grab_contact": True}, after={"is_grab_contact": False})
+        conn.execute("UPDATE admin SET email = ?, display_name = ?, contact_telegram = ?, is_grab_contact = ? WHERE id = ?",
+                     (email, name, link, int(contact), admin_id))
         if before != after:
             audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id,
                         action="update", now=now, before=before, after=after)
-    return {"id": admin_id, "email": email, "display_name": name}
+        profile = admin_profile(conn, admin_id)
+    return profile
 
 
 def change_admin_password(conn, admin_id, current_password, new_password, actor, now):
