@@ -182,3 +182,11 @@ def test_migrasi_0019_naik_dari_18_dan_turun_dijaga(tmp_path):
     with pytest.raises(Exception, match="down_ditolak_akun_driver"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 19
+
+
+def test_oke_ditolak_batas_mingguan_menyebut_alasannya(setup, tclient, tg, conn):
+    first = post(setup, start_date="2026-12-14", end_date="2026-12-14").json()["booking"]["id"]
+    post(setup, start_date="2026-12-15", end_date="2026-12-15")  # keduanya pending, jadi masih diterima
+    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (first,))
+    driver_says(tclient, "/oke")
+    assert tg.sent[-1]["text"] == messages.OKE_WEEKLY

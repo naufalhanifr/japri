@@ -418,7 +418,8 @@ def _oke(ctx, msg, chat_id, driver):
             owner_driver_id=driver["id"],
         )
     except AppError as exc:
-        return ctx.send(chat_id, messages.OKE_OVERLAP if exc.code == "booking_overlap" else messages.OKE_ALREADY)
+        reasons = {"booking_overlap": messages.OKE_OVERLAP, "weekly_category_limit": messages.OKE_WEEKLY}
+        return ctx.send(chat_id, reasons.get(exc.code, messages.OKE_ALREADY))
     ctx.send(chat_id, messages.OKE_DONE.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))
 
 

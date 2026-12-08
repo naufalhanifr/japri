@@ -744,7 +744,7 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
     return view(after, now)
 
 
-# Riwayat yang diisi dan diubah admin (PRD 16 R9): tanpa Telegram, tanpa cek bentrok atau batas mingguan karena
+# Riwayat yang diisi admin (PRD 16 R9; tidak bisa diubah, PRD 19 U13): tanpa Telegram, tanpa cek bentrok atau batas mingguan karena
 # mencatat kejadian yang sudah lewat.
 _HISTORY_STATUS = {"selesai": "completed", "dibatalkan": "cancelled"}
 
