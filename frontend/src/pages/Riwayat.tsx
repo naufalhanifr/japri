@@ -18,7 +18,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { useToast } from '../components/Toast'
-import { historyActions, isHistoryBooking, type HistoryAction } from '../lib/bookings'
+import { historyActions, type HistoryAction } from '../lib/bookings'
 import { todayWib } from '../lib/date'
 import {
   defaultWindow,
@@ -51,7 +51,7 @@ export function Riwayat() {
   const isAdmin = auth.status === 'admin'
   const toast = useToast()
   const [exporting, setExporting] = useState(false)
-  const [historyForm, setHistoryForm] = useState<AdminBooking | 'new' | null>(null)
+  const [historyForm, setHistoryForm] = useState(false)
   const [deleting, setDeleting] = useState<AdminBooking | null>(null)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -95,8 +95,6 @@ export function Riwayat() {
     if (action === 'delete') {
       setDeleteError(null)
       setDeleting(booking)
-    } else if (action === 'edit' && isHistoryBooking(booking)) {
-      setHistoryForm(booking)
     } else {
       setPending({ action, booking })
     }
@@ -163,7 +161,7 @@ export function Riwayat() {
             actions={isAdmin ? (
               <>
                 <Button onClick={() => setExporting(true)}>Ekspor Excel</Button>
-                <Button variant="primary" onClick={() => setHistoryForm('new')}>Tambah Perjalanan</Button>
+                <Button variant="primary" onClick={() => setHistoryForm(true)}>Tambah Perjalanan</Button>
               </>
             ) : undefined}
             onRetryDrivers={drivers.reload}
@@ -200,13 +198,12 @@ export function Riwayat() {
             )}
           </section>
 
-          {isAdmin && driverList && historyForm !== null && (
+          {isAdmin && driverList && historyForm && (
             <HistoryFormDialog
-              booking={historyForm === 'new' ? null : historyForm}
               drivers={driverList.filter((d) => d.is_active)}
               today={today}
-              onSaved={() => { setHistoryForm(null); toast('Riwayat disimpan'); schedule.reload() }}
-              onCancel={() => setHistoryForm(null)}
+              onSaved={() => { setHistoryForm(false); toast('Riwayat disimpan'); schedule.reload() }}
+              onCancel={() => setHistoryForm(false)}
             />
           )}
           {isAdmin && driverList && exporting && (

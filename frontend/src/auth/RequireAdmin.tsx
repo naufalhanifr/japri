@@ -22,6 +22,7 @@ export function RequireAdmin({ children, anonymousTo }: { children: ReactNode; a
     const from = location.pathname + location.search
     return <Navigate to="/login" replace state={state.after === 'expired' ? { from, expired: true } : { from }} />
   }
+  if (state.status === 'driver') return <Navigate to="/" replace />
   return (
     <main id="main" className="page" tabIndex={-1} aria-busy={state.status === 'loading'}>
       <div className="skeleton skeleton--line" />

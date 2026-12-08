@@ -22,11 +22,10 @@ export function TimelineBar({
   // Pesanan per jam lintas hari: batang menampilkan jam segmennya, bukan rentang seluruh pesanan.
   const timeLabel = bar.segment ? `${formatClock(bar.segment.start_at)} - ${formatClock(bar.segment.end_at)}` : bookingTimeLabel(booking)
   const dayText = bar.dayInfo ? `Hari ke-${bar.dayInfo.day} dari ${bar.dayInfo.of}` : null
-  const overdueLabel = booking.overdue ? ', melewati jam selesai' : ''
   const accessibleName = [
     `${booking.requester_name}, ${timeLabel}, Tujuan ${booking.destination}`,
     dayText,
-    `${STATUS_TEXT[status]}${overdueLabel}`,
+    STATUS_TEXT[status],
   ].filter(Boolean).join(', ')
 
   // Jarak sama di semua sisi (ARD 16, butir 30): batang tidak menempel ke ujung kiri atau kanan garis waktu.
@@ -34,8 +33,8 @@ export function TimelineBar({
     left: `calc(${bar.leftPct}% + var(--tl-inset))`,
     width: `calc(${bar.widthPct}% - 2 * var(--tl-inset))`,
   }
-  // Satu gaya per status (PRD 18 T7): pesanan yang lewat jam selesai oranye, apa pun status lainnya.
-  const classes = `tl-bar tl-bar--${booking.overdue && status === 'berjalan' ? 'overdue' : status}`
+  // Satu gaya per status (PRD 18 T7).
+  const classes = `tl-bar tl-bar--${status}`
 
   return (
     <>

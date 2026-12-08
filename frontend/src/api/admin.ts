@@ -30,13 +30,13 @@ export function fetchAdminDrivers(signal?: AbortSignal): Promise<AdminDriversDat
 
 export type DriverChanges = Partial<
   Pick<AdminDriver, 'name' | 'vehicle_type' | 'vehicle_plate' | 'command_alias' | 'is_active' | 'is_on_leave'>
-> & { earliest_start_time?: string | null; phone?: string }
+> & { earliest_start_time?: string | null; phone?: string; npp?: string; temporary_password?: string }
 
 export function updateAdminDriver(id: number, changes: DriverChanges): Promise<AdminDriver & { warnings: string[] }> {
   return sessionRequest(`/api/admin/drivers/${id}`, { method: 'PATCH', body: changes })
 }
 
-export type NewDriver = Pick<AdminDriver, 'name' | 'vehicle_type' | 'vehicle_plate'> & { phone: string; command_alias?: string; earliest_start_time?: string | null }
+export type NewDriver = Pick<AdminDriver, 'name' | 'vehicle_type' | 'vehicle_plate'> & { phone: string; command_alias?: string; earliest_start_time?: string | null; npp?: string; temporary_password?: string }
 
 export function createAdminDriver(driver: NewDriver): Promise<AdminDriver & { warnings: string[] }> {
   return sessionRequest('/api/admin/drivers', { method: 'POST', body: driver })
@@ -156,6 +156,22 @@ export function createBooking(body: BookingBody): Promise<BookingSaved> {
   return sessionRequest('/api/admin/bookings', { method: 'POST', body })
 }
 
+// Satu tanggal pada pengiriman beberapa tanggal (PRD 19 U6). Tanpa end_time berarti Sampai Selesai.
+export interface BatchItem {
+  date: string
+  driver_id: number
+  destination: string
+  category_id: number
+  notes: string
+  schedule_type: 'per_jam' | 'full_day'
+  start_time?: string
+  end_time?: string
+}
+
+export function createBookingBatch(requesterEmployeeId: number, items: BatchItem[]): Promise<{ items: BookingSaved[] }> {
+  return sessionRequest('/api/admin/bookings/batch', { method: 'POST', body: { requester_employee_id: requesterEmployeeId, items } })
+}
+
 export function updateBooking(id: number, changes: Partial<BookingBody>): Promise<BookingSaved> {
   return sessionRequest(`/api/admin/bookings/${id}`, { method: 'PATCH', body: changes })
 }
@@ -168,6 +184,7 @@ export function changeBookingStatus(id: number, action: 'cancel' | 'complete'): 
 export interface BookingApi {
   categories: (divisionId: string, signal: AbortSignal) => Promise<Category[]>
   create: (body: BookingBody) => Promise<BookingSaved>
+  createBatch: (requesterEmployeeId: number, items: BatchItem[]) => Promise<{ items: BookingSaved[] }>
   update: (id: number, changes: Partial<BookingBody>) => Promise<BookingSaved>
   status: (id: number, action: 'cancel' | 'complete') => Promise<unknown>
   workHours: (date: string, signal: AbortSignal) => Promise<WorkHours>
@@ -180,6 +197,7 @@ export interface BookingApi {
 export const adminBookingApi: BookingApi = {
   categories: async (divisionId, signal) => (await fetchCategories(Number(divisionId), signal)).items,
   create: createBooking,
+  createBatch: createBookingBatch,
   update: updateBooking,
   status: changeBookingStatus,
   workHours: (date, signal) => sessionRequest(`/api/admin/work-hours`, { params: { date }, signal }),
@@ -209,10 +227,6 @@ export type HistoryBody = BookingBody & { status: 'selesai' | 'dibatalkan'; canc
 
 export function createHistory(body: HistoryBody): Promise<AdminBooking> {
   return sessionRequest('/api/admin/history', { method: 'POST', body })
-}
-
-export function updateHistory(id: number, body: Partial<HistoryBody>): Promise<AdminBooking> {
-  return sessionRequest(`/api/admin/history/${id}`, { method: 'PATCH', body })
 }
 
 // Hapus lunak: tersembunyi dari riwayat, ekspor, dan batas mingguan (R9).

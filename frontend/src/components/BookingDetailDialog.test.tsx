@@ -26,7 +26,7 @@ describe('BookingDetailDialog (PRD 17 S9)', () => {
   it('mengirim aksi yang diizinkan ke induk', async () => {
     const onAction = vi.fn()
     render(<BookingDetailDialog booking={booking({ id: 3 })} actions={['edit', 'cancel']} onAction={onAction} onClose={() => {}} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Batalkan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Batalkan Pesanan' }))
     expect(onAction).toHaveBeenCalledWith('cancel')
   })
 })

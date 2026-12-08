@@ -1,6 +1,5 @@
 import type { DriverCardData } from '../api/types'
-import { formatClock, formatWhen } from '../lib/date'
-import { bookingTimeLabel } from '../lib/format'
+import { formatWhen } from '../lib/date'
 import { bookingFacts, FactText } from './BookingFacts'
 import { Avatar } from './Avatar'
 import { StatusBadge } from './StatusBadge'
@@ -57,19 +56,15 @@ function LiveBody({ card }: { card: DriverCardData }) {
       {state && (
         <span className="driver-card__badges">
           <StatusBadge kind={state} />
-          {state === 'sedang_jalan' && current?.overdue && <StatusBadge kind="overdue" />}
         </span>
       )}
       {state === 'sedang_jalan' && current && (
         <span className="driver-card__facts">
           <span className="driver-card__line">{current.requester_name}</span>
-          {bookingFacts(current, {
-            withRequester: false,
-            hours: current.overdue && current.end_at ? `${bookingTimeLabel(current)} · Seharusnya selesai ${formatClock(current.end_at)}` : undefined,
-          }).map((fact) => (
+          {bookingFacts(current, { withRequester: false }).map((fact) => (
             <span
               key={fact.key}
-              className={`driver-card__line${fact.key === 'hours' && current.overdue ? ' driver-card__line--alert' : ''}`}
+              className="driver-card__line"
             >
               <FactText label={`${fact.label}:`}>{fact.value}</FactText>
             </span>

@@ -51,6 +51,8 @@ export function Masuk() {
   if (state.status === 'admin' && !linkFailed) return <Navigate to={returnTo} replace />
   if (state.status === 'employee' && !linkFailed) return <Navigate to={state.employee.must_change_password ? '/ganti-sandi' : '/pegawai/booking'} replace />
 
+  if (state.status === 'driver' && !linkFailed) return <Navigate to={state.driver.must_change_password ? '/ganti-sandi' : '/'} replace />
+
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (submitting || locked) return

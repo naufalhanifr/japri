@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { changePassword as changeAccountPassword, loginAccount } from '../api/account'
 import { fetchAdminMe, logoutAdmin } from '../api/admin'
+import { fetchDriverMe, logoutDriver } from '../api/driver'
 import { fetchEmployeeMe, logoutEmployee } from '../api/employee'
 import { setCsrfToken, setPasswordChangeHandler, setSessionLostHandler } from '../api/session'
 import { isAbortError } from '../api/client'
-import type { AdminProfile, EmployeeProfile } from '../api/types'
+import type { AdminProfile, DriverProfile, EmployeeProfile } from '../api/types'
 
 export type AuthState =
   | { status: 'loading' }
@@ -12,6 +13,7 @@ export type AuthState =
   // mustChangePassword: aksi admin ditolak karena sandi sementara; halaman diarahkan ke ganti sandi.
   | { status: 'admin'; admin: AdminProfile; mustChangePassword?: boolean }
   | { status: 'employee'; employee: EmployeeProfile }
+  | { status: 'driver'; driver: DriverProfile }
   | { status: 'expired' }
 
 interface AuthValue {
@@ -42,7 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async (error) => {
         if (isAbortError(error)) return
         try { setState({ status: 'employee', employee: await fetchEmployeeMe(controller.signal) }) }
-        catch (employeeError) { if (!isAbortError(employeeError)) setState({ status: 'anonymous' }) }
+        catch (employeeError) {
+          if (isAbortError(employeeError)) return
+          try { setState({ status: 'driver', driver: await fetchDriverMe(controller.signal) }) }
+          catch (driverError) { if (!isAbortError(driverError)) setState({ status: 'anonymous' }) }
+        }
       },
     )
     return () => controller.abort()
@@ -51,7 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSessionLostHandler(() => {
       setCsrfToken(null)
-      setState((current) => (current.status === 'admin' || current.status === 'employee' ? { status: 'expired' } : current))
+      setState((current) => (current.status === 'admin' || current.status === 'employee' || current.status === 'driver' ? { status: 'expired' } : current))
     })
     return () => setSessionLostHandler(null)
   }, [])
@@ -65,11 +71,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (identifier: string, password: string) => {
     const result = await loginAccount(identifier, password)
-    setState(result.role === 'admin' ? { status: 'admin', admin: result.account } : { status: 'employee', employee: result.account })
+    if (result.role === 'admin') setState({ status: 'admin', admin: result.account })
+    else if (result.role === 'employee') setState({ status: 'employee', employee: result.account })
+    // Balasan login tidak memuat kendaraan; profil lengkap dari /driver/me.
+    else setState({ status: 'driver', driver: await fetchDriverMe() })
   }, [])
 
   const logout = useCallback(async () => {
     if (state.status === 'employee') await logoutEmployee()
+    else if (state.status === 'driver') await logoutDriver()
     else await logoutAdmin()
     setState({ status: 'anonymous', after: 'logout' })
   }, [state.status])
@@ -83,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const changePassword = useCallback(async (current: string, next: string) => {
-    await changeAccountPassword(state.status === 'admin' ? 'admin' : 'employee', current, next)
+    await changeAccountPassword(state.status === 'admin' || state.status === 'driver' ? state.status : 'employee', current, next)
     setState({ status: 'anonymous', after: 'logout' })
   }, [state.status])
 

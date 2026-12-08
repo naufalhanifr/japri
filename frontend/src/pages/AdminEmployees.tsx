@@ -8,7 +8,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EmployeeFormDialog, ResetPasswordDialog } from '../components/EmployeeDialogs'
 import { EmployeeImport } from '../components/EmployeeImport'
 import { SelectField } from '../components/Fields'
+import { FilterCard } from '../components/FilterCard'
 import { Icon } from '../components/Icon'
+import { Truncate } from '../components/Truncate'
 import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
@@ -90,8 +92,8 @@ export function AdminEmployees() {
       )}
 
       {all.length > 0 && (
-        <section className="panel">
-          <div className="filters filters--table">
+        <>
+        <FilterCard label="Filter pegawai">
             <div className="field">
               <label className="field__label" htmlFor="employee-search">Cari</label>
               <input id="employee-search" className="field__input" type="search" placeholder="Cari nama atau NPP" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
@@ -100,7 +102,8 @@ export function AdminEmployees() {
               <label id="employee-division-label" className="field__label" htmlFor="employee-division">Divisi</label>
               <SelectField id="employee-division" labelId="employee-division-label" value={division} options={[{ value: '', label: 'Semua Divisi' }, ...divisionList.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua Divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
             </div>
-          </div>
+        </FilterCard>
+        <section className="panel">
           {shown.length === 0 ? (
             <p className="panel__empty">Tidak ada pegawai yang cocok dengan pencarian ini.</p>
           ) : (
@@ -108,15 +111,15 @@ export function AdminEmployees() {
               <div className="booking-table-wrap">
                 <table className="booking-table">
                   <thead>
-                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col" className="col-grow">Nama</th><th scope="col">Divisi</th><th scope="col">Password</th><th scope="col" className="col-aksi">Aksi</th></tr>
+                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col" className="col-status">Password</th><th scope="col" className="col-aksi">Aksi</th></tr>
                   </thead>
                   <tbody>
                     {pageItems.map((employee, index) => (
                       <tr key={employee.id}>
                         <td data-label="No" className="col-no">{index + 1}</td>
-                        <td data-label="NPP">{employee.npp}</td>
-                        <td data-label="Nama" className="col-grow">{employee.display_name}</td>
-                        <td data-label="Divisi">{divisionName(employee.division_id)}</td>
+                        <td data-label="NPP"><Truncate text={employee.npp} /></td>
+                        <td data-label="Nama"><Truncate text={employee.display_name} /></td>
+                        <td data-label="Divisi"><Truncate text={divisionName(employee.division_id)} /></td>
                         <td data-label="Password">{employee.must_change_password ? 'Sementara' : 'Sudah diganti'}</td>
                         <td data-label="Aksi" className="col-aksi">
                           <span className="booking-table__actions">
@@ -134,6 +137,7 @@ export function AdminEmployees() {
             </>
           )}
         </section>
+        </>
       )}
 
       {(pending?.kind === 'create' || pending?.kind === 'edit') && (

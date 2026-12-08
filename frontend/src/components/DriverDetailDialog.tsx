@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef } from 'react'
 import type { DriverCardData, PublicBooking } from '../api/types'
-import { formatClock, formatLongDate, wibParts } from '../lib/date'
+import { formatLongDate, wibParts } from '../lib/date'
 import { Avatar } from './Avatar'
-import { bookingFacts, FactText } from './BookingFacts'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { StatusBadge } from './StatusBadge'
+import { TripCard } from './TripCard'
 
 interface Props {
   card: DriverCardData
@@ -94,25 +94,7 @@ function TripGroups({ trips }: { trips: PublicBooking[] }) {
             <p>{items.length} perjalanan</p>
           </div>
           <ul className="detail__list">
-            {items.map((trip) => (
-              <li key={trip.id} className={`detail__item${trip.overdue ? ' is-overdue' : ''}`}>
-                <div className="detail__item-head">
-                  <span className="detail__destination">{trip.requester_name}</span>
-                  <span className="detail__badges">
-                    {trip.overdue && <StatusBadge kind="overdue" />}
-                    <StatusBadge kind={trip.status} />
-                  </span>
-                </div>
-                {bookingFacts(trip, { withRequester: false }).map((fact) => (
-                  <p key={fact.key} className="detail__line">
-                    <FactText label={`${fact.label}:`}>{fact.value}</FactText>
-                  </p>
-                ))}
-                {trip.overdue && trip.end_at && (
-                  <p className="detail__warn">Sudah lewat jam selesai {formatClock(trip.end_at)}. Belum ditandai selesai.</p>
-                )}
-              </li>
-            ))}
+            {items.map((trip) => <TripCard key={trip.id} trip={trip} />)}
           </ul>
         </section>
       ))}

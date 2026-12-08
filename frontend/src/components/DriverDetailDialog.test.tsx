@@ -31,9 +31,8 @@ describe('DriverDetailDialog', () => {
 
     const items = within(dialog).getAllByRole('listitem')
     expect(items.map((li) => within(li).getByText(/^(Maya|Sari|Rudi)$/).textContent)).toEqual(['Maya', 'Sari', 'Rudi'])
-    expect(within(items[1]).getByText('Melewati Jam Selesai')).toBeInTheDocument()
+    expect(dialog).not.toHaveTextContent(/lewat(i)? jam selesai/i)
     expect(within(items[1]).getByText('Sedang Jalan')).toBeInTheDocument()
-    expect(within(items[1]).getByText('Sudah lewat jam selesai 11:00. Belum ditandai selesai.')).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('Catatan: Bawa berkas')
     expect(items[0]).toHaveTextContent('Catatan: -')
     expect(items[2]).toHaveTextContent('Jam: 22:00 - selesai')

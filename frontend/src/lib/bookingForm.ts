@@ -28,11 +28,11 @@ export const NOTES_MAX = 500
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
-const quarterHours = (from: number, to: number) => Array.from({ length: (to - from) / 15 + 1 }, (_, i) => clock(from + i * 15))
+const halfHours = (from: number, to: number) => Array.from({ length: (to - from) / 30 + 1 }, (_, i) => clock(from + i * 30))
 
-// Pilihan jam kelipatan 15 menit (ARD bagian 17, E5): mulai 06:00 sampai 23:45, selesai 06:15 sampai 24:00.
-export const START_TIMES = quarterHours(6 * 60, 23 * 60 + 45)
-export const END_TIMES = quarterHours(6 * 60 + 15, 24 * 60)
+// Daftar pilihan dipersingkat (PRD 19 U8): jam kerja per 30 menit. Jam lain tetap bisa diketik.
+export const START_TIMES = halfHours(7 * 60, 18 * 60)
+export const END_TIMES = [...halfHours(7 * 60 + 30, 18 * 60), '20:00', '22:00', '24:00']
 
 // Server menolak 24:00 (satu hari, jam 00:00-23:59), jadi tengah malam dikirim sebagai 23:59 dan dibaca kembali sebagai 24:00.
 // shortcut: booking yang memang selesai 23:59 tampil sebagai 24:00; BE perlu menerima 24:00 untuk menghapus ini.
@@ -40,7 +40,7 @@ const MIDNIGHT_SENT = '23:59'
 const toServerTime = (time: string) => (time === '24:00' ? MIDNIGHT_SENT : time)
 const fromServerTime = (time: string) => (time === MIDNIGHT_SENT ? '24:00' : time)
 
-// Jam yang bukan kelipatan 15 (booking dari Telegram, mis. 15:25) tetap tampil agar tidak hilang saat Ubah.
+// Jam di luar daftar (diketik, atau pesanan dari Telegram, mis. 15:25) tetap tampil agar tidak hilang saat Ubah.
 export function timeChoices(grid: string[], current: string): string[] {
   return current && !grid.includes(current) ? [...grid, current].sort() : grid
 }
@@ -89,7 +89,7 @@ const isFullDay = (v: BookingFormValues) => v.schedule_type === 'full_day'
 // Per jam lintas hari: jam dipilih per tanggal, jam atas tidak dipakai (PRD 17 S4).
 export const isMultiDay = (v: BookingFormValues) => v.schedule_type === 'per_jam' && v.end_date > v.start_date
 
-const datesBetween = (from: string, to: string): string[] => {
+export const datesBetween = (from: string, to: string): string[] => {
   const dates: string[] = []
   for (let d = from; d && to && d <= to; d = addDays(d, 1)) dates.push(d)
   return dates
@@ -194,14 +194,14 @@ export const shortDay = (date: string) => formatLongDate(date).replace(/ \d{4}$/
 export const dayRange = (v: Pick<BookingFormValues, 'start_date' | 'end_date'>) =>
   v.end_date && v.end_date !== v.start_date ? `${shortDay(v.start_date)} – ${shortDay(v.end_date)}` : shortDay(v.start_date)
 
-export function previewLines(v: BookingFormValues, divisionName: string, hours?: Pick<WorkHours, 'start' | 'end'>): string[] {
+export function previewLines(v: BookingFormValues, divisionName: string, hours?: Pick<WorkHours, 'start' | 'end'>, categoryName = '-'): string[] {
   const day = dayRange(v)
   const when = isFullDay(v)
     ? [`${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`]
     : isMultiDay(v)
       ? [day, ...slotsFor(v).map((slot) => `${shortDay(slot.date)} · ${slot.start_time}${slot.end_time ? `–${slot.end_time}` : ' sampai selesai'}`)]
       : [v.end_time ? `${day} · ${v.start_time}–${v.end_time}` : `${day} · ${v.start_time} sampai selesai`]
-  const lines = [...when, `Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`, `Tujuan: ${v.destination.trim()}`]
+  const lines = [...when, `Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`, `Kategori Tujuan: ${categoryName}`, `Tujuan: ${v.destination.trim()}`]
   if (v.notes.trim()) lines.push(`Catatan: ${v.notes.trim()}`)
   return lines
 }
@@ -250,6 +250,24 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
   }
 }
 
+// Item batch untuk satu tanggal; Sampai Selesai tidak mengirim end_time.
+export function batchItem(v: BookingFormValues) {
+  const day = { ...v, end_date: v.start_date, day_slots: [] }
+  const p = bookingPayload(day)
+  return {
+    date: v.start_date,
+    driver_id: p.driver_id,
+    destination: p.destination,
+    category_id: p.category_id,
+    notes: p.notes,
+    schedule_type: p.schedule_type,
+    ...('start_time' in p && p.start_time ? { start_time: p.start_time } : {}),
+    ...('end_time' in p && p.end_time ? { end_time: p.end_time } : {}),
+  }
+}
+
+export const MAX_BATCH_DAYS = 31
+
 type Payload = ReturnType<typeof bookingPayload>
 type AnyPayload = Partial<Record<string, string | number | null>>
 
@@ -264,6 +282,7 @@ export function changedBookingFields(values: BookingFormValues, original: Bookin
 const CHANGE_LABELS: Record<string, string> = {
   requester_name: 'Pemesan',
   division_id: 'Divisi',
+  category_id: 'Kategori',
   destination: 'Tujuan',
   notes: 'Catatan',
   schedule_type: 'Jenis jadwal',

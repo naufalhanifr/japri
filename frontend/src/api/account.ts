@@ -1,7 +1,7 @@
 import { sessionRequest, setCsrfToken } from './session'
-import type { AdminProfile, EmployeeProfile } from './types'
+import type { AdminProfile, DriverProfile, EmployeeProfile } from './types'
 
-export type Account = { role: 'admin'; account: AdminProfile } | { role: 'employee'; account: EmployeeProfile }
+export type Account = { role: 'admin'; account: AdminProfile } | { role: 'employee'; account: EmployeeProfile } | { role: 'driver'; account: Pick<DriverProfile, 'id' | 'display_name' | 'must_change_password'> }
 
 // Satu pintu login: NPP untuk pegawai, email untuk admin. Peran ditentukan server dari akunnya.
 export async function loginAccount(identifier: string, password: string): Promise<Account> {
@@ -23,7 +23,7 @@ export async function updateEmployeeProfile(changes: { display_name?: string; np
 }
 
 // Server mencabut sesi setelah sandi diganti, jadi token CSRF ikut dilepas.
-export async function changePassword(role: 'admin' | 'employee', currentPassword: string, newPassword: string): Promise<void> {
+export async function changePassword(role: 'admin' | 'employee' | 'driver', currentPassword: string, newPassword: string): Promise<void> {
   await sessionRequest(`/api/${role}/change-password`, { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } })
   setCsrfToken(null)
 }

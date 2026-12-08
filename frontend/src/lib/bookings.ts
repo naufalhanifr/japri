@@ -1,4 +1,5 @@
-import type { AdminBooking, TelegramMessage } from '../api/types'
+import type { AdminBooking, AdminBookingsPage, TelegramMessage } from '../api/types'
+import { PAGE_SIZE } from '../config'
 import { inclusiveDays, wibParts } from './date'
 import { bookingTimeLabel } from './format'
 
@@ -20,9 +21,25 @@ export function bookingActions(booking: AdminBooking): BookingAction[] {
   }
 }
 
-// Riwayat admin (R9): baris selesai atau dibatalkan bisa diubah dan dihapus; baris lain memakai aksi biasa.
-export const isHistoryBooking = (booking: AdminBooking) => booking.status === 'selesai' || booking.status === 'dibatalkan'
-export const historyActions = (booking: AdminBooking): HistoryAction[] => (isHistoryBooking(booking) ? ['edit', 'delete'] : bookingActions(booking))
+// Pesanan Selesai atau Dibatalkan hanya bisa dilihat dan dihapus (PRD 19 U13); baris lain memakai aksi biasa.
+export const historyActions = (booking: AdminBooking): HistoryAction[] =>
+  booking.status === 'selesai' || booking.status === 'dibatalkan' ? ['delete'] : bookingActions(booking)
+
+// Endpoint pegawai dan driver belum menyaring status: ambil semua halaman lalu saring di sini.
+export async function listWithStatus(fetchPage: (page: number, pageSize: number) => Promise<AdminBookingsPage>, status: string, page: number): Promise<AdminBookingsPage> {
+  if (!status) return fetchPage(page, PAGE_SIZE)
+  const all: AdminBooking[] = []
+  for (let cursor = 1; ; cursor += 1) {
+    const result = await fetchPage(cursor, 100)
+    all.push(...result.items)
+    if (result.items.length === 0 || all.length >= result.total) break
+  }
+  const filtered = all.filter((item) => item.status === status)
+  return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), page, page_size: PAGE_SIZE, total: filtered.length }
+}
+
+export const savedToast = (driver: string, count = 1) =>
+  count > 1 ? `${count} pesanan dikirim. Menunggu konfirmasi driver.` : `Pesanan dikirim ke ${driver}. Menunggu konfirmasi driver.`
 
 // Jam di tabel admin. Booking lama yang lintas hari tetap tampil dengan kedua tanggalnya (D1).
 export function bookingTimeRange(booking: AdminBooking): string {

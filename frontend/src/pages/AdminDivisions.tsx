@@ -3,6 +3,10 @@ import { deleteDivision, fetchDivisionList, type Division } from '../api/admin'
 import { ApiError } from '../api/client'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
+import { FilterCard } from '../components/FilterCard'
+import { Pagination } from '../components/Pagination'
+import { Truncate } from '../components/Truncate'
+import { PAGE_SIZE } from '../config'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { DivisionFormDialog } from '../components/DivisionFormDialog'
 import { Icon } from '../components/Icon'
@@ -18,6 +22,8 @@ export function AdminDivisions() {
   usePageTitle('Kelola Divisi')
   const toast = useToast()
   const data = useResource('divisions-all', fetchDivisionList)
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
   const [pending, setPending] = useState<Pending | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -39,6 +45,11 @@ export function AdminDivisions() {
       setDeleting(false)
     }
   }
+
+  const needle = query.trim().toLowerCase()
+  const shown = (items ?? []).filter((item) => item.name.toLowerCase().includes(needle))
+  const current = Math.min(page, Math.max(1, Math.ceil(shown.length / PAGE_SIZE)))
+  const pageItems = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
 
   return (
     <main id="main" className="page" tabIndex={-1}>
@@ -69,15 +80,22 @@ export function AdminDivisions() {
       )}
 
       {items && items.length > 0 && (
+        <>
+        <FilterCard label="Filter divisi">
+          <div className="field">
+            <label className="field__label" htmlFor="division-search">Cari</label>
+            <input id="division-search" className="field__input" type="search" placeholder="Cari Divisi" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
+          </div>
+        </FilterCard>
         <section className="panel">
           <div className="booking-table-wrap">
             <table className="booking-table">
-              <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Divisi</th><th scope="col" className="col-num">Pegawai Aktif</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
+              <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Divisi</th><th scope="col" className="col-num">Pegawai Aktif</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
               <tbody>
-                {items.map((division, index) => (
+                {pageItems.map((division, index) => (
                   <tr key={division.id}>
-                    <td data-label="No" className="col-no">{index + 1}</td>
-                    <td data-label="Divisi" className="col-grow">{division.name}</td>
+                    <td data-label="No" className="col-no">{(current - 1) * PAGE_SIZE + index + 1}</td>
+                    <td data-label="Divisi"><Truncate text={division.name} /></td>
                     <td data-label="Pegawai Aktif" className="col-num">{division.employee_count}</td>
                     <td data-label="Aksi" className="col-aksi">
                       <span className="booking-table__actions">
@@ -90,7 +108,11 @@ export function AdminDivisions() {
               </tbody>
             </table>
           </div>
+          {shown.length === 0
+            ? <p className="panel__empty">Tidak ada divisi yang cocok dengan pencarian ini.</p>
+            : <Pagination page={current} pageSize={PAGE_SIZE} total={shown.length} itemsOnPage={pageItems.length} noun="divisi" label="Halaman divisi" onPage={setPage} />}
         </section>
+        </>
       )}
 
       {(pending?.kind === 'create' || pending?.kind === 'edit') && (

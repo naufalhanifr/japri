@@ -14,6 +14,9 @@ import {
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { Icon } from './Icon'
+import { PASSWORD_MIN } from './PasswordChangeForm'
+import { PasswordField } from './PasswordField'
+import { NPP_PATTERN } from '../lib/loginForm'
 
 const EMPTY: DriverFormValues = { name: '', command_alias: '', phone: '', vehicle_type: '', vehicle_plate: '' }
 const FIELD_ORDER: (keyof DriverFormValues)[] = ['name', 'command_alias', 'phone', 'vehicle_type', 'vehicle_plate']
@@ -43,6 +46,11 @@ export function DriverFormDialog({
   const [aliasTouched, setAliasTouched] = useState(editing)
   const [earliestStart, setEarliestStart] = useState(driver?.earliest_start_time ?? '')
   const [errors, setErrors] = useState<DriverFormErrors>({})
+  // NPP dan sandi sementara hanya ditulis; server tidak pernah mengembalikannya (PRD 19 U1).
+  const [npp, setNpp] = useState('')
+  const [password, setPassword] = useState('')
+  const [loginErrors, setLoginErrors] = useState<{ npp?: string; password?: string }>({})
+  const hasLogin = driver?.has_login === true
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -79,7 +87,17 @@ export function DriverFormDialog({
     if (saving) return
     const found = validateDriver(values, editing)
     setErrors(found)
+    const trimmedNpp = npp.trim()
+    const foundLogin: typeof loginErrors = {}
+    if (trimmedNpp && !NPP_PATTERN.test(trimmedNpp)) foundLogin.npp = 'NPP 3-20 karakter: huruf, angka, titik, atau strip.'
+    else if (!trimmedNpp && password && !hasLogin) foundLogin.npp = 'Isi NPP untuk membuat akun login.'
+    if (password && password.length < PASSWORD_MIN) foundLogin.password = `Password sementara minimal ${PASSWORD_MIN} karakter.`
+    else if (!password && trimmedNpp && !hasLogin) foundLogin.password = 'Isi password sementara untuk membuat akun login.'
+    setLoginErrors(foundLogin)
     if (Object.keys(found).length > 0) return focusFirst(found)
+    if (foundLogin.npp) return document.getElementById(`${idBase}-npp`)?.focus()
+    if (foundLogin.password) return document.getElementById(`${idBase}-password`)?.focus()
+    const login = { ...(trimmedNpp ? { npp: trimmedNpp } : {}), ...(password ? { temporary_password: password } : {}) }
 
     setSaving(true)
     setFailed(false)
@@ -87,17 +105,23 @@ export function DriverFormDialog({
       if (driver) {
         const changes: Parameters<typeof updateAdminDriver>[1] = changedFields(values, driver)
         if (earliestStart !== (driver.earliest_start_time ?? '')) changes.earliest_start_time = earliestStart || null
+        Object.assign(changes, login)
         onSaved(Object.keys(changes).length > 0 ? await updateAdminDriver(driver.id, changes) : driver, false)
       } else {
         const { command_alias, ...rest } = values
         const trimmed = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v.trim()])) as typeof rest
         // Kode saran tidak dikirim: server membuat kode yang sama, dan tetap unik bila driver lain baru ditambahkan.
         const body = aliasTouched && command_alias ? { ...trimmed, command_alias } : trimmed
-        onSaved(await createAdminDriver({ ...body, ...(earliestStart ? { earliest_start_time: earliestStart } : {}) }), true)
+        onSaved(await createAdminDriver({ ...body, ...login, ...(earliestStart ? { earliest_start_time: earliestStart } : {}) }), true)
       }
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code, values.command_alias) : null
-      if (fieldError) {
+      const code = error instanceof ApiError ? error.code : null
+      if (code === 'npp_exists') setLoginErrors({ npp: 'NPP sudah dipakai akun lain.' })
+      else if (code === 'npp_invalid') setLoginErrors({ npp: 'NPP 3-20 karakter: huruf, angka, titik, atau strip.' })
+      else if (code === 'password_invalid') setLoginErrors({ password: `Password sementara minimal ${PASSWORD_MIN} karakter.` })
+      else if (code === 'driver_login_incomplete') setLoginErrors({ npp: 'Isi NPP dan password sementara untuk membuat akun login.' })
+      else if (fieldError) {
         setErrors(fieldError)
         focusFirst(fieldError)
       } else {
@@ -202,7 +226,7 @@ export function DriverFormDialog({
             <FieldError id={`${id('phone')}-error`}>{errors.phone}</FieldError>
           ) : (
             <p id={`${id('phone')}-hint`} className="field__hint">
-              {editing ? 'Kosongkan jika nomor tidak diubah. Nomor tidak ditampilkan lagi.' : 'Nomor tidak ditampilkan. Dipakai untuk tombol Chat Driver.'}
+              {editing ? 'Kosongkan jika nomor tidak diubah.' : 'Dipakai untuk tombol Chat Driver.'}
             </p>
           )}
         </div>
@@ -249,6 +273,28 @@ export function DriverFormDialog({
             Plat nomor sama dengan {plateOwner.name}. Driver tetap bisa disimpan. Pastikan ini bukan salah ketik.
           </Banner>
         )}
+
+        <div className="field">
+          <label className="field__label" htmlFor={`${idBase}-npp`}>NPP</label>
+          <input id={`${idBase}-npp`} className="field__input" value={npp} maxLength={20} autoComplete="off" autoCapitalize="characters"
+            aria-invalid={loginErrors.npp ? true : undefined} aria-describedby={loginErrors.npp ? `${idBase}-npp-error` : `${idBase}-npp-hint`} onChange={(e) => setNpp(e.target.value)} />
+          {loginErrors.npp ? <FieldError id={`${idBase}-npp-error`}>{loginErrors.npp}</FieldError> : (
+            <p id={`${idBase}-npp-hint`} className="field__hint">
+              {hasLogin ? 'Akun login sudah ada. Isi hanya bila NPP diganti.' : 'Untuk login driver. Kosongkan bila driver belum perlu akun.'}
+            </p>
+          )}
+        </div>
+
+        <div className="field">
+          <label className="field__label" htmlFor={`${idBase}-password`}>Password Sementara</label>
+          <PasswordField id={`${idBase}-password`} value={password} autoComplete="new-password" invalid={Boolean(loginErrors.password)}
+            describedBy={loginErrors.password ? `${idBase}-password-error` : `${idBase}-password-hint`} onChange={setPassword} />
+          {loginErrors.password ? <FieldError id={`${idBase}-password-error`}>{loginErrors.password}</FieldError> : (
+            <p id={`${idBase}-password-hint`} className="field__hint">
+              {hasLogin ? 'Isi hanya bila password diatur ulang.' : 'Driver wajib menggantinya saat pertama login.'}
+            </p>
+          )}
+        </div>
 
         {editing && (
           <p className="field__hint">Mengubah data tidak memutus tautan Telegram. Perubahan masuk catatan audit dengan nama admin.</p>

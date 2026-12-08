@@ -30,6 +30,13 @@ const EMPLOYEE_LINKS: NavItem[] = [
   { to: '/pegawai/riwayat', label: 'Pesanan', icon: 'clock' },
 ]
 
+// Driver hanya melihat (PRD 19 U1).
+const DRIVER_LINKS: NavItem[] = [
+  DASHBOARD,
+  { to: '/driver/pesanan', label: 'Pesanan', icon: 'clock' },
+  { to: '/profil', label: 'Profil', icon: 'user' },
+]
+
 function Brand() {
   return (
     <NavLink to="/" className="brand">
@@ -54,7 +61,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const kelolaExpanded = kelolaOpen ?? kelolaActive
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawerId = useId()
-  const links = state.status === 'admin' ? ADMIN_LINKS : state.status === 'employee' && !state.employee.must_change_password ? EMPLOYEE_LINKS : [DASHBOARD]
+  const links = state.status === 'admin' ? ADMIN_LINKS : state.status === 'employee' && !state.employee.must_change_password ? EMPLOYEE_LINKS
+    : state.status === 'driver' && !state.driver.must_change_password ? DRIVER_LINKS : [DASHBOARD]
 
   if (lastPath !== location.pathname) {
     setLastPath(location.pathname)
@@ -84,7 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Brand />
         <div className="topbar__end">
           {state.status === 'anonymous' && <ButtonLink to="/login" className="topbar__login">Login</ButtonLink>}
-          {(state.status === 'admin' || state.status === 'employee') && <ProfileMenu />}
+          {(state.status === 'admin' || state.status === 'employee' || state.status === 'driver') && <ProfileMenu />}
           <button
             ref={menuButton}
             type="button"
@@ -155,8 +163,8 @@ function ProfileMenu() {
   const root = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panelId = useId()
-  const name = state.status === 'admin' ? state.admin.display_name : state.status === 'employee' ? state.employee.display_name : ''
-  const role = state.status === 'admin' ? 'Admin' : 'Pegawai'
+  const name = state.status === 'admin' ? state.admin.display_name : state.status === 'employee' ? state.employee.display_name : state.status === 'driver' ? state.driver.display_name : ''
+  const role = state.status === 'admin' ? 'Admin' : state.status === 'driver' ? 'Driver' : 'Pegawai'
 
   if (lastPath !== location.pathname) {
     setLastPath(location.pathname)

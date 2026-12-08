@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from './Toast'
@@ -7,16 +7,11 @@ import { HistoryFormDialog } from './HistoryFormDialog'
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
-// Menangkap body PATCH dan POST yang dikirim saat "Simpan Riwayat" ditekan.
+// Menangkap body POST yang dikirim saat "Simpan Riwayat" ditekan.
 function stubApi() {
-  const patches: Record<string, unknown>[] = []
   const creates: Record<string, unknown>[] = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
-    if (init?.method === 'PATCH') {
-      patches.push(JSON.parse(String(init.body)))
-      return json(adminBooking(7))
-    }
     if (init?.method === 'POST') {
       creates.push(JSON.parse(String(init.body)))
       return json(adminBooking(8))
@@ -26,24 +21,14 @@ function stubApi() {
     if (url.startsWith('/api/admin/destination-options/category')) return json({ items: [{ id: 1, name: 'Kantor' }] })
     return json({})
   }))
-  return { patches, creates }
-}
-
-const renderEdit = (overrides: Parameters<typeof adminBooking>[1]) => {
-  const onSaved = vi.fn()
-  render(
-    <ToastProvider>
-      <HistoryFormDialog booking={adminBooking(7, overrides)} drivers={[adminDriver(1, { name: 'Budi Santoso' })]} today="2026-12-07" onSaved={onSaved} onCancel={() => {}} />
-    </ToastProvider>,
-  )
-  return onSaved
+  return { creates }
 }
 
 const renderAdd = () => {
   const onSaved = vi.fn()
   render(
     <ToastProvider>
-      <HistoryFormDialog booking={null} drivers={[adminDriver(1, { name: 'Budi Santoso' })]} today="2026-12-07" onSaved={onSaved} onCancel={() => {}} />
+      <HistoryFormDialog drivers={[adminDriver(1, { name: 'Budi Santoso' })]} today="2026-12-07" onSaved={onSaved} onCancel={() => {}} />
     </ToastProvider>,
   )
   return onSaved
@@ -62,44 +47,6 @@ async function typeTime(label: string, value: string) {
   await userEvent.type(input, value)
   await userEvent.tab()
 }
-
-describe('HistoryFormDialog ubah entri', () => {
-  it('menyimpan entri per jam lintas hari tanpa mengubah jadwalnya', async () => {
-    const { patches } = stubApi()
-    const onSaved = renderEdit({ start_at: '2026-11-20T09:00:00+07:00', end_at: '2026-11-22T10:00:00+07:00', schedule_type: 'per_jam' })
-    expect(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Per Jam' })).toBeChecked()
-    await save()
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    // Tanpa perubahan jadwal, hanya status yang dikirim: jadwal dan segmen lama tidak ditulis ulang.
-    expect(patches[0]).toEqual({ status: 'selesai', cancel_reason: null })
-  })
-
-  it('mengirim jam per hari hanya saat jam satu hari diubah', async () => {
-    const { patches } = stubApi()
-    const onSaved = renderEdit({ start_at: '2026-11-20T09:00:00+07:00', end_at: '2026-11-22T10:00:00+07:00', schedule_type: 'per_jam' })
-    await typeTime('Selesai Jumat, 20 Nov', '11:00')
-    await save()
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    expect(patches[0]).toMatchObject({
-      day_slots: [
-        { date: '2026-11-20', start_time: '09:00', end_time: '11:00' },
-        { date: '2026-11-21', start_time: '09:00', end_time: '10:00' },
-        { date: '2026-11-22', start_time: '09:00', end_time: '10:00' },
-      ],
-    })
-  })
-
-  it('menyimpan Full day lintas hari tanpa mengirim jam', async () => {
-    const { patches } = stubApi()
-    const onSaved = renderEdit({ start_at: '2026-11-20T08:00:00+07:00', end_at: '2026-11-22T17:00:00+07:00', schedule_type: 'full_day' })
-    expect(within(screen.getByRole('dialog')).getByRole('radio', { name: 'Full Day' })).toBeChecked()
-    expect(screen.queryByText('Jam Mulai')).not.toBeInTheDocument()
-    await save()
-    await waitFor(() => expect(onSaved).toHaveBeenCalled())
-    // Full day tidak mengirim jadwal sama sekali bila tidak diubah.
-    expect(patches[0]).toEqual({ status: 'selesai', cancel_reason: null })
-  })
-})
 
 describe('HistoryFormDialog tambah', () => {
   it('mengubah tanggal mulai ikut menggeser tanggal selesai perjalanan sehari', async () => {

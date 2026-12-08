@@ -1,6 +1,6 @@
 export type StatusKind =
   | 'sedang_jalan' | 'standby' | 'cuti'
-  | 'berjalan' | 'terjadwal' | 'selesai' | 'dibatalkan' | 'overdue'
+  | 'berjalan' | 'terjadwal' | 'selesai' | 'dibatalkan'
   | 'aktif' | 'nonaktif' | 'terhubung' | 'belum_terhubung'
   | 'menunggu_konfirmasi' | 'pesan_terkirim' | 'pesan_gagal' | 'pesan_menunggu' | 'pesan_tidak_dikirim'
 
@@ -13,7 +13,6 @@ const LABELS: Record<StatusKind, string> = {
   terjadwal: 'Terkonfirmasi',
   selesai: 'Selesai',
   dibatalkan: 'Dibatalkan',
-  overdue: 'Melewati Jam Selesai',
   aktif: 'Aktif',
   nonaktif: 'Nonaktif',
   terhubung: 'Terhubung',

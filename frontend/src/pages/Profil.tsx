@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { updateAdminProfile, updateEmployeeProfile } from '../api/account'
 import { ApiError } from '../api/client'
 import { employeeRequest } from '../api/employee'
-import type { AdminProfile, EmployeeProfile } from '../api/types'
+import type { AdminProfile, DriverProfile, EmployeeProfile } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
@@ -23,16 +23,17 @@ export function Profil() {
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true"><div className="skeleton skeleton--line" /></main>
   if (state.status === 'anonymous' || state.status === 'expired') return <Navigate to="/login" replace />
   if (state.status === 'employee' && state.employee.must_change_password) return <Navigate to="/ganti-sandi" replace />
+  if (state.status === 'driver' && state.driver.must_change_password) return <Navigate to="/ganti-sandi" replace />
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__titles">
         <h1 className="page__title">Profil</h1>
-        <p className="page__lead">Data akun Anda. Password tidak pernah ditampilkan.</p>
+        <p className="page__lead">{state.status === 'driver' ? 'Data akun Anda. Hanya password yang bisa diganti.' : 'Data akun Anda. Password tidak pernah ditampilkan.'}</p>
       </div>
       <div className="profile-grid">
         <section className="panel" aria-labelledby="profil-data">
           <h2 id="profil-data" className="panel__title">Data Diri</h2>
-          {state.status === 'admin' ? <AdminData profile={state.admin} /> : <EmployeeData profile={state.employee} />}
+          {state.status === 'admin' ? <AdminData profile={state.admin} /> : state.status === 'driver' ? <DriverData profile={state.driver} /> : <EmployeeData profile={state.employee} />}
         </section>
         <section className="panel" aria-labelledby="profil-sandi">
           <div>
@@ -109,6 +110,21 @@ function AdminData({ profile }: { profile: AdminProfile }) {
       </Field>
       <Button type="submit" variant="primary" disabled={form.busy} aria-busy={form.busy}>Simpan Perubahan</Button>
     </form>
+  )
+}
+
+// Data driver hanya dibaca; NPP dan nomor telepon tidak ditampilkan (PRD 19 U1).
+function DriverData({ profile }: { profile: DriverProfile }) {
+  const base = useId()
+  const rows = [['Nama', profile.display_name], ['Kendaraan', profile.vehicle_type], ['Plat Nomor', profile.vehicle_plate]]
+  return (
+    <div className="profile-form">
+      {rows.map(([label, value]) => (
+        <Field key={label} label={label} htmlFor={`${base}-${label}`}>
+          <input id={`${base}-${label}`} className="field__input" value={value} disabled />
+        </Field>
+      ))}
+    </div>
   )
 }
 
