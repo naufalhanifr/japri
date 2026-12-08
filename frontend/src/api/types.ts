@@ -63,6 +63,9 @@ export interface AdminProfile {
   email: string
   display_name: string
   is_superadmin: boolean
+  // Dari GET/PATCH /api/admin/profile.
+  telegram_link?: string | null
+  is_grab_contact?: boolean
 }
 
 export interface EmployeeProfile {

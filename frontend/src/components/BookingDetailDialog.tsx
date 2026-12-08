@@ -52,7 +52,8 @@ export function BookingDetailDialog<A extends HistoryAction>({ booking, chatHref
         <div className="detail__who">
           <Avatar name={driver.name} />
           <div className="detail__who-text">
-            <p className="detail__name">{driver.name} · {driver.vehicle_type}, {driver.vehicle_plate}</p>
+            <p className="detail__name">{driver.name}</p>
+            <p className="detail__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</p>
           </div>
         </div>
 

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchEmployees, type BookingApi, type BookingSaved, type Category } from '../api/admin'
+import { fetchDashboard } from '../api/public'
+import { sessionRequest } from '../api/session'
 import { ApiError, isAbortError } from '../api/client'
 import type { AdminBooking, EmployeeAccount } from '../api/types'
 import { isIsoDate } from '../lib/date'
@@ -37,17 +39,18 @@ import { DaySlotFields } from './DaySlotFields'
 import { TimeField } from './TimeField'
 import { ComboField, DateField, Field, FieldError, SelectField, type SelectOption } from './Fields'
 import { Button } from './Button'
+import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { useResource } from '../hooks/useResource'
-import { formatClock } from '../lib/date'
+import { formatClock, formatLongDate } from '../lib/date'
 
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
   'requester_employee_id', 'division_id', 'start_date', 'end_date', 'driver_id', 'start_time', 'end_time', 'category_id', 'destination', 'notes',
 ]
 
 // Isian yang berbeda tiap tanggal. Tanggal pertama memakai `values`; tanggal berikutnya menyimpan isiannya sendiri.
-type DayValues = Pick<BookingFormValues, 'driver_id' | 'category_id' | 'destination' | 'start_time' | 'end_time'>
-const EMPTY_DAY: DayValues = { driver_id: '', category_id: '', destination: '', start_time: '', end_time: '' }
+type DayValues = Pick<BookingFormValues, 'schedule_type' | 'driver_id' | 'category_id' | 'destination' | 'start_time' | 'end_time'>
+const EMPTY_DAY: DayValues = { schedule_type: 'per_jam', driver_id: '', category_id: '', destination: '', start_time: '', end_time: '' }
 const DAY_FIELDS = Object.keys(EMPTY_DAY)
 
 // Galat 422 server yang punya tempat di isian. Selain ini tampil sebagai banner gagal simpan.
@@ -60,10 +63,17 @@ function serverFieldError(code: string | null): BookingFormErrors | null {
   if (code === 'driver_not_linked') return { driver_id: 'Driver belum terhubung ke Telegram. Pilih driver lain.' }
   if (code === 'division_invalid') return { division_id: 'Pilih divisi.' }
   if (code === 'employee_invalid') return { requester_employee_id: 'Pilih pegawai aktif.' }
-  if (code === 'weekly_category_limit') return { category_id: 'Driver sudah menerima kategori ini dalam minggu kerja yang sama.' }
+  if (code === 'weekly_category_limit') return { category_id: 'Driver sudah punya pesanan kategori ini di hari lain pada minggu kerja yang sama.' }
   if (code === 'full_day_closed') return { start_date: 'Jam kerja hari ini sudah habis, Full Day tidak bisa dipesan.' }
   if (code === 'destination_option_invalid') return { category_id: 'Kategori tidak tersedia untuk divisi ini.' }
   return null
+}
+
+// Isi pop up penolakan kategori mingguan (PRD 19.1); null bila galat lain.
+function weeklyRejection(error: unknown): { driver: string; category: string; date: string } | null {
+  if (!(error instanceof ApiError) || error.code !== 'weekly_category_limit' || !Array.isArray(error.details)) return null
+  const detail = error.details[0] as { driver_name?: string; category_name?: string; date?: string } | undefined
+  return detail?.driver_name && detail.date ? { driver: detail.driver_name, category: detail.category_name ?? '-', date: detail.date } : null
 }
 
 export interface BookingDriver {
@@ -162,6 +172,33 @@ export function BookingForm({
     todayHours !== null && formatClock(new Date().toISOString()) >= todayHours.end
   if (fullDayClosed && values.schedule_type === 'full_day') setValues((c) => ({ ...c, schedule_type: 'per_jam' }))
 
+  const [weekly, setWeekly] = useState<ReturnType<typeof weeklyRejection>>(null)
+  // U18: nama driver yang sedang jalan dan dipesan untuk hari ini, menunggu jawaban "Sudah" atau "Belum".
+  const [askRunning, setAskRunning] = useState(false)
+
+  // U19: semua driver yang bisa dipesan sedang jalan.
+  const live = useResource(booking ? 'booking-live:edit' : 'booking-live', (signal) => (booking ? Promise.resolve(null) : fetchDashboard(signal)))
+  const stateOf = new Map((live.state.status === 'ready' ? live.state.data?.drivers ?? [] : []).map((card) => [card.driver.id, card.state]))
+  const usable = drivers.filter((d) => d.linked && stateOf.get(d.id) !== 'cuti')
+  const allRunning = usable.length > 0 && usable.every((d) => stateOf.get(d.id) === 'sedang_jalan')
+  const [grabClosed, setGrabClosed] = useState(false)
+  const grabPath = api.grabContactPath
+  const grab = useResource(allRunning && grabPath ? `grab:${grabPath}` : 'grab:off', (signal) =>
+    allRunning && grabPath ? sessionRequest<{ configured: boolean; display_name: string | null }>(grabPath, { signal }) : Promise.resolve(null))
+  const grabInfo = grab.state.status === 'ready' ? grab.state.data : null
+
+  // Status dibaca ulang saat kirim. Gagal membaca tidak menghalangi: server tetap menolak jadwal bentrok.
+  const needsRunningConfirm = async (targets: BookingFormValues[]) => {
+    const todays = targets.filter((day) => day.start_date === today).map((day) => Number(day.driver_id))
+    if (todays.length === 0) return false
+    try {
+      const data = await fetchDashboard(new AbortController().signal)
+      return data.drivers.some((card) => card.state === 'sedang_jalan' && todays.includes(card.driver.id))
+    } catch {
+      return false
+    }
+  }
+
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const createCategory = async (name: string, apply: (id: string) => void) => {
@@ -234,8 +271,8 @@ export function BookingForm({
     ? dates.slice(0, MAX_BATCH_DAYS).map((date, i) => ({ ...values, ...(i === 0 ? {} : { ...EMPTY_DAY, ...extra[date] }), start_date: date, end_date: date, day_slots: [] }))
     : [values]
   const dayId = (index: number, field: keyof BookingFormValues) => (index === 0 ? id(field) : `${idBase}-d${index}-${field}`)
-  const setDay = <K extends keyof DayValues>(index: number, date: string, field: K, value: string) => {
-    if (index === 0) set(field, value)
+  const setDay = <K extends keyof DayValues>(index: number, date: string, field: K, value: DayValues[K]) => {
+    if (index === 0) set(field, value as BookingFormValues[K])
     else setExtra((c) => ({ ...c, [date]: { ...c[date], [field]: value } }))
   }
 
@@ -253,7 +290,7 @@ export function BookingForm({
   }
 
   // Beberapa tanggal: semua tersimpan atau tidak sama sekali. Galat server menunjuk items.<n>.<field>.
-  const submitBatch = async () => {
+  const submitBatch = async (confirmed: boolean) => {
     const now = formatClock(new Date().toISOString())
     const found = days.map((day) => validateBooking(day, today, true, now))
     const tooLong = dates!.length > MAX_BATCH_DAYS
@@ -265,18 +302,23 @@ export function BookingForm({
     if (bad >= 0) return focusFirst(found[bad], bad)
     setSaving(true)
     setFailed(false)
+    if (!confirmed && await needsRunningConfirm(days)) {
+      setSaving(false)
+      return setAskRunning(true)
+    }
     try {
       const saved = await api.createBatch(Number(values.requester_employee_id), days.map(batchItem))
       reset()
       onSaved(saved.items[0], saved.items.length)
     } catch (error) {
+      setWeekly(weeklyRejection(error))
       const detail = error instanceof ApiError && Array.isArray(error.details) ? (error.details as { field?: string }[])[0] : undefined
       const at = detail?.field?.match(/^items\.(\d+)(?:\.(\w+))?$/)
       if (!(error instanceof ApiError) || !at) {
         setFailed(true)
       } else {
         const index = Number(at[1])
-        const named = at[2] && DAY_FIELDS.includes(at[2]) && !(values.schedule_type === 'full_day' && at[2].endsWith('_time')) ? at[2] as keyof DayValues : null
+        const named = at[2] && DAY_FIELDS.includes(at[2]) && !(days[index]?.schedule_type === 'full_day' && at[2].endsWith('_time')) ? at[2] as keyof DayValues : null
         const mapped = serverFieldError(error.code)
         const fieldError: BookingFormErrors = mapped && Object.keys(mapped).some((k) => DAY_FIELDS.includes(k))
           ? mapped
@@ -289,10 +331,13 @@ export function BookingForm({
     }
   }
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (saving) return
-    if (dates) return submitBatch()
+    if (!saving) void send(false)
+  }
+
+  const send = async (confirmed: boolean) => {
+    if (dates) return submitBatch(confirmed)
     // Saat mengubah, tanggal lampau hanya ditolak bila tanggal mulai diganti (sama dengan server).
     const found = validateBooking(values, today, !original || values.start_date !== original.start_date || values.start_time !== original.start_time, formatClock(new Date().toISOString()))
     setErrors(found)
@@ -306,11 +351,13 @@ export function BookingForm({
         if (Object.keys(changes).length === 0) return onCancel?.()
         return onSaved(await api.update(booking.id, changes))
       }
+      if (!confirmed && await needsRunningConfirm([values])) return setAskRunning(true)
       const saved = await api.create(payload)
       reset()
       onSaved(saved)
     } catch (error) {
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
+      setWeekly(weeklyRejection(error))
       if (error instanceof ApiError && error.code === 'booking_overlap') {
         // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check (tidak untuk lintas hari).
         const found = overlapQuery && api.overlap ? await api.overlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[]) : []
@@ -362,10 +409,11 @@ export function BookingForm({
   const newPreview = (v: BookingFormValues) => {
     const p = bookingPayload(v)
     const full = v.schedule_type === 'full_day'
+    const dayHours = workHours?.date === v.start_date ? workHours : undefined
     return [
       `Driver: ${drivers.find((driver) => String(driver.id) === v.driver_id)?.name ?? '-'}`,
       `Hari: ${v.start_date ? dayRange(v) : '-'}`,
-      `Jam: ${full ? (workHours?.start ?? 'jam kerja') : v.start_time} sampai ${full ? (workHours?.end ?? 'selesai') : ('end_time' in p && p.end_time ? p.end_time : 'selesai')}`,
+      full && !dayHours ? 'Jam: jam kerja' : `Jam: ${full ? dayHours?.start : v.start_time} sampai ${full ? dayHours?.end : ('end_time' in p && p.end_time ? p.end_time : 'selesai')}`,
       `Pemesan: ${v.requester_name.trim()} (${division?.name ?? '-'})`,
       `Kategori Tujuan: ${categoryName(v.category_id)}`,
       `Tujuan: ${v.destination.trim()}`,
@@ -388,6 +436,24 @@ export function BookingForm({
     driverOptions.unshift({ value: String(booking.driver.id), label: booking.driver.name, detail: booking.driver.vehicle_type })
   }
 
+  function typeChoice(v: BookingFormValues, index: number) {
+    const closed = v.start_date === today && fullDayClosed
+    return (
+      <>
+        <fieldset className="choice-cards booking-form__type">
+          <legend className="field__label">Tipe Jadwal</legend>
+          {(['per_jam', 'full_day'] as const).map((type) => (
+            <label key={type} className={v.schedule_type === type ? 'is-selected' : ''}>
+              <input type="radio" name={`${idBase}-type-${index}`} checked={v.schedule_type === type} disabled={type === 'full_day' && closed} onChange={() => setDay(index, v.start_date, 'schedule_type', type)} />
+              {type === 'per_jam' ? 'Per Jam' : 'Full Day'}
+            </label>
+          ))}
+        </fieldset>
+        {closed && <p className="field__hint">Jam kerja hari ini sudah habis, jadi Full Day untuk hari ini tidak bisa dipilih.</p>}
+      </>
+    )
+  }
+
   // Isian satu tanggal: driver, jam, kategori, dan tujuan.
   function dayFields(v: BookingFormValues, index: number, errs: BookingFormErrors) {
     const date = v.start_date
@@ -396,7 +462,7 @@ export function BookingForm({
       id: fid(field), labelId: `${fid(field)}-label`, invalid: Boolean(errs[field]), describedBy: errs[field] ? `${fid(field)}-error` : undefined,
     })
     const err = (field: keyof BookingFormValues) => errs[field] ? <FieldError id={`${fid(field)}-error`}>{errs[field]!}</FieldError> : null
-    const put = (field: keyof DayValues) => (value: string) => setDay(index, date, field, value)
+    const put = (field: Exclude<keyof DayValues, 'schedule_type'>) => (value: string) => setDay(index, date, field, value)
     const categories = (currentOptions?.categories ?? []).map((item) => ({ value: String(item.id), label: item.name }))
     return (
       <>
@@ -503,16 +569,7 @@ export function BookingForm({
           {error('division_id')}
         </Field>
 
-        <fieldset className="choice-cards booking-form__type">
-          <legend className="field__label">Tipe Jadwal</legend>
-          {(['per_jam', 'full_day'] as const).map((type) => (
-            <label key={type} className={values.schedule_type === type ? 'is-selected' : ''}>
-              <input type="radio" name={`${idBase}-type`} checked={values.schedule_type === type} disabled={type === 'full_day' && fullDayClosed} onChange={() => set('schedule_type', type)} />
-              {type === 'per_jam' ? 'Per Jam' : 'Full Day'}
-            </label>
-          ))}
-        </fieldset>
-        {fullDayClosed && <p className="field__hint">Jam kerja hari ini sudah habis, jadi Full Day untuk hari ini tidak bisa dipilih.</p>}
+        {!dates && typeChoice(values, 0)}
 
         <Field label="Tanggal Mulai" htmlFor={id('start_date')}>
           <DateField {...customProps('start_date')} value={values.start_date} today={today} minDate={pastAllowed ? undefined : today} onChange={(v) => setValues((c) => withStartDate(c, v))} />
@@ -526,7 +583,7 @@ export function BookingForm({
           </Field>
         )}
 
-        {values.schedule_type === 'full_day' && (
+        {!dates && values.schedule_type === 'full_day' && (
           <p className="field__hint booking-form__workhours">{workHours ? `Jam kerja ${workHoursLabel(workHours)}. ` : ''}Full day memakai jam kerja tiap tanggal.</p>
         )}
 
@@ -536,6 +593,8 @@ export function BookingForm({
           <fieldset key={day.start_date} className="day-card">
             <legend className="day-card__title">{`${shortDay(day.start_date)} ${day.start_date.slice(0, 4)}`}</legend>
             {dayErrors[index]?.start_date && <FieldError id={dayId(index, 'start_date')}>{dayErrors[index].start_date!}</FieldError>}
+            {typeChoice(day, index)}
+            {day.schedule_type === 'full_day' && <p className="field__hint">Full Day memakai jam kerja tanggal ini.</p>}
             {dayFields(day, index, dayErrors[index] ?? {})}
           </fieldset>
         )) : dayFields(values, 0, errors)}
@@ -599,15 +658,44 @@ export function BookingForm({
       </form>
   )
 
+  // Di luar dialog Ubah: Esc pada pop up tidak boleh ikut menutup dialog di bawahnya.
+  const popups = (
+    <>
+      {weekly && (
+        <ConfirmDialog title="Pesanan Ditolak" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setWeekly(null)}>
+          <p>Driver {weekly.driver} sudah punya pesanan kategori "{weekly.category}" pada {formatLongDate(weekly.date)}. Kategori yang sama tidak bisa dipesan di hari lain pada minggu kerja itu.</p>
+          <p>{booking ? 'Perubahan tidak disimpan.' : 'Tidak ada pesanan yang dibuat.'} Pilih driver, kategori, atau tanggal lain.</p>
+        </ConfirmDialog>
+      )}
+      {askRunning && (
+        <ConfirmDialog title="Driver Sedang Jalan" cancelLabel="Belum" confirmLabel="Sudah" busy={false} error={null}
+          onCancel={() => setAskRunning(false)} onConfirm={() => { setAskRunning(false); void send(true) }}>
+          <p>Driver sedang dalam perjalanan, apakah Anda sudah konfirmasi ke driver?</p>
+        </ConfirmDialog>
+      )}
+      {allRunning && grabInfo && !grabClosed && (
+        <ConfirmDialog title="Semua Driver Sedang Jalan" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setGrabClosed(true)}
+          {...(grabInfo.configured ? { confirmLabel: `Chat ${grabInfo.display_name}`, confirmHref: `${grabPath}/chat` } : {})}>
+          <p>Mohon maaf semua driver saat ini sedang dalam perjalanan, silakan {grabInfo.configured ? `chat ${grabInfo.display_name}` : 'hubungi admin'} untuk permintaan kode Grab Bisnis.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  )
+
   if (!booking) {
     return (
+      <>
+      {popups}
       <section className="panel booking-form" aria-labelledby={`${idBase}-title`}>
         <h2 id={`${idBase}-title`} className="panel__title">Pesanan Baru</h2>
         {form}
       </section>
+      </>
     )
   }
   return (
+    <>
+    {popups}
     <EditDialog
       title="Ubah Pesanan"
       subtitle={`${shortDay(booking.start_at.slice(0, 10))} · ${booking.driver.name}`}
@@ -616,6 +704,7 @@ export function BookingForm({
     >
       {form}
     </EditDialog>
+    </>
   )
 }
 

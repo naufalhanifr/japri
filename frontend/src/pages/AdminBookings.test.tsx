@@ -21,6 +21,8 @@ function stubApi(routes: {
   create?: (body: unknown) => Response
   update?: () => Response
   status?: (path: string) => Response
+  running?: number[]
+  grab?: { configured: boolean; display_name: string | null }
 }) {
   const calls: URL[] = []
   const posts: unknown[] = []
@@ -43,6 +45,8 @@ function stubApi(routes: {
         posts.push(body)
         return (routes.create ?? (() => json({ booking: adminBooking(99), warnings: [], telegram: null }, 201)))(body)
       }
+      if (url.pathname.endsWith('/dashboard')) return json({ drivers: (routes.running ?? []).map((id) => ({ driver: { id }, state: 'sedang_jalan' })) })
+      if (url.pathname === '/api/admin/grab-contact') return json(routes.grab ?? { configured: false, display_name: null })
       if (url.pathname === '/api/admin/drivers') return json({ items: routes.drivers ?? [], summary: { running: 0, standby: 0, on_leave: 0 } })
       if (url.pathname === '/api/admin/divisions') return json({ items: [{ id: 1, name: 'Keuangan' }] })
       if (url.pathname === '/api/admin/employees') return json({ items: [{ id: 1, display_name: 'Sari', npp: '1001', division_id: 1, is_active: true }] })
@@ -235,13 +239,56 @@ describe('Form booking (S5)', () => {
     await choose('Kategori Tujuan', 'Rapat', days[1])
     await typeTime('Jam Mulai', '14:00', days[1])
     await typeLocation('Bandara Soetta', days[1])
+    expect(screen.getAllByRole('radio', { name: 'Full Day' })).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: 'Simpan 2 Pesanan' }))
     await waitFor(() => expect(calls.posts).toHaveLength(1))
     expect(calls.posts[0]).toMatchObject({
       requester_employee_id: 1,
-      items: [{ date: '2026-12-06', start_time: '13:00', destination: 'Bandara Halim' }, { date: '2026-12-07', start_time: '14:00', destination: 'Bandara Soetta' }],
+      items: [{ date: '2026-12-06', schedule_type: 'per_jam', start_time: '13:00', destination: 'Bandara Halim' }, { date: '2026-12-07', schedule_type: 'per_jam', start_time: '14:00', destination: 'Bandara Soetta' }],
     })
     expect(await within(days[1]).findByText(/lebih awal/)).toBeInTheDocument()
+  })
+
+  it('asks before booking a running driver today; Belum sends nothing, Sudah sends', async () => {
+    const calls = stubApi({ drivers: [budi, adminDriver(5, { name: 'Dedi' })], running: [1] })
+    renderAt()
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    expect(await screen.findByText('Driver sedang dalam perjalanan, apakah Anda sudah konfirmasi ke driver?')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Belum' }))
+    expect(calls.posts).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sudah' }))
+    await waitFor(() => expect(calls.posts).toHaveLength(1))
+  })
+
+  it('offers the Grab Bisnis contact when every bookable driver is running', async () => {
+    stubApi({ drivers: [budi, agus], running: [1], grab: { configured: true, display_name: 'Nadia' } })
+    renderAt()
+    const link = await screen.findByRole('link', { name: 'Chat Nadia' })
+    expect(link).toHaveAttribute('href', '/api/admin/grab-contact/chat')
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Semua Driver Sedang Jalan' })).getAllByRole('button', { name: 'Tutup' })[0])
+    expect(screen.queryByRole('link', { name: 'Chat Nadia' })).not.toBeInTheDocument()
+  })
+
+  it('names no contact when none is configured', async () => {
+    stubApi({ drivers: [budi], running: [1] })
+    renderAt()
+    expect(await screen.findByText(/silakan hubungi admin untuk permintaan kode Grab Bisnis/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Chat/ })).not.toBeInTheDocument()
+  })
+
+  it('pops up the weekly category rejection with driver, category, and date', async () => {
+    stubApi({
+      drivers: [budi],
+      create: () => json({ error: { code: 'weekly_category_limit', message: 'x', details: [{ field: 'category_id', driver_name: 'Budi Santoso', category_name: 'Rapat', date: '2026-12-08' }] } }, 409),
+    })
+    renderAt()
+    await fillForm()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    const popup = await screen.findByRole('dialog', { name: 'Pesanan Ditolak' })
+    expect(popup).toHaveTextContent('Budi Santoso')
+    expect(popup).toHaveTextContent('"Rapat" pada Selasa, 8 Desember 2026')
   })
 
   it('shows the server conflict when another admin saved the same time first', async () => {

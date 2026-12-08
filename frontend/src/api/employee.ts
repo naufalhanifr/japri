@@ -29,6 +29,7 @@ function ownBooking<T extends Partial<BookingBody>>(body: T) {
 }
 
 export const employeeBookingApi: BookingApi = {
+  grabContactPath: '/api/employee/grab-contact',
   categories: async (_divisionId, signal) => (await employeeRequest<{ items: Category[] }>('/destination-options/category', { signal })).items,
   create: (body) => employeeRequest('/bookings', { method: 'POST', body: ownBooking(body) }),
   // Pemesan dari sesi, jadi hanya items.

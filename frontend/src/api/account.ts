@@ -14,7 +14,9 @@ export async function loginAccount(identifier: string, password: string): Promis
   return { role: result.role, account: result.account } as Account
 }
 
-export async function updateAdminProfile(changes: { display_name?: string; email?: string }): Promise<AdminProfile> {
+export const fetchAdminProfile = async (signal?: AbortSignal) => (await sessionRequest<{ admin: AdminProfile }>('/api/admin/profile', { signal })).admin
+
+export async function updateAdminProfile(changes: { display_name?: string; email?: string; telegram_link?: string; is_grab_contact?: boolean }): Promise<AdminProfile> {
   return (await sessionRequest<{ admin: AdminProfile }>('/api/admin/profile', { method: 'PATCH', body: changes })).admin
 }
 

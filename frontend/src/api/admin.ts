@@ -182,6 +182,8 @@ export function changeBookingStatus(id: number, action: 'cancel' | 'complete'): 
 
 // Pintu API yang dipakai BookingForm: admin dan pegawai berbagi form yang sama, tetapi endpointnya berbeda.
 export interface BookingApi {
+  // Kontak Grab Bisnis (PRD 19.1 U19); `<path>/chat` mengalihkan ke Telegram.
+  grabContactPath?: string
   categories: (divisionId: string, signal: AbortSignal) => Promise<Category[]>
   create: (body: BookingBody) => Promise<BookingSaved>
   createBatch: (requesterEmployeeId: number, items: BatchItem[]) => Promise<{ items: BookingSaved[] }>
@@ -195,6 +197,7 @@ export interface BookingApi {
 }
 
 export const adminBookingApi: BookingApi = {
+  grabContactPath: '/api/admin/grab-contact',
   categories: async (divisionId, signal) => (await fetchCategories(Number(divisionId), signal)).items,
   create: createBooking,
   createBatch: createBookingBatch,

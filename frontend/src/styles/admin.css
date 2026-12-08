@@ -998,3 +998,7 @@
   .booking-table--driver td[data-label="Catatan"]::before { content: "Catatan: "; }
   .booking-table--driver td[data-label="Kategori Tujuan"] { order: 3; }
 }
+
+/* Satu kotak centang dengan label; tinggi cukup untuk sentuhan. */
+.check-row { display: flex; align-items: center; gap: var(--jp-space-2); min-height: var(--jp-size-control-mobile); cursor: pointer; }
+.check-row input { width: 18px; height: 18px; accent-color: var(--jp-ink); }
