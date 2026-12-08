@@ -146,18 +146,6 @@ it('books on behalf of the signed-in employee without sending requester or divis
   for (const key of ['division_id', 'requester_employee_id', 'requester_name', 'location_id']) expect(body).not.toHaveProperty(key)
 })
 
-it('lists the trips of today from the public dashboard', async () => {
-  stubApi((url) => url.pathname === '/api/public/dashboard' ? json({
-    generated_at: '2026-11-24T08:00:00+07:00', range: { start_date: '2026-11-24', end_date: '2026-11-24', includes_today: true },
-    summary: { running: 0, standby: 1, on_leave: 0, total_trips: 1 }, timeline: { start_date: '2026-11-24', end_date: '2026-11-24', items: [] },
-    drivers: [{ driver: { id: 1, name: 'Budi', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }, state: 'standby', open_bookings_count: 1, current: null, running_count: 0, next: null, trip_total: 1,
-      trips: [{ id: 5, driver: { id: 1, name: 'Budi', vehicle_type: 'Avanza', vehicle_plate: 'B 1 X' }, requester_name: 'Maya', division: 'SDM', destination: 'X', notes: null, schedule_type: 'per_jam', start_at: '2026-11-24T10:00:00+07:00', end_at: '2026-11-24T12:00:00+07:00', status: 'terjadwal', overdue: false }] }],
-  }) : null)
-  renderAt('/pegawai/booking')
-  expect(await screen.findByText('1 pesanan · jam paling akhir di atas')).toBeInTheDocument()
-  expect(screen.getByText('Maya')).toBeInTheDocument()
-})
-
 it('shows only own bookings in history with change and cancel on open ones', async () => {
   stubApi((url) => url.pathname === '/api/employee/bookings' ? json({
     items: [adminBooking(1, { status: 'terjadwal', requester_employee_id: 1 }), adminBooking(2, { status: 'selesai', requester_employee_id: 1 })], page: 1, page_size: 10, total: 2,

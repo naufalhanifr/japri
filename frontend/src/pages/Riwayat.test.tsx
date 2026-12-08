@@ -97,7 +97,7 @@ describe('Riwayat Booking', () => {
     expect(within(rows[1]).getByText('Sedang Jalan')).toBeInTheDocument()
     expect(within(rows[1]).getByText('09:00 - selesai')).toBeInTheDocument()
     expect(within(rows[2]).getByText('Dibatalkan').closest('td')).toHaveAttribute('title', 'Dibatalkan oleh driver. Alasan: Ban bocor')
-    expect(within(rows[2]).getByRole('button', { name: /^Ubah pesanan Budi Santoso/ })).toBeInTheDocument()
+    expect(within(rows[2]).queryByRole('button', { name: /^Ubah pesanan/ })).not.toBeInTheDocument()
     expect(within(rows[2]).getByRole('button', { name: /^Hapus pesanan Budi Santoso/ })).toBeInTheDocument()
     expect(within(rows[3]).getByText('Menunggu Konfirmasi')).toBeInTheDocument()
     expect(within(rows[0]).getAllByRole('button').map((b) => b.getAttribute('aria-label')?.split(' ')[0])).toEqual(['Detail', 'Ubah', 'Batalkan'])

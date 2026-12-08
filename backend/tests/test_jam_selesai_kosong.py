@@ -1,12 +1,17 @@
 """PRD 18 T3: jam selesai boleh kosong per hari pada pesanan lintas hari, dan butir SE gelombang 2 yang belum
 diverifikasi (bentrok dan batas mingguan jam per hari, nomor driver tidak ikut ekspor)."""
 
+import pytest
+
 from io import BytesIO
 
 from openpyxl import load_workbook
 
 from conftest import booking_body, hdr
 from test_admin_bot import setup  # noqa: F401
+
+
+pytestmark = pytest.mark.usefixtures("legacy_multi_day")
 
 
 def day(date, start, end=None):
@@ -28,22 +33,27 @@ def single(setup, date, start, end):
         driver["id"], division, start_date=date, end_date=date, start_time=start, end_time=end))
 
 
-def test_hari_tanpa_jam_selesai_tidak_memblokir_pesanan_lain(setup, conn):
+@pytest.mark.usefixtures("no_weekly_limit")
+def test_hari_tanpa_jam_selesai_memblokir_sampai_24_jam_itu_saja(setup, conn):
+    # PRD 19 U11: Sampai Selesai memblokir dari jam mulai sampai 24:00 WIB hari itu; hari lain tidak terpengaruh.
     made = multi(setup, [day("2026-12-14", "08:00", "10:00"), day("2026-12-15", "08:00"),
                          day("2026-12-16", "08:00", "10:00")])
     assert made.status_code == 201, made.text
     assert made.json()["booking"]["day_slots"][1]["end"] is None
-    assert single(setup, "2026-12-15", "14:00", "16:00").status_code == 201  # di hari tanpa jam selesai
-    assert single(setup, "2026-12-15", "08:30", "09:30").status_code == 201
-    clash = single(setup, "2026-12-16", "09:00", "11:00")  # hari lain tetap memblokir
+    clash = single(setup, "2026-12-15", "14:00", "16:00")  # di hari tanpa jam selesai: tetap bentrok
+    assert clash.status_code == 409 and clash.json()["error"]["code"] == "booking_overlap"
+    assert single(setup, "2026-12-15", "07:00", "08:00").status_code == 201  # berakhir tepat saat mulai: tidak bentrok
+    clash = single(setup, "2026-12-16", "09:00", "11:00")  # hari berikutnya memang bentrok
     assert clash.status_code == 409 and clash.json()["error"]["code"] == "booking_overlap"
 
 
-def test_pesanan_dengan_hari_terakhir_tanpa_jam_selesai_tetap_bentrok_di_hari_lain(setup):
+@pytest.mark.usefixtures("no_weekly_limit")
+def test_pesanan_dengan_hari_terakhir_tanpa_jam_selesai_bentrok_di_hari_lain_juga(setup):
     made = multi(setup, [day("2026-12-14", "08:00", "10:00"), day("2026-12-15", "08:00")])
     assert made.status_code == 201, made.text
     assert made.json()["booking"]["end_at"] is None
-    assert single(setup, "2026-12-15", "09:00", "11:00").status_code == 201
+    clash = single(setup, "2026-12-15", "09:00", "11:00")
+    assert clash.status_code == 409 and clash.json()["error"]["code"] == "booking_overlap"
     clash = single(setup, "2026-12-14", "09:00", "11:00")
     assert clash.status_code == 409 and clash.json()["error"]["code"] == "booking_overlap"
 

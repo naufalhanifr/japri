@@ -1,18 +1,19 @@
 import re
 
-from . import audit, telegram_link
+from . import audit, auth, telegram_link
 from .db import transaction
 from .errors import AppError
 from .timeutil import to_db, to_wib_iso
 
 _PHONE = re.compile(r"^\+?[0-9]{8,15}$")
 _ALIAS = re.compile(r"^[a-z0-9_]{1,32}$")
-RESERVED_ALIASES = ("oke", "selesai", "start", "help", "cancel")
+RESERVED_ALIASES = ("oke", "selesai", "start", "help", "cancel", "jadwal", "tolak")
 _AUDIT_FIELDS = ("name", "phone", "vehicle_type", "vehicle_plate", "is_active", "is_on_leave", "command_alias", "earliest_start_time")
 
 _SELECT = (
     "SELECT d.*, l.linked_at, l.telegram_name, l.telegram_username, "
-    "(SELECT COUNT(*) FROM booking b WHERE b.driver_id = d.id AND b.status = 'active') AS open_bookings_count "
+    "(SELECT COUNT(*) FROM booking b WHERE b.driver_id = d.id AND b.status = 'active') AS open_bookings_count, "
+    "EXISTS (SELECT 1 FROM driver_login g WHERE g.driver_id = d.id) AS has_login "
     "FROM driver d LEFT JOIN driver_telegram_link l ON l.driver_id = d.id"
 )
 
@@ -102,6 +103,7 @@ def _view(row, state):
             "username": row["telegram_username"],
         },
         "open_bookings_count": row["open_bookings_count"],
+        "has_login": bool(row["has_login"]),
         "created_at": to_wib_iso(row["created_at"]),
         "updated_at": to_wib_iso(row["updated_at"]),
     }
@@ -150,6 +152,7 @@ def list_all(conn, now, is_active=None, telegram_linked=None):
 
 def create(conn, actor, now, data):
     """Kembalikan (AdminDriver, warnings)."""
+    npp, password_hash = auth.prepare_driver_login(data.get("npp"), data.get("temporary_password"))
     phone = _clean_phone(data["phone"])
     plate = data["vehicle_plate"].strip().upper()
     with transaction(conn):
@@ -166,16 +169,20 @@ def create(conn, actor, now, data):
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (data["name"], phone, data["vehicle_type"], plate, alias, data.get("earliest_start_time"), stamp, stamp),
         )
-        row = conn.execute("SELECT * FROM driver WHERE id = ?", (cur.lastrowid,)).fetchone()
+        driver_id = cur.lastrowid
+        row = conn.execute("SELECT * FROM driver WHERE id = ?", (driver_id,)).fetchone()
         audit.write(
-            conn, actor=actor, entity_type="driver", entity_id=cur.lastrowid, action="create", now=now,
+            conn, actor=actor, entity_type="driver", entity_id=driver_id, action="create", now=now,
             after=_snapshot(row),
         )
-    return _load(conn, cur.lastrowid, now), warnings
+        auth.set_driver_login(conn, actor, now, driver_id, npp, password_hash)
+    return _load(conn, driver_id, now), warnings
 
 
 def update(conn, actor, now, driver_id, changes):
     """Kembalikan (AdminDriver, warnings). Tanpa perubahan nilai: tidak menulis apa pun dan tidak ada audit."""
+    changes = dict(changes)  # sandi tidak boleh ikut ke snapshot atau audit
+    npp, password_hash = auth.prepare_driver_login(changes.pop("npp", None), changes.pop("temporary_password", None))
     with transaction(conn):
         row = conn.execute("SELECT * FROM driver WHERE id = ?", (driver_id,)).fetchone()
         if row is None:
@@ -192,6 +199,9 @@ def update(conn, actor, now, driver_id, changes):
             if after["command_alias"] != before["command_alias"] and _alias_taken(conn, after["command_alias"], driver_id):
                 raise _invalid("command_alias", "alias_taken", "Kode perintah sudah dipakai driver lain.")
         warnings = []
+        auth.set_driver_login(conn, actor, now, driver_id, npp, password_hash)
+        if before["is_active"] and not after["is_active"]:
+            conn.execute("DELETE FROM driver_session WHERE driver_id = ?", (driver_id,))
         if after != before:
             if after["vehicle_plate"] != before["vehicle_plate"]:
                 warnings += _plate_warnings(conn, after["vehicle_plate"], driver_id)

@@ -8,6 +8,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  confirmHref,
   busyLabel = 'Memproses...',
   cancelLabel = 'Batal',
   tone = 'primary',
@@ -20,6 +21,8 @@ export function ConfirmDialog({
   children: ReactNode
   // Tanpa onConfirm, dialog hanya berisi pesan dan satu tombol tutup (S7 Sudah Selesai, Sudah Dibatalkan).
   confirmLabel?: string
+  // Aksi utama berupa tautan tab baru (mis. membuka chat Telegram).
+  confirmHref?: string
   busyLabel?: string
   cancelLabel?: string
   tone?: 'primary' | 'danger'
@@ -65,6 +68,7 @@ export function ConfirmDialog({
         {error && <Banner tone="danger" title="Belum Berhasil">{error}</Banner>}
         <div className="detail__actions confirm-dialog__actions">
           <Button onClick={cancel} disabled={busy} autoFocus>{cancelLabel}</Button>
+          {confirmHref && <a className={`btn btn--${tone}`} href={confirmHref} target="_blank" rel="noopener noreferrer">{confirmLabel}</a>}
           {onConfirm && (
             <Button variant={tone} onClick={onConfirm} disabled={busy} aria-busy={busy}>
               {busy ? (

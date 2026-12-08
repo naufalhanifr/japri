@@ -114,6 +114,7 @@ def view(row, now):
         "division_id": row["division_id"],
         "destination": row["destination"],
         "category_id": row["category_id"],
+        "category_name": row["category_name"],
         "location_id": row["location_id"],
         "notes": row["notes"],
         "schedule_type": row["schedule_type"],
@@ -238,10 +239,15 @@ def _check_not_past(start_at, now, schedule_type="per_jam"):
     # Berlaku sampai ke jam: mulai hari ini yang sudah lewat juga ditolak (ARD 32 M6).
     # Full day hari ini tetap boleh walau 07:30 sudah lewat: hanya tanggal sebelum hari ini yang ditolak.
     if schedule_type == "full_day":
-        past = wib_date(from_db(start_at)) < wib_date(now)
-    else:
-        past = start_at < to_db(now)
-    if past:
+        day, today = wib_date(from_db(start_at)), wib_date(now)
+        if day < today:
+            raise _bad_request("start_in_past", "Waktu mulai tidak boleh sudah lewat.", "start_date")
+        # PRD 19 U11: Full Day hari ini ditutup setelah jam kerja habis (16:30, Jumat 17:00).
+        if day == today and now.astimezone(WIB).time() >= work_hours(today)[1]:
+            raise _bad_request("full_day_closed", "Jam kerja hari ini sudah habis, pesanan Full Day tidak bisa dibuat.",
+                               "start_date")
+        return
+    if start_at < to_db(now):
         raise _bad_request("start_in_past", "Waktu mulai tidak boleh sudah lewat.", "start_date")
 
 
@@ -268,33 +274,50 @@ def _check_driver_start(conn, driver_id, start_at):
         raise _bad_request("driver_start_too_early", "Jam mulai lebih awal dari jam tersedia driver.", "start_time")
 
 
-def _work_weeks(start_at, end_at, segments=None):
-    """Senin dari tiap minggu yang punya hari kerja dalam rentang pesanan. Dengan segmen, hanya hari yang dipesan
-    dihitung, termasuk hari tanpa jam selesai (PRD 18 T3)."""
+def _week(day):
+    return day - timedelta(days=day.weekday())
+
+
+def _work_days(start_at, end_at, segments=None):
+    """Hari kerja yang dipesan. Dengan segmen, hanya hari yang dipesan, termasuk hari tanpa jam selesai (PRD 18 T3)."""
     if segments:
         days = [wib_date(from_db(s)) for s, _ in segments]
     else:
         first = wib_date(from_db(start_at))
         last = wib_date(from_db(end_at) - timedelta(seconds=1)) if end_at else first
-        days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
-    return {d - timedelta(days=d.weekday()) for d in days if d.weekday() < 5}
+        days = _each_day(first, last)
+    return {d for d in days if d.weekday() < 5}
 
 
-def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None, segments=None):
+def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None, segments=None,
+                             pending_locks=True):
+    """Kategori + driver sama boleh berulang di tanggal yang sama, ditolak di tanggal lain minggu itu (PRD 19 U7).
+
+    `pending_locks=False` dipakai saat /oke: dari dua pesanan pending lama yang bertentangan, yang pertama diterima.
+    """
     if category_id is None:
         return
-    weeks = _work_weeks(start_at, end_at, segments)
-    if not weeks:
+    days = _work_days(start_at, end_at, segments)
+    if not days:
         return
+    statuses = "'pending', 'active', 'completed'" if pending_locks else "'active', 'completed'"
     rows = conn.execute(
         "SELECT id, start_at, end_at FROM booking WHERE driver_id = ? AND division_id = ? AND category_id = ? "
-        "AND status IN ('active', 'completed') AND deleted_at IS NULL AND id IS NOT ? ORDER BY start_at, id",
+        f"AND status IN ({statuses}) AND deleted_at IS NULL AND id IS NOT ? ORDER BY start_at, id",
         (driver_id, division_id, category_id, exclude_id),
     ).fetchall()
     for row in rows:
-        if weeks & _work_weeks(row["start_at"], row["end_at"], segments_of(conn, row["id"])):
-            raise AppError(409, "weekly_category_limit", "Driver sudah menerima kategori tujuan ini pada minggu kerja yang sama.",
-                           [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"]}])
+        theirs = _work_days(row["start_at"], row["end_at"], segments_of(conn, row["id"]))
+        clash = sorted(e for d in days for e in theirs if d != e and _week(d) == _week(e))
+        if clash:
+            # Untuk pop up FE: hanya nama driver, kategori, dan tanggal; tanpa pemesan atau tujuan.
+            names = conn.execute("SELECT (SELECT name FROM driver WHERE id = ?), "
+                                 "(SELECT name FROM destination_category WHERE id = ?)", (driver_id, category_id)).fetchone()
+            raise AppError(
+                409, "weekly_category_limit",
+                "Driver sudah punya pesanan dengan kategori tujuan ini pada tanggal lain di minggu kerja yang sama.",
+                [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"],
+                  "driver_name": names[0], "category_name": names[1], "date": clash[0].isoformat()}])
 
 
 def segments_of(conn, booking_id):
@@ -311,12 +334,18 @@ def _store_segments(conn, booking_id, segments):
                          [(booking_id, s, e) for s, e in segments])
 
 
+def _span_end(start_at, end_at):
+    """Jam selesai kosong (Sampai Selesai) berlaku sampai 24:00 WIB hari mulainya (PRD 19 U11)."""
+    if end_at:
+        return end_at
+    day = wib_date(from_db(start_at)) + timedelta(days=1)
+    return to_db(datetime.combine(day, time(0), tzinfo=WIB))
+
+
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None, segments=None):
-    """Hari tanpa jam selesai tidak memblokir atau diperiksa bentroknya (PRD 18 T3). Pesanan lintas hari hanya bentrok
-    pada jam hari yang sama (segmen), bukan pada seluruh rentang."""
-    mine = [(s, e) for s, e in segments or [(start_at, end_at)] if e]
-    if not mine:
-        return []
+    """Pesanan lintas hari hanya bentrok pada jam hari yang sama (segmen), bukan pada seluruh rentang. Jam selesai
+    kosong memblokir sampai 24:00 WIB, dua arah (PRD 19 U11)."""
+    mine = [(s, _span_end(s, e)) for s, e in segments or [(start_at, end_at)]]
     rows = conn.execute(
         _SELECT + " WHERE b.driver_id = ? AND b.status IN ('active', 'pending') AND b.start_at < ? "
         "AND (b.end_at IS NULL OR b.end_at > ?) AND b.id IS NOT ? ORDER BY b.start_at, b.id",
@@ -324,7 +353,7 @@ def overlapping(conn, driver_id, start_at, end_at, exclude_id=None, segments=Non
     ).fetchall()
     out = []
     for row in rows:
-        theirs = [(s, e) for s, e in segments_of(conn, row["id"]) or [(row["start_at"], row["end_at"])] if e]
+        theirs = [(s, _span_end(s, e)) for s, e in segments_of(conn, row["id"]) or [(row["start_at"], row["end_at"])]]
         if any(s < te and e > ts for s, e in mine for ts, te in theirs):
             out.append(row)
     return out
@@ -350,6 +379,14 @@ def _get(conn, booking_id):
     if row is None:
         raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
     return row
+
+
+def upcoming_for_driver(conn, driver_id, now):
+    """Pesanan hari ini dan mendatang yang masih terbuka, terdekat dulu (bot /jadwal, PRD 19 U16)."""
+    today = to_db(wib_day_range_utc(wib_date(now))[0])
+    return conn.execute(
+        _SELECT + " WHERE b.driver_id = ? AND b.status IN ('pending', 'active') AND b.deleted_at IS NULL "
+        "AND " + EFFECTIVE_END + " > ? ORDER BY b.start_at, b.id", (driver_id, today)).fetchall()
 
 
 def running_for_driver(conn, driver_id, now):
@@ -400,51 +437,103 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size,
     return {"items": [view(r, now) for r in rows], "page": page, "page_size": page_size, "total": total}
 
 
-def create(conn, actor, now, notifier, data, *, status="pending", source="web"):
-    """Pesanan baru selalu menunggu /oke driver di chat privat (ADR-010). Respons: pesanan, warnings (kosong), telegram."""
+def reject_multi_day(segments):
+    """PRD 19 U6: pesanan baru satu tanggal; lintas hari hanya data lama."""
+    if segments:
+        raise _invalid("multi_day_replaced", "Pesanan lebih dari satu hari dibuat per tanggal.", "end_date")
+
+
+def _prepare(now, data):
     start_at, end_at, segments = schedule(
         data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"],
         data.get("day_slots"),
     )
     _check_not_past(start_at, now, data["schedule_type"])
+    reject_multi_day(segments)
+    return start_at, end_at, segments
+
+
+def _insert(conn, actor, now, notifier, data, when, status, source):
+    """Cek dan simpan satu pesanan. Pemanggil membuka transaksi."""
+    start_at, end_at, segments = when
+    _require_bookable_driver(conn, data["driver_id"])
+    _check_driver_start(conn, data["driver_id"], start_at)
+    divisions.require_active(conn, data["division_id"])
+    destination_catalog.require_same_division(conn, "category", data.get("category_id"), data["division_id"])
+    location_name = destination_catalog.require_same_division(conn, "location", data.get("location_id"), data["division_id"])
+    if location_name:
+        data = {**data, "destination": location_name}
+    _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at, end_at,
+                             segments=segments)
+    _reject_overlap(conn, data["driver_id"], start_at, end_at, segments=segments)
+    stamp = to_db(now)
+    cur = conn.execute(
+        "INSERT INTO booking (driver_id, requester_name, requester_employee_id, division_id, destination, category_id, location_id, notes, schedule_type, "
+        "start_at, end_at, status, source, created_by_admin_id, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            data["driver_id"], data["requester_name"], data.get("requester_employee_id"), data["division_id"], data["destination"],
+            data.get("category_id"), data.get("location_id"),
+            data.get("notes"), data["schedule_type"], start_at, end_at, status, source, actor.admin_id, stamp,
+            stamp,
+        ),
+    )
+    booking_id = cur.lastrowid
+    _store_segments(conn, booking_id, segments)
+    row = _get(conn, booking_id)
+    audit.write(
+        conn, actor=actor, entity_type="booking", entity_id=booking_id, action="create", now=now,
+        after=_snapshot(row),
+    )
+    telegram = notifier.enqueue(
+        conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=data["driver_id"], now=now
+    )
+    if source == "web":
+        notifier.enqueue(conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"],
+                         now=now, to_group=True)
+    return booking_id, telegram
+
+
+def create(conn, actor, now, notifier, data, *, status="pending", source="web"):
+    """Pesanan baru selalu menunggu /oke driver di chat privat (ADR-010). Respons: pesanan, warnings (kosong), telegram."""
+    when = _prepare(now, data)
     with transaction(conn):
-        _require_bookable_driver(conn, data["driver_id"])
-        _check_driver_start(conn, data["driver_id"], start_at)
-        divisions.require_active(conn, data["division_id"])
-        destination_catalog.require_same_division(conn, "category", data.get("category_id"), data["division_id"])
-        location_name = destination_catalog.require_same_division(conn, "location", data.get("location_id"), data["division_id"])
-        if location_name:
-            data = {**data, "destination": location_name}
-        _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at, end_at,
-                                 segments=segments)
-        _reject_overlap(conn, data["driver_id"], start_at, end_at, segments=segments)
-        stamp = to_db(now)
-        cur = conn.execute(
-            "INSERT INTO booking (driver_id, requester_name, requester_employee_id, division_id, destination, category_id, location_id, notes, schedule_type, "
-            "start_at, end_at, status, source, created_by_admin_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                data["driver_id"], data["requester_name"], data.get("requester_employee_id"), data["division_id"], data["destination"],
-                data.get("category_id"), data.get("location_id"),
-                data.get("notes"), data["schedule_type"], start_at, end_at, status, source, actor.admin_id, stamp,
-                stamp,
-            ),
-        )
-        booking_id = cur.lastrowid
-        _store_segments(conn, booking_id, segments)
-        row = _get(conn, booking_id)
-        audit.write(
-            conn, actor=actor, entity_type="booking", entity_id=booking_id, action="create", now=now,
-            after=_snapshot(row),
-        )
-        telegram = notifier.enqueue(
-            conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=data["driver_id"], now=now
-        )
-        if source == "web":
-            notifier.enqueue(conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"],
-                             now=now, to_group=True)
+        booking_id, telegram = _insert(conn, actor, now, notifier, data, when, status, source)
         row = _get(conn, booking_id)
     return {"booking": view(row, now), "warnings": [], "telegram": telegram}
+
+
+def _item_error(index, exc):
+    details = [{**d, "field": f"items.{index}.{d.get('field')}"} for d in exc.details] or [
+        {"field": f"items.{index}", "reason": exc.code}]
+    return AppError(exc.status, exc.code, exc.message, details, exc.headers)
+
+
+def create_batch(conn, actor, now, notifier, common, items, *, source="web"):
+    """PRD 19 U6: satu pesanan per tanggal, semua tersimpan atau tidak sama sekali. `field` galat: items.<n>.<nama>."""
+    if len({item["date"] for item in items}) != len(items):
+        raise _invalid("duplicate_date", "Tiap tanggal cukup diisi sekali.", "items")
+    prepared = []
+    for index, item in enumerate(items):
+        day = item["date"]
+        data = {**common, **item, "start_date": day, "end_date": day if item.get("end_time") else None}
+        try:
+            prepared.append((data, _prepare(now, data)))
+        except AppError as exc:
+            raise _item_error(index, exc) from None
+    made = []
+    with transaction(conn):
+        for index, (data, when) in enumerate(prepared):
+            try:
+                made.append(_insert(conn, actor, now, notifier, data, when, "pending", source))
+            except AppError as exc:
+                batch_ids = {booking_id for booking_id, _ in made}
+                for detail in exc.details:  # bentrok dengan isian lain: id-nya ikut dibatalkan, jangan dikirim
+                    if detail.get("booking_id") in batch_ids:
+                        del detail["booking_id"]
+                raise _item_error(index, exc) from None
+        rows = [(_get(conn, booking_id), telegram) for booking_id, telegram in made]
+    return [{"booking": view(row, now), "warnings": [], "telegram": telegram} for row, telegram in rows]
 
 
 def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=None):
@@ -485,7 +574,11 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
                 end_time = changes.get("end_time", None if full else (cur_end.time() if cur_end else None))
             after["start_at"], after["end_at"], segments_new = schedule(
                 start_date, start_time, end_date, end_time, after["schedule_type"], changes.get("day_slots"))
-        seg_changed = segments_new != segments_of(conn, booking_id)
+        old_segments = segments_of(conn, booking_id)
+        seg_changed = segments_new != old_segments
+        was_multi = old_segments or (cur_end and wib_date(cur_end - timedelta(seconds=1)) != cur_start.date())
+        if seg_changed and segments_new and not was_multi:
+            raise _invalid("multi_day_replaced", "Pesanan lebih dari satu hari dibuat per tanggal.", "end_date")
         telegram = None
         if after != before or seg_changed:
             if after["division_id"] != before["division_id"]:
@@ -510,7 +603,10 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             moved = seg_changed or any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
             if driver_changed or after["start_at"] != before["start_at"]:
                 _check_driver_start(conn, after["driver_id"], after["start_at"])
-            if any(after[k] != before[k] for k in ("driver_id", "division_id", "category_id", "start_at", "end_at")):
+            # Ganti jam di tanggal yang sama tidak dicek, agar data lama yang sudah bertentangan masih bisa diubah.
+            if any(after[k] != before[k] for k in ("driver_id", "division_id", "category_id")) or \
+                    _work_days(after["start_at"], after["end_at"], segments_new) != \
+                    _work_days(before["start_at"], before["end_at"], old_segments):
                 _reject_weekly_duplicate(conn, after["driver_id"], after["division_id"], after["category_id"],
                                          after["start_at"], after["end_at"], booking_id, segments_new)
             # booking selesai tidak ikut dihitung bentrok, jadi memindahnya juga tidak dicek
@@ -552,7 +648,7 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
 
 
 def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=None, owner_employee_id=None,
-           tell_group=False):
+           tell_group=False, only_pending=False):
     """Admin membatalkan booking pending atau active. Driver (ADR-012) hanya yang pending atau Terjadwal miliknya,
     dengan alasan. Update bersyarat: pembatalan driver dan admin yang berbalapan, satu yang berhasil."""
     by_driver = actor.type == "driver"
@@ -564,6 +660,8 @@ def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "completed":
             raise AppError(409, "booking_completed", "Pesanan yang sudah selesai tidak bisa dibatalkan.")
+        if only_pending and row["status"] != "pending":
+            raise AppError(409, "booking_not_pending", "Pesanan ini sudah tidak menunggu konfirmasi.")
         stamp = to_db(now)
         if by_driver and row["status"] == "active" and row["start_at"] <= stamp:
             raise AppError(409, "booking_running", "Pesanan yang sedang berjalan tidak bisa dibatalkan driver.")
@@ -634,7 +732,7 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
         if row["status"] == "pending":
             segments = segments_of(conn, booking_id)
             _reject_weekly_duplicate(conn, row["driver_id"], row["division_id"], row["category_id"], row["start_at"],
-                                     row["end_at"], booking_id, segments)
+                                     row["end_at"], booking_id, segments, pending_locks=False)
             _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id, segments)
         stamp = to_db(now)
         cur = conn.execute(
@@ -655,7 +753,7 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
     return view(after, now)
 
 
-# Riwayat yang diisi dan diubah admin (PRD 16 R9): tanpa Telegram, tanpa cek bentrok atau batas mingguan karena
+# Riwayat yang diisi admin (PRD 16 R9; tidak bisa diubah, PRD 19 U13): tanpa Telegram, tanpa cek bentrok atau batas mingguan karena
 # mencatat kejadian yang sudah lewat.
 _HISTORY_STATUS = {"selesai": "completed", "dibatalkan": "cancelled"}
 
@@ -691,12 +789,6 @@ def _history_span(data, now, day_slots=None):
     if end_at is not None and end_at > to_db(now):
         raise _bad_request("end_in_future", "Riwayat hanya untuk perjalanan yang sudah berakhir.", "end_date")
     return start_at, end_at, segments
-
-
-def _minutes(start_at, end_at, segments):
-    """Perbandingan sampai menit: form mengirim ulang jadwal apa adanya dan detik tidak boleh dianggap perubahan."""
-    spans = segments or [(start_at, end_at)]
-    return [(s[:16], e[:16] if e else None) for s, e in spans]
 
 
 def _history_refs(conn, values, before=None):
@@ -749,53 +841,8 @@ def _get_history(conn, booking_id):
 
 
 def history_update(conn, actor, now, booking_id, changes):
-    with transaction(conn):
-        row = _get_history(conn, booking_id)
-        if row["requester_employee_id"] is not None and "requester_employee_id" not in changes:
-            if "requester_name" in changes or "division_id" in changes:
-                raise AppError(422, "employee_invalid", "Pilih pegawai pemesan untuk mengubah divisi atau nama.")
-        before = _snapshot(row)
-        values = dict(before)
-        values.update({k: changes[k] for k in _EDITABLE + ("requester_employee_id", "cancel_reason") if k in changes})
-        status = changes.get("status", "selesai" if row["status"] == "completed" else "dibatalkan")
-        moved, new_segments = False, None
-        start = from_db(row["start_at"]).astimezone(WIB)
-        end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
-        if any(k in changes for k in ("start_date", "start_time", "end_date", "end_time", "schedule_type", "day_slots")) and \
-                not _schedule_unchanged(changes, start, end, before["schedule_type"], values["schedule_type"]):
-            full = values["schedule_type"] == "full_day"
-            data = {
-                "status": status,
-                "start_date": changes.get("start_date", start.date()),
-                "start_time": changes.get("start_time", None if full else start.time()),
-                "end_date": changes.get("end_date", end.date() if end else None),
-                "end_time": changes.get("end_time", None if full or not end else end.time()),
-                "schedule_type": values["schedule_type"]}
-            if data["end_date"] is not None and data["end_date"] != data["start_date"]:
-                data["start_time"], data["end_time"] = changes.get("start_time"), changes.get("end_time")
-            new_start, new_end, new_segments = _history_span(data, now, changes.get("day_slots"))
-            # Form mengirim ulang jadwal apa adanya; hanya jadwal yang benar-benar berubah (sampai menit) yang boleh
-            # menimpa completed_at, dan hanya itu yang dicek end_in_future.
-            moved = values["schedule_type"] != before["schedule_type"] or _minutes(new_start, new_end, new_segments) != \
-                _minutes(row["start_at"], row["end_at"], segments_of(conn, booking_id))
-            if moved:
-                values["start_at"], values["end_at"] = new_start, new_end
-        _history_refs(conn, values, before)
-        _require_ends(status, (new_segments if moved else segments_of(conn, booking_id)) or [(values["start_at"], values["end_at"])])
-        if moved or _HISTORY_STATUS[status] != before["status"]:
-            _closed(values, status, values["end_at"])
-        if values["status"] == "completed":
-            values["cancel_reason"] = None
-        if values != before or moved:
-            conn.execute(
-                f"UPDATE booking SET {', '.join(k + ' = ?' for k in _AUDIT_FIELDS)}, updated_at = ? WHERE id = ?",
-                [*(values[k] for k in _AUDIT_FIELDS), to_db(now), booking_id])
-            if moved:
-                _store_segments(conn, booking_id, new_segments)
-            audit.write(conn, actor=actor, entity_type="booking", entity_id=booking_id, action="update", now=now,
-                        before=before, after=values)
-        row = _get(conn, booking_id)
-    return view(row, now)
+    """PRD 19 U13: pesanan Selesai atau Dibatalkan tidak bisa diubah. Admin hanya melihat dan menghapusnya."""
+    raise AppError(409, "booking_closed", "Pesanan Selesai atau Dibatalkan tidak bisa diubah.")
 
 
 def history_delete(conn, actor, now, booking_id):

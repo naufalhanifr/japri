@@ -109,6 +109,24 @@ def require_employee(
     return session
 
 
+def require_driver(request: Request, conn=Depends(get_conn), settings=Depends(get_settings), now=Depends(get_now)):
+    token = request.cookies.get(auth.COOKIE_NAME)
+    if not token:
+        raise AppError(401, "unauthenticated", "Silakan login terlebih dahulu.")
+    session = auth.load_driver_session(conn, token, now, settings)
+    if request.method not in _SAFE_METHODS and not hmac.compare_digest(
+            request.headers.get("x-csrf-token", "").encode(), session.csrf_token.encode()):
+        raise AppError(403, "csrf_invalid", "Permintaan ditolak karena token keamanan tidak valid.")
+    auth.touch_driver_session(conn, session.token_hash, now)
+    return session
+
+
+def require_driver_ready(session=Depends(require_driver)):
+    if session.driver.must_change_password:
+        raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")
+    return session
+
+
 def require_employee_ready(session=Depends(require_employee)):
     if session.admin.must_change_password:
         raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")

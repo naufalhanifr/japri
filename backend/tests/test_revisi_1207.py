@@ -104,6 +104,7 @@ def test_deleted_employee_frees_npp_and_new_owner_can_log_in(setup, conn):
     assert login.status_code == 200 and login.json()["employee"]["id"] == r.json()["id"]
 
 
+@pytest.mark.usefixtures("legacy_multi_day")
 def test_weekly_limit_counts_every_week_a_multi_day_booking_touches(setup, conn):
     (client, csrf), driver, division_id = setup
     link_admin(conn)
@@ -147,13 +148,13 @@ def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn)
 
     changed = client.patch(f"/api/admin/history/{booking}", headers=h,
                            json={"status": "dibatalkan", "cancel_reason": "salah catat"})
-    assert changed.json()["status"] == "dibatalkan" and changed.json()["completed_at"] is None
+    assert changed.status_code == 409 and changed.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
     assert client.delete(f"/api/admin/history/{booking}", headers=h).status_code == 204
     assert client.get(f"/api/admin/bookings/{booking}").status_code == 404
     assert client.get("/api/public/history").json()["total"] == 0
     assert client.delete(f"/api/admin/history/{booking}", headers=h).status_code == 404
     assert [r[0] for r in conn.execute("SELECT action FROM audit_log WHERE entity_type = 'booking' ORDER BY id")] == [
-        "create", "update", "delete"]
+        "create", "delete"]
     assert conn.execute("SELECT COUNT(*) FROM telegram_message").fetchone()[0] == 0
 
     open_booking = book(setup)
@@ -173,43 +174,11 @@ def patch(setup, booking_id, **changes):
     return client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf), json=changes)
 
 
-def test_history_patch_never_keeps_cancel_reason_on_completed(setup, conn):
-    booking = past(setup)["id"]
-    r = patch(setup, booking, cancel_reason="tidak boleh")
-    assert r.status_code == 200 and r.json()["cancel_reason"] is None
-
-
-def test_history_patch_keeps_old_requester_when_employee_unchanged_even_if_gone(setup, conn):
+def test_history_patch_ditolak_untuk_pesanan_tertutup(setup, conn):
     made = past(setup)
-    employee = made["requester_employee_id"]
-    conn.execute("UPDATE admin SET is_active = 0, deleted_at = 'x', display_name = 'Nama Lain' WHERE id = ?", (employee,))
-    r = patch(setup, made["id"], requester_employee_id=employee, category_id=made["category_id"], destination="Baru")
-    assert r.status_code == 200, r.text
-    for key in ("requester_name", "division_id", "category_id", "requester_employee_id"):
-        assert r.json()[key] == made[key], key
-
-
-def test_history_patch_resending_schedule_keeps_actual_completion(setup, conn):
-    made = past(setup)
-    conn.execute("UPDATE booking SET completed_at = '2026-11-02T01:15:42Z' WHERE id = ?", (made["id"],))
-    r = patch(setup, made["id"], schedule_type="per_jam", start_date="2026-10-31", end_date="2026-11-02",
-              day_slots=slots("2026-10-31", "2026-11-01", "2026-11-02"), destination="Baru")
-    assert r.json()["completed_at"] == "2026-11-02T08:15:42+07:00"
-
-
-def test_history_patch_accepts_multi_day_end_date_per_jam_and_full_day(setup, conn):
-    booking = past(setup)["id"]
-    r = patch(setup, booking, end_date="2026-11-05",
-              day_slots=slots("2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"))
-    assert r.status_code == 200 and r.json()["end_at"] == "2026-11-05T10:00:00+07:00", r.text
-    r = patch(setup, booking, schedule_type="full_day", start_date="2026-11-02", end_date="2026-11-06")
-    assert r.status_code == 200, r.text
-    assert (r.json()["start_at"], r.json()["end_at"], r.json()["completed_at"]) == (
-        "2026-11-02T07:30:00+07:00", "2026-11-06T17:00:00+07:00", "2026-11-06T17:00:00+07:00")
-    r = patch(setup, booking, end_date="2026-11-13")
-    assert r.json()["end_at"] == "2026-11-13T17:00:00+07:00", r.text
-    r = patch(setup, booking, end_date="2026-12-30")
-    assert r.status_code == 422 and r.json()["error"]["code"] == "end_in_future"
+    r = patch(setup, made["id"], cancel_reason="tidak boleh", destination="Baru")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
+    assert conn.execute("SELECT destination FROM booking WHERE id = ?", (made["id"],)).fetchone()[0] == made["destination"]
 
 
 def test_public_timeline_follows_actual_end(setup, tclient, conn, clock):

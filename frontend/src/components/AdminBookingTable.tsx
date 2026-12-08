@@ -4,12 +4,10 @@ import { formatShortDate, wibParts } from '../lib/date'
 import { HISTORY_STATUS_LABEL } from '../lib/historyQuery'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
-import { StatusBadge, type StatusKind } from './StatusBadge'
+import { StatusBadge } from './StatusBadge'
+import { Truncate } from './Truncate'
 
 const ACTION_ICONS: Record<HistoryAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check', delete: 'trash' }
-
-// Satu lencana per baris: "Melewati Jam Selesai" menggantikan "Sedang Jalan" (D6).
-const statusKind = (booking: AdminBooking): StatusKind => (booking.status === 'berjalan' && booking.overdue ? 'overdue' : booking.status)
 
 // Tabel booking admin untuk Jadwal Hari Ini dan Riwayat Booking: satu nilai per sel, tanpa teks bertumpuk (ARD 32 D2, D4, D6).
 // `history` menambah kolom Tanggal dan memakai istilah status Riwayat (Booking, Sedang Jalan).
@@ -37,31 +35,31 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
         <thead>
           <tr>
             <th scope="col" className="col-no">No</th>
-            {history && <th scope="col">Tanggal</th>}
-            <th scope="col">Jam</th>
+            {history && <th scope="col" className="col-date">Tanggal</th>}
+            <th scope="col" className="col-time">Jam</th>
             <th scope="col">Driver</th>
             <th scope="col">Pemesan</th>
             <th scope="col">Kategori Tujuan</th>
-            <th scope="col" className="col-grow">Tujuan</th>
-            <th scope="col">Status</th>
+            <th scope="col">Tujuan</th>
+            <th scope="col" className="col-status">Status</th>
             <th scope="col" className="col-aksi">Aksi</th>
           </tr>
         </thead>
         <tbody>
           {bookings.map((booking, index) => {
             const actions = actionsFor(booking)
-            const kind = statusKind(booking)
+            const kind = booking.status
             const date = wibParts(booking.start_at).date
             const cancelled = cancelNote(booking)
             return (
-              <tr key={booking.id} className={kind === 'overdue' ? 'is-overdue' : undefined}>
+              <tr key={booking.id}>
                 <td data-label="No" className="col-no">{index + 1}</td>
                 {history && <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>}
-                <td data-label="Jam" className="booking-table__time">{bookingTimeRange(booking)}</td>
-                <td data-label="Driver">{booking.driver.name}</td>
-                <td data-label="Pemesan">{booking.requester_name}</td>
-                <td data-label="Kategori Tujuan">{(booking.category_id != null && categories.get(booking.category_id)) || '-'}</td>
-                <td data-label="Tujuan" className="col-grow">{booking.destination}</td>
+                <td data-label="Jam" className="booking-table__time"><Truncate text={bookingTimeRange(booking)} /></td>
+                <td data-label="Driver"><Truncate text={booking.driver.name} /></td>
+                <td data-label="Pemesan"><Truncate text={booking.requester_name} /></td>
+                <td data-label="Kategori Tujuan"><Truncate text={booking.category_name || (booking.category_id != null && categories.get(booking.category_id)) || '-'} /></td>
+                <td data-label="Tujuan"><Truncate text={booking.destination} /></td>
                 <td data-label="Status" title={cancelled ? [cancelled.by, cancelled.reason && `Alasan: ${cancelled.reason}`].filter(Boolean).join('. ') : undefined}>
                   <StatusBadge kind={kind} label={history && kind in HISTORY_STATUS_LABEL ? HISTORY_STATUS_LABEL[kind as keyof typeof HISTORY_STATUS_LABEL] : undefined} />
                 </td>

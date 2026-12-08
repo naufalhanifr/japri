@@ -14,6 +14,8 @@ export interface PublicBooking {
   requester_name: string
   division: string
   destination: string
+  // Hanya API admin, pegawai, dan driver.
+  category_name?: string | null
   notes: string | null
   schedule_type: 'per_jam' | 'full_day'
   start_at: string
@@ -61,6 +63,9 @@ export interface AdminProfile {
   email: string
   display_name: string
   is_superadmin: boolean
+  // Dari GET/PATCH /api/admin/profile.
+  telegram_link?: string | null
+  is_grab_contact?: boolean
 }
 
 export interface EmployeeProfile {
@@ -68,6 +73,15 @@ export interface EmployeeProfile {
   npp: string
   display_name: string
   division_id: number
+  must_change_password: boolean
+}
+
+// Akun driver (PRD 19 U1): tanpa NPP dan tanpa nomor telepon.
+export interface DriverProfile {
+  id: number
+  display_name: string
+  vehicle_type: string
+  vehicle_plate: string
   must_change_password: boolean
 }
 
@@ -85,6 +99,8 @@ export interface AdminDriver {
   is_active: boolean
   is_on_leave: boolean
   command_alias: string
+  // NPP driver tidak pernah dikirim balik; hanya penanda sudah punya akun login.
+  has_login?: boolean
   state: DriverState | null
   telegram: { linked: boolean; linked_at: string | null; display_name: string | null; username: string | null }
   open_bookings_count: number

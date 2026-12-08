@@ -1,3 +1,4 @@
+import { Truncate } from './Truncate'
 import { useId, useState, type FormEvent } from 'react'
 import { importEmployees } from '../api/admin'
 import { ApiError } from '../api/client'
@@ -49,8 +50,8 @@ export function EmployeeImport({ onImported, onClose }: { onImported: (created: 
           <Banner tone="danger" title="Impor Ditolak">Tidak ada akun yang dibuat. Perbaiki file, lalu unggah ulang.</Banner>
           <div className="booking-table-wrap">
             <table className="booking-table">
-              <thead><tr><th scope="col" className="col-no">Baris</th><th scope="col" className="col-grow">Masalah</th></tr></thead>
-              <tbody><tr><td data-label="Baris" className="col-no">{problem.row ?? 'File'}</td><td data-label="Masalah" className="col-grow">{problem.message}</td></tr></tbody>
+              <thead><tr><th scope="col" className="col-no">Baris</th><th scope="col">Masalah</th></tr></thead>
+              <tbody><tr><td data-label="Baris" className="col-no">{problem.row ?? 'File'}</td><td data-label="Masalah"><Truncate text={problem.message} /></td></tr></tbody>
             </table>
           </div>
         </>

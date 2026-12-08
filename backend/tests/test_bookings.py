@@ -241,6 +241,7 @@ def test_driver_on_leave_cannot_be_booked(session, driver, division_id):
     assert client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
 
 
+@pytest.mark.usefixtures("legacy_multi_day")
 def test_full_day_multi_day_uses_work_hours_of_first_and_last_day_and_occupies_driver(session, driver, division_id):
     client, csrf = session
     r = post(session, booking_body(driver["id"], division_id, schedule_type="full_day", end_date="2026-11-27",
@@ -336,23 +337,24 @@ def test_patch_can_clear_and_fill_end(session, driver, division_id):
     assert r.json()["booking"]["end_at"] == "2026-11-23T18:30:00+07:00"
 
 
-def test_open_ended_booking_does_not_block_other_times(session, driver, division_id):
+def test_open_ended_booking_blocks_until_midnight(session, driver, division_id):
+    # PRD 19 U11: jam selesai kosong memblokir driver sampai 24:00 WIB hari itu, bukan hanya jam mulainya.
     client, _ = session
     open_ = make_booking(session, driver["id"], division_id, start_time="14:00", end_date=None, end_time=None)["booking"]
     ok = make_booking(session, driver["id"], division_id, start_time="12:00", end_time="14:00")["booking"]
     assert ok["id"] != open_["id"]
     for window in (("14:30", "15:00"), ("15:00", "16:00"), ("20:00", "21:00")):
         r = post(session, booking_body(driver["id"], division_id, start_time=window[0], end_time=window[1]))
-        assert r.status_code == 201, window
+        assert r.status_code == 409 and r.json()["error"]["code"] == "booking_overlap", window
     r = post(session, booking_body(driver["id"], division_id, start_date="2026-11-25", end_date="2026-11-25"))
     assert r.status_code == 201
     other = make_driver(session, name="Lain", vehicle_plate="B 8 Z")
     make_booking(session, other["id"], division_id, start_time="14:00", end_time="15:00")
     q = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "13:00"}
     check = client.get("/api/admin/bookings/overlap-check", params=q).json()
-    assert check["count"] == 0
+    assert check["count"] == 2  # open 14:00 dan 12:00-14:00 sama-sama bentrok dengan mulai 13:00 sampai 24:00
     q = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "15:00"}
-    assert client.get("/api/admin/bookings/overlap-check", params=q).json()["count"] == 0
+    assert client.get("/api/admin/bookings/overlap-check", params=q).json()["count"] == 1
     half = {"driver_id": driver["id"], "start_date": "2026-11-23", "start_time": "15:00", "end_time": "16:00"}
     assert client.get("/api/admin/bookings/overlap-check", params=half).status_code == 422
     # Booking yang mulai sebelum booking tanpa akhir, tetapi berakhir tepat di jam mulainya, tidak bentrok.

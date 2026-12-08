@@ -4,6 +4,10 @@ import { ApiError } from '../api/client'
 import { AdminAccountFormDialog } from '../components/AdminAccountFormDialog'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
+import { FilterCard } from '../components/FilterCard'
+import { Pagination } from '../components/Pagination'
+import { Truncate } from '../components/Truncate'
+import { PAGE_SIZE } from '../config'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FormDialog } from '../components/FormDialog'
 import { IconButton } from '../components/IconButton'
@@ -28,6 +32,8 @@ export function AdminAdmins() {
   usePageTitle('Kelola Admin')
   const toast = useToast()
   const data = useResource('admins', fetchAdmins)
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(1)
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -60,6 +66,11 @@ export function AdminAdmins() {
     }
   }
 
+  const needle = query.trim().toLowerCase()
+  const matches = (items ?? []).filter((item) => `${item.display_name} ${item.email}`.toLowerCase().includes(needle))
+  const current = Math.min(page, Math.max(1, Math.ceil(matches.length / PAGE_SIZE)))
+  const pageItems = matches.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+
   return (
     <main id="main" className="page" tabIndex={-1}>
       <div className="page__head">
@@ -80,25 +91,32 @@ export function AdminAdmins() {
       )}
 
       {items && (
+        <>
+        <FilterCard label="Filter admin">
+          <div className="field">
+            <label className="field__label" htmlFor="admin-search">Cari</label>
+            <input id="admin-search" className="field__input" type="search" placeholder="Cari Admin" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
+          </div>
+        </FilterCard>
         <section className="panel">
           <div className="booking-table-wrap">
             <table className="booking-table">
               <thead>
                 <tr>
                   <th scope="col" className="col-no">No</th>
-                  <th scope="col" className="col-grow">Nama</th>
+                  <th scope="col">Nama</th>
                   <th scope="col">Email</th>
                   <th scope="col">Peran</th>
-                  <th scope="col">Status</th>
+                  <th scope="col" className="col-status">Status</th>
                   <th scope="col" className="col-aksi">Aksi</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((admin, index) => (
+                {pageItems.map((admin, index) => (
                   <tr key={admin.id}>
-                    <td data-label="No" className="col-no">{index + 1}</td>
-                    <td data-label="Nama" className="col-grow">{admin.display_name}{admin.is_self ? ' (Anda)' : ''}</td>
-                    <td data-label="Email">{admin.email}</td>
+                    <td data-label="No" className="col-no">{(current - 1) * PAGE_SIZE + index + 1}</td>
+                    <td data-label="Nama"><Truncate text={`${admin.display_name}${admin.is_self ? ' (Anda)' : ''}`} /></td>
+                    <td data-label="Email"><Truncate text={admin.email} /></td>
                     <td data-label="Peran">{roleLabel(admin)}</td>
                     <td data-label="Status">{admin.is_active ? 'Aktif' : 'Nonaktif'}</td>
                     <td data-label="Aksi" className="col-aksi">
@@ -118,7 +136,11 @@ export function AdminAdmins() {
               </tbody>
             </table>
           </div>
+          {matches.length === 0
+            ? <p className="panel__empty">Tidak ada admin yang cocok dengan pencarian ini.</p>
+            : <Pagination page={current} pageSize={PAGE_SIZE} total={matches.length} itemsOnPage={pageItems.length} noun="admin" label="Halaman admin" onPage={setPage} />}
         </section>
+        </>
       )}
 
       {pending?.kind === 'create' && (

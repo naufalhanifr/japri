@@ -8,7 +8,7 @@ _DAYS = ("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 _MONTHS_LONG = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
 
-ASK_OKE = "Balas /oke untuk menerima jadwal ini."
+ASK_OKE = "Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak."
 
 LINK_OK = "Akun Anda terhubung sebagai {name}. Jadwal tugas akan dikirim ke sini. Setelah tugas selesai, kirim kata <b>Selesai</b>."
 LINK_INVALID = "Kode atau tautan ini tidak berlaku. Minta admin membuat tautan baru."
@@ -20,7 +20,8 @@ BOOKING_UNAVAILABLE = "Tautan belum bisa dibuat. Hubungi pengelola sistem."
 NOT_AVAILABLE = "Perintah ini tidak tersedia untuk akun ini."
 LINK_ALREADY = "Akun Anda sudah terhubung sebagai {name}."
 LINK_TAKEN = "Akun Telegram ini sudah terhubung ke driver lain."
-HELP = "Kirim /oke untuk menerima pesanan, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."
+HELP = ("Kirim /jadwal untuk melihat jadwal, /oke untuk menerima pesanan, /tolak dan alasannya untuk menolak, "
+        "<b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan.")
 NONE_RUNNING = "Tidak ada pesanan yang sedang berjalan."
 PICK = "Pilih pesanan yang sudah selesai:"
 PICK_MORE = "Masih ada {n} pesanan berjalan lain. Selesaikan yang di atas dulu, lalu kirim Selesai lagi."
@@ -37,6 +38,7 @@ OKE_NONE = "Tidak ada pesanan yang menunggu konfirmasi."
 OKE_PICK = "Balas pesan pesanan yang dimaksud dengan /oke."
 OKE_ALREADY = "Pesanan ini sudah dikonfirmasi."
 OKE_CANCELLED = "Pesanan ini sudah dibatalkan."
+OKE_WEEKLY = "Anda sudah menerima kategori tujuan ini di tanggal lain pada minggu kerja yang sama. Hubungi admin."
 OKE_OVERLAP = "Pesanan ini bentrok dengan pesanan lain milik Anda. Minta admin mengubah jadwalnya."
 CANCEL_OK = "Pesanan dibatalkan: {what}. Grup sudah diberi tahu."
 CANCEL_NEED_REASON = "Tulis alasannya setelah /cancel. Contoh: /cancel Mobil sedang di bengkel"
@@ -46,6 +48,15 @@ CANCEL_PICK = "Ada lebih dari satu pesanan yang bisa dibatalkan. Balas pesan pes
 CANCEL_RUNNING = "Pesanan ini sedang berjalan, jadi tidak bisa dibatalkan. Kirim Selesai jika sudah selesai, atau hubungi admin."
 CANCEL_ALREADY = "Pesanan ini sudah {state}."
 CANCEL_REASON_MAX = 200
+TOLAK_REASON_PREFIX = "Ditolak driver: "
+TOLAK_OK = "Pesanan ditolak: {what}. Admin sudah diberi tahu."
+TOLAK_NEED_REASON = "Tulis alasannya setelah /tolak. Contoh: /tolak Mobil sedang di bengkel"
+TOLAK_TOO_LONG = "Alasan maksimal {n} karakter."
+TOLAK_NONE = "Tidak ada pesanan yang menunggu konfirmasi."
+TOLAK_PICK = "Balas pesan pesanan yang dimaksud dengan /tolak dan alasannya."
+TOLAK_NOT_PENDING = "Pesanan ini sudah tidak menunggu konfirmasi. Untuk yang sudah diterima, kirim /cancel dan alasannya."
+JADWAL_NONE = "Tidak ada jadwal hari ini atau mendatang."
+JADWAL_MORE = "Dan {n} pesanan lainnya."
 FORMAT_HINT = (
     "Format: /{alias} tujuan; tanggal jam-mulai[-jam-selesai]; pemesan; Divisi; catatan (boleh kosong)\n"
     "Contoh: /{alias} Bandara Halim; 30 Okt 15:30-17:30; Maya; SDMUK\n"
@@ -180,6 +191,21 @@ ADMIN_OK = {"oke": "Jadwal {name} diterima: {what}.", "done": "Pesanan {name} se
             "cancel": "Pesanan {name} dibatalkan: {what}."}
 ADMIN_PICK_MORE = "Masih ada {n} pesanan lain. Balas pesan pesanan yang dimaksud, atau kelola lewat web."
 REASON_PREFIX = "Alasan: "
+
+
+def schedule_text(items):
+    """Balasan /jadwal (PRD 19 U16). `items`: (booking, label status). Dipotong sebelum batas 4096 Telegram."""
+    text = "<b>Jadwal Anda</b>"
+    for index, (booking, status) in enumerate(items):
+        entry = (f"\n\n{escape(when(booking))}\n"
+                 f"Pemesan: {escape(booking['requester_name'])} - {escape(booking['division_name'])}\n"
+                 f"Kategori Tujuan: {escape(booking['category_name'] or '-')}\n"
+                 f"Tujuan: {escape(booking['destination'])}\n"
+                 f"Status: {status}")
+        if len(text) + len(entry) > 3900:
+            return text + "\n\n" + JADWAL_MORE.format(n=len(items) - index)
+        text += entry
+    return text
 
 
 def admin_button_label(booking):

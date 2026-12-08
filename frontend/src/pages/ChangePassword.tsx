@@ -4,14 +4,14 @@ import { Button } from '../components/Button'
 import { PasswordChangeForm } from '../components/PasswordChangeForm'
 import { usePageTitle } from '../hooks/usePageTitle'
 
-// Login pertama pegawai atau admin (atau setelah sandi diatur ulang superadmin): wajib mengganti password sementara.
+// Login pertama pegawai, driver, atau admin (atau setelah sandi diatur ulang superadmin): wajib mengganti password sementara.
 export function ChangePassword() {
   usePageTitle('Ganti Password')
   const { state, logout } = useAuth()
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true" />
   // Pegawai dari profilnya; admin hanya bila aksinya ditolak karena sandi sementara.
   if (state.status === 'admin' && !state.mustChangePassword) return <Navigate to="/" replace />
-  if (state.status !== 'employee' && state.status !== 'admin') return <Navigate to="/login" replace />
+  if (state.status !== 'employee' && state.status !== 'driver' && state.status !== 'admin') return <Navigate to="/login" replace />
 
   return (
     <main id="main" className="page page--auth" tabIndex={-1}>

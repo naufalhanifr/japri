@@ -107,11 +107,12 @@ describe('scheduleComplete and overlapParams', () => {
 
 describe('previewLines', () => {
   it('matches the confirmation request the driver receives', () => {
-    expect(previewLines(filled, 'Keuangan')).toEqual(['Senin, 23 Nov · 13:00–16:00', 'Pemesan: Sari (Keuangan)', 'Tujuan: Bandara Soekarno-Hatta'])
+    expect(previewLines(filled, 'Keuangan')).toEqual(['Senin, 23 Nov · 13:00–16:00', 'Pemesan: Sari (Keuangan)', 'Kategori Tujuan: -', 'Tujuan: Bandara Soekarno-Hatta'])
     expect(previewLines({ ...filled, end_time: '' }, '')[0]).toBe('Senin, 23 Nov · 13:00 sampai selesai')
-    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan', { start: '07:30', end: '16:30' })).toEqual([
+    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan', { start: '07:30', end: '16:30' }, 'Rapat')).toEqual([
       'Senin, 23 Nov · Full day (07:30–16:30)',
       'Pemesan: Sari (Keuangan)',
+      'Kategori Tujuan: Rapat',
       'Tujuan: Bandara Soekarno-Hatta',
       'Catatan: Bawa papan nama.',
     ])
@@ -132,9 +133,9 @@ describe('editing helpers', () => {
     start_at: '2026-11-23T13:00:00+07:00',
     end_at: '2026-11-23T16:00:00+07:00' as string | null,
   }
-  it('offers 15-minute times: start 06:00-23:45, end 06:15-24:00', () => {
-    expect([START_TIMES[0], START_TIMES[1], START_TIMES.at(-1), START_TIMES.length]).toEqual(['06:00', '06:15', '23:45', 72])
-    expect([END_TIMES[0], END_TIMES.at(-1), END_TIMES.length]).toEqual(['06:15', '24:00', 72])
+  it('offers a short list of half-hour times, with a few late end times', () => {
+    expect([START_TIMES[0], START_TIMES[1], START_TIMES.at(-1), START_TIMES.length]).toEqual(['07:00', '07:30', '18:00', 23])
+    expect([END_TIMES[0], ...END_TIMES.slice(-3)]).toEqual(['07:30', '20:00', '22:00', '24:00'])
     expect(timeChoices(START_TIMES, '15:25')).toContain('15:25')
     expect(timeChoices(START_TIMES, '15:30')).toBe(START_TIMES)
   })

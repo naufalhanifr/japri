@@ -36,6 +36,21 @@ class AdminSession:
     token_hash: str
 
 
+@dataclass(frozen=True)
+class DriverIdentity:
+    id: int
+    display_name: str
+    must_change_password: bool
+    role: str = "driver"
+
+
+@dataclass(frozen=True)
+class DriverSession:
+    driver: DriverIdentity
+    csrf_token: str
+    token_hash: str
+
+
 def normalize_email(email):
     return email.strip().lower()
 
@@ -45,6 +60,14 @@ def normalize_npp(npp):
     if not re.fullmatch(r"[A-Z0-9.-]{3,20}", npp):
         raise AppError(422, "npp_invalid", "NPP harus 3–20 karakter huruf, angka, titik, atau strip.")
     return npp
+
+
+def npp_taken(conn, npp, admin_id=None, driver_id=None):
+    """NPP unik lintas semua akun (PRD 19 U1). Dipanggil di transaksi yang sama dengan penulisannya."""
+    return conn.execute(
+        "SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND deleted_at IS NULL AND id IS NOT ? "
+        "UNION ALL SELECT 1 FROM driver_login WHERE npp = ? AND driver_id IS NOT ?",
+        (npp, admin_id, npp, driver_id)).fetchone() is not None
 
 
 def employee_internal_email():
@@ -90,7 +113,7 @@ def create_employee(conn, npp, display_name, password, division_id, now, actor):
     npp, display_name, password_hash = prepare_employee(npp, display_name, password)
     with transaction(conn):
         divisions.require_active(conn, division_id)
-        if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND deleted_at IS NULL", (npp,)).fetchone():
+        if npp_taken(conn, npp):
             raise AppError(409, "npp_exists", "NPP sudah terdaftar.")
         cur = conn.execute(
             "INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, must_change_password, created_at) "
@@ -137,7 +160,7 @@ def update_employee(conn, employee_id, changes, actor, now):
         division_id = changes.get("division_id", row["division_id"])
         if division_id != row["division_id"]:
             divisions.require_active(conn, division_id)
-        if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND id != ? AND deleted_at IS NULL", (npp, employee_id)).fetchone():
+        if npp_taken(conn, npp, admin_id=employee_id):
             raise AppError(409, "npp_exists", "NPP sudah terdaftar.")
         active = changes.get("is_active", bool(row["is_active"]))
         before = {"npp": row["npp"], "display_name": row["display_name"],
@@ -185,9 +208,37 @@ def delete_employee(conn, employee_id, now, actor):
                     before=before, after={**before, "is_active": False, "deleted_at": to_db(now)})
 
 
+def _contact_username(value):
+    """Terima username, @username, atau https://t.me/username (PRD 19.1 U19). Kosong berarti dihapus."""
+    value = value.strip()
+    if not value:
+        return None
+    match = re.fullmatch(r"(?:https://t\.me/|@)?([A-Za-z][A-Za-z0-9_]{4,31})/?", value)
+    if not match:
+        raise AppError(422, "telegram_link_invalid", "Isi username Telegram atau tautan https://t.me/username.",
+                       [{"field": "telegram_link", "reason": "telegram_link_invalid"}])
+    return match[1]
+
+
+def admin_profile(conn, admin_id):
+    row = conn.execute("SELECT id, email, display_name, is_superadmin, contact_telegram, is_grab_contact FROM admin "
+                       "WHERE id = ?", (admin_id,)).fetchone()
+    return {"id": row["id"], "email": row["email"], "display_name": row["display_name"],
+            "is_superadmin": bool(row["is_superadmin"]), "telegram_link": row["contact_telegram"],
+            "is_grab_contact": bool(row["is_grab_contact"])}
+
+
+def grab_contact(conn):
+    """Admin yang ditandai sebagai kontak dan masih aktif, atau None."""
+    return conn.execute(
+        "SELECT display_name, contact_telegram FROM admin WHERE is_grab_contact = 1 AND role = 'admin' AND is_active = 1 "
+        "AND deleted_at IS NULL AND contact_telegram IS NOT NULL").fetchone()
+
+
 def update_admin_profile(conn, admin_id, changes, actor, now):
     with transaction(conn):
-        row = conn.execute("SELECT email, display_name FROM admin WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
+        row = conn.execute("SELECT email, display_name, contact_telegram, is_grab_contact FROM admin "
+                           "WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
         email = normalize_email(changes.get("email", row["email"]))
         name = changes.get("display_name", row["display_name"]).strip()
         if "@" not in email or not 3 <= len(email) <= 254:
@@ -196,13 +247,26 @@ def update_admin_profile(conn, admin_id, changes, actor, now):
             raise AppError(422, "name_invalid", "Nama harus 1 sampai 100 karakter.")
         if conn.execute("SELECT 1 FROM admin WHERE email = ? AND id != ?", (email, admin_id)).fetchone():
             raise AppError(409, "email_exists", "Email sudah terdaftar.")
-        before = {"email": row["email"], "display_name": row["display_name"]}
-        after = {"email": email, "display_name": name}
-        conn.execute("UPDATE admin SET email = ?, display_name = ? WHERE id = ?", (email, name, admin_id))
+        link = _contact_username(changes["telegram_link"]) if "telegram_link" in changes else row["contact_telegram"]
+        contact = changes.get("is_grab_contact", bool(row["is_grab_contact"]) and link is not None)
+        if contact and link is None:
+            raise AppError(422, "grab_contact_needs_link", "Isi Link Telegram sebelum menjadi kontak Grab Bisnis.",
+                           [{"field": "telegram_link", "reason": "grab_contact_needs_link"}])
+        before = {"email": row["email"], "display_name": row["display_name"], "telegram_link": row["contact_telegram"],
+                  "is_grab_contact": bool(row["is_grab_contact"])}
+        after = {"email": email, "display_name": name, "telegram_link": link, "is_grab_contact": contact}
+        if contact:  # hanya satu kontak: yang lama dimatikan di transaksi yang sama
+            for other in conn.execute("SELECT id FROM admin WHERE is_grab_contact = 1 AND id != ?", (admin_id,)).fetchall():
+                conn.execute("UPDATE admin SET is_grab_contact = 0 WHERE id = ?", (other["id"],))
+                audit.write(conn, actor=actor, entity_type="account", entity_id=other["id"], action="update", now=now,
+                            before={"is_grab_contact": True}, after={"is_grab_contact": False})
+        conn.execute("UPDATE admin SET email = ?, display_name = ?, contact_telegram = ?, is_grab_contact = ? WHERE id = ?",
+                     (email, name, link, int(contact), admin_id))
         if before != after:
             audit.write(conn, actor=actor, entity_type="account", entity_id=admin_id,
                         action="update", now=now, before=before, after=after)
-    return {"id": admin_id, "email": email, "display_name": name}
+        profile = admin_profile(conn, admin_id)
+    return profile
 
 
 def change_admin_password(conn, admin_id, current_password, new_password, actor, now):
@@ -355,6 +419,8 @@ def purge_expired(conn, now, settings):
         "DELETE FROM session WHERE last_seen_at <= ? AND (julianday(expires_at) - julianday(created_at)) * 1440 <= ?",
         (to_db(now - timedelta(minutes=settings.session_idle_minutes)), settings.session_ttl_minutes + 0.5),
     )
+    conn.execute("DELETE FROM driver_session WHERE expires_at <= ? OR last_seen_at <= ?",
+                 (to_db(now), to_db(now - timedelta(minutes=settings.session_idle_minutes))))
     conn.execute("DELETE FROM login_attempt WHERE attempted_at <= ?", (to_db(now - _ATTEMPT_RETENTION),))
 
 
@@ -403,7 +469,14 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
         f"SELECT id, email, npp, display_name, password_hash, is_active, role, division_id, must_change_password, is_superadmin "
         f"FROM admin WHERE {lookup} = ? COLLATE NOCASE AND deleted_at IS NULL", (identifier,)
     ).fetchone()
-    if admin is None:
+    driver = None
+    if admin is None and role is None and "@" not in identifier:  # driver hanya lewat login gabungan
+        driver = conn.execute(
+            "SELECT l.driver_id, l.password_hash, l.must_change_password, d.name FROM driver_login l "
+            "JOIN driver d ON d.id = l.driver_id WHERE l.npp = ? AND d.is_active = 1", (identifier,)).fetchone()
+    if driver is not None:
+        ok = security.verify_password(driver["password_hash"], password)
+    elif admin is None:
         security.verify_dummy(password)
         ok = False
     else:
@@ -426,7 +499,13 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
             "INSERT INTO login_attempt (email_norm, ip, attempted_at, success) VALUES (?, ?, ?, 1)",
             (identifier, ip, to_db(now)),
         )
-        token, csrf = open_session(conn, settings, admin["id"], ip, user_agent, now)
+        if driver is not None:
+            token, csrf = _open_driver_session(conn, settings, driver["driver_id"], now)
+        else:
+            token, csrf = open_session(conn, settings, admin["id"], ip, user_agent, now)
+    if driver is not None:
+        log.info("login berhasil driver_id=%s ip=%s", driver["driver_id"], ip)
+        return DriverIdentity(driver["driver_id"], driver["name"], bool(driver["must_change_password"])), token, csrf
     log.info("login berhasil admin_id=%s ip=%s", admin["id"], ip)
     return AdminIdentity(admin["id"], admin["email"], admin["display_name"], admin["role"],
                          admin["division_id"], bool(admin["must_change_password"]), admin["npp"],
@@ -462,3 +541,87 @@ def end_session(conn, token_hash):
     conn.execute("DELETE FROM session WHERE token_hash = ?", (token_hash,))
 
 
+def prepare_driver_login(npp, password):
+    """Validasi dan hash di luar transaksi. Nilai None berarti tidak diubah."""
+    if npp is not None:
+        npp = normalize_npp(npp)
+    if password is None:
+        return npp, None
+    try:
+        security.validate_new_password(password)
+    except ValueError as exc:
+        raise AppError(422, "password_invalid", str(exc),
+                       [{"field": "temporary_password", "reason": "password_invalid"}]) from None
+    return npp, security.hash_password(password)
+
+
+def set_driver_login(conn, actor, now, driver_id, npp, password_hash):
+    """Buat atau ganti akun driver; pemanggil membuka transaksi. NPP tidak pernah dikembalikan atau diaudit."""
+    if npp is None and password_hash is None:
+        return
+    row = conn.execute("SELECT npp, password_hash, must_change_password FROM driver_login WHERE driver_id = ?",
+                       (driver_id,)).fetchone()
+    if row is None and (npp is None or password_hash is None):
+        field = "npp" if npp is None else "temporary_password"
+        raise AppError(422, "driver_login_incomplete", "Akun baru butuh NPP dan kata sandi sementara.",
+                       [{"field": field, "reason": "driver_login_incomplete"}])
+    if npp is not None and npp_taken(conn, npp, driver_id=driver_id):
+        raise AppError(409, "npp_exists", "NPP sudah terdaftar.", [{"field": "npp", "reason": "npp_exists"}])
+    conn.execute(
+        "INSERT INTO driver_login (driver_id, npp, password_hash, must_change_password, updated_at) VALUES (?, ?, ?, ?, ?) "
+        "ON CONFLICT (driver_id) DO UPDATE SET npp = excluded.npp, password_hash = excluded.password_hash, "
+        "must_change_password = excluded.must_change_password, updated_at = excluded.updated_at",
+        (driver_id, npp or row["npp"], password_hash or row["password_hash"],
+         1 if password_hash else row["must_change_password"], to_db(now)))
+    conn.execute("DELETE FROM driver_session WHERE driver_id = ?", (driver_id,))
+    audit.write(conn, actor=actor, entity_type="driver", entity_id=driver_id, action="update", now=now, fields=["login"])
+
+
+def _open_driver_session(conn, settings, driver_id, now):
+    token, csrf = security.new_token(), security.new_token()
+    conn.execute(
+        "INSERT INTO driver_session (token_hash, driver_id, csrf_token, created_at, expires_at, last_seen_at) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (security.hash_token(token), driver_id, csrf, to_db(now),
+         to_db(now + timedelta(minutes=settings.session_ttl_minutes)), to_db(now)))
+    return token, csrf
+
+
+def load_driver_session(conn, token, now, settings):
+    row = conn.execute(
+        "SELECT s.token_hash, s.csrf_token, s.expires_at, s.last_seen_at, l.driver_id, l.must_change_password, d.name "
+        "FROM driver_session s JOIN driver_login l ON l.driver_id = s.driver_id JOIN driver d ON d.id = l.driver_id "
+        "WHERE s.token_hash = ? AND d.is_active = 1", (security.hash_token(token),)).fetchone()
+    if row is None:
+        raise AppError(401, "unauthenticated", "Silakan login terlebih dahulu.")
+    if now >= from_db(row["expires_at"]) or \
+            now >= from_db(row["last_seen_at"]) + timedelta(minutes=settings.session_idle_minutes):
+        end_driver_session(conn, row["token_hash"])
+        raise AppError(401, "session_expired", "Sesi Anda sudah berakhir. Silakan login lagi.")
+    identity = DriverIdentity(row["driver_id"], row["name"], bool(row["must_change_password"]))
+    return DriverSession(identity, row["csrf_token"], row["token_hash"])
+
+
+def touch_driver_session(conn, token_hash, now):
+    conn.execute("UPDATE driver_session SET last_seen_at = ? WHERE token_hash = ?", (to_db(now), token_hash))
+
+
+def end_driver_session(conn, token_hash):
+    conn.execute("DELETE FROM driver_session WHERE token_hash = ?", (token_hash,))
+
+
+def change_driver_password(conn, driver_id, current_password, new_password, actor, now):
+    try:
+        security.validate_new_password(new_password)
+    except ValueError as exc:
+        raise AppError(422, "password_invalid", str(exc)) from None
+    with transaction(conn):
+        row = conn.execute("SELECT password_hash FROM driver_login WHERE driver_id = ?", (driver_id,)).fetchone()
+        if row is None or not security.verify_password(row["password_hash"], current_password):
+            raise AppError(401, "invalid_credentials", "Kata sandi saat ini salah.")
+        if security.verify_password(row["password_hash"], new_password):
+            raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
+        conn.execute("UPDATE driver_login SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE driver_id = ?",
+                     (security.hash_password(new_password), to_db(now), driver_id))
+        conn.execute("DELETE FROM driver_session WHERE driver_id = ?", (driver_id,))
+        audit.write(conn, actor=actor, entity_type="driver", entity_id=driver_id, action="change_password", now=now, fields=[])

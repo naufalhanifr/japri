@@ -1,9 +1,9 @@
 import { useId, useState } from 'react'
-import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, updateHistory, type HistoryBody } from '../api/admin'
+import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, type HistoryBody } from '../api/admin'
 import { ApiError } from '../api/client'
-import type { AdminBooking, AdminDriver } from '../api/types'
+import type { AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, changedBookingFields, emptyBooking, END_TIMES, isMultiDay, slotsFor, START_TIMES, validateBooking, valuesFromBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, emptyBooking, END_TIMES, isMultiDay, slotsFor, START_TIMES, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 import { DaySlotFields } from './DaySlotFields'
@@ -13,20 +13,15 @@ type Status = 'selesai' | 'dibatalkan'
 type Values = BookingFormValues & { status: Status; cancel_reason: string }
 type Errors = BookingFormErrors & { cancel_reason?: string }
 
-// Tambah dan ubah perjalanan lampau (R9). Per jam atau Full day, satu atau lintas hari; tanpa pesan Telegram.
-export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }: {
-  booking: AdminBooking | null
+// Tambah perjalanan lampau (R9); riwayat tidak bisa diubah (PRD 19 U13). Per jam atau Full day, satu atau lintas hari; tanpa pesan Telegram.
+export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
   drivers: AdminDriver[]
   today: string
   onSaved: () => void
   onCancel: () => void
 }) {
   const base = useId()
-  // Pembanding saat ubah: hanya field yang berubah yang dikirim, agar jadwal lama (termasuk segmen) tidak ditulis ulang.
-  const [original] = useState(() => (booking ? valuesFromBooking(booking) : null))
-  const [values, setValues] = useState<Values>(() => booking
-    ? { ...valuesFromBooking(booking), status: booking.status === 'dibatalkan' ? 'dibatalkan' : 'selesai', cancel_reason: booking.cancel_reason ?? '' }
-    : { ...emptyBooking(today), status: 'selesai', cancel_reason: '' })
+  const [values, setValues] = useState<Values>(() => ({ ...emptyBooking(today), status: 'selesai', cancel_reason: '' }))
   const [errors, setErrors] = useState<Errors>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -59,12 +54,10 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
     // Tambah: bookingPayload membuang jam untuk Full day, jadi tidak ada start_time/end_time yang terkirim (422 bila null).
     const status = values.status
     const cancel_reason = status === 'dibatalkan' && values.cancel_reason.trim() ? values.cancel_reason.trim() : null
-    const schedule = booking && original ? changedBookingFields(values, original) : bookingPayload(values)
-    const body: Partial<HistoryBody> = { ...schedule, status, cancel_reason }
+    const body: HistoryBody = { ...bookingPayload(values), status, cancel_reason }
     setBusy(true)
     try {
-      if (booking) await updateHistory(booking.id, body)
-      else await createHistory(body as HistoryBody)
+      await createHistory(body)
       onSaved()
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'end_in_future') setErrors({ end_date: 'Tanggal selesai belum boleh di masa depan. Riwayat hanya untuk perjalanan yang sudah lewat.' })
@@ -74,7 +67,7 @@ export function HistoryFormDialog({ booking, drivers, today, onSaved, onCancel }
   }
 
   return (
-    <FormDialog title={booking ? 'Ubah Perjalanan' : 'Tambah Perjalanan Lampau'} submitLabel="Simpan Riwayat" busy={busy} failure={failure} onSubmit={() => void submit()} onCancel={onCancel}>
+    <FormDialog title="Tambah Perjalanan Lampau" submitLabel="Simpan Riwayat" busy={busy} failure={failure} onSubmit={() => void submit()} onCancel={onCancel}>
       <Field label="Driver" htmlFor={id('driver_id')}>
         <SelectField id={id('driver_id')} labelId={`${id('driver_id')}-label`} invalid={Boolean(errors.driver_id)} value={values.driver_id} placeholder="Pilih Driver"
           options={drivers.map((d) => ({ value: String(d.id), label: d.name }))} onChange={(v) => set('driver_id', v)} />

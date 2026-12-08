@@ -10,6 +10,9 @@ from conftest import EMAIL, booking_body, hdr
 from test_admin_bot import ADMIN_CHAT, bot, link_admin, setup  # noqa: F401
 
 
+pytestmark = pytest.mark.usefixtures("legacy_multi_day")
+
+
 def slots(*dates, start="08:00", end="10:00"):
     return [{"date": d, "start_time": start, "end_time": end} for d in dates]
 
@@ -23,6 +26,7 @@ def reason(r):
     return r.json()["error"]["details"][0]["reason"]
 
 
+@pytest.mark.usefixtures("no_weekly_limit")
 def test_jam_per_hari_hanya_menempati_jam_yang_dipilih(setup):
     driver, division_id = setup[1], setup[2]
     multi = booking_body(driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-16", start_time=None,
@@ -126,20 +130,20 @@ def test_migration_0017_up_down_up_and_guard(tmp_path):
     assert migrate.down(conn) == [17]
     assert "booking_segment" not in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
     assert "is_superadmin" not in [r[1] for r in conn.execute("PRAGMA table_info(admin)")]
-    assert migrate.up(conn) == [17, 18]
-    assert migrate.current_version(conn) == 18
+    assert migrate.up(conn) == [17, 18, 19, 20]
+    assert migrate.current_version(conn) == 20
 
 
 def test_migration_0018_menolak_turun_saat_jam_selesai_kosong_tersimpan(tmp_path):
     conn = connect(str(tmp_path / "m.db"))
-    migrate.up(conn)
+    migrate.up(conn, target=18)
     conn.execute("PRAGMA foreign_keys = OFF")
     conn.execute("INSERT INTO booking_segment (booking_id, start_at, end_at) VALUES (999, '2026-12-14T01:00:00Z', NULL)")
     with pytest.raises(Exception, match="down_ditolak_jam_selesai_kosong"):
         migrate.down(conn)
     conn.execute("DELETE FROM booking_segment")
     assert migrate.down(conn) == [18]
-    assert migrate.up(conn) == [18]
+    assert migrate.up(conn, target=18) == [18]
 
 
 def test_pesan_membuka_tautan_dan_booking_tetap_diterima(setup, tclient, tg, conn):
@@ -192,7 +196,7 @@ def test_pesanan_lama_tanpa_day_slots_diterima_bila_jadwal_sama(setup, conn):
     assert moved.status_code == 422 and moved.json()["error"]["details"][0]["reason"] == "day_slots_required"
 
 
-def test_riwayat_menerima_day_slots_dan_simpan_tanpa_ubah_jadwal(setup, conn):
+def test_riwayat_menerima_day_slots_dan_tolak_ubah_pesanan_tertutup(setup, conn):
     client, csrf = setup[0]
     driver, division_id = setup[1], setup[2]
     body = booking_body(driver["id"], division_id, start_date="2026-10-31", end_date="2026-11-02", start_time=None,
@@ -200,17 +204,12 @@ def test_riwayat_menerima_day_slots_dan_simpan_tanpa_ubah_jadwal(setup, conn):
     made = client.post("/api/admin/history", headers=hdr(csrf), json=body)
     assert made.status_code == 201, made.text
     booking_id = made.json()["id"]
-    completed_at = made.json()["completed_at"]
-
-    resend = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf),
-                          json={"end_date": "2026-11-02", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02")})
-    assert resend.status_code == 200 and resend.json()["completed_at"] == completed_at
     assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 3
 
     longer = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf), json={
         "end_date": "2026-11-03", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03")})
-    assert longer.status_code == 200, longer.text
-    assert longer.json()["end_at"] == "2026-11-03T10:00:00+07:00"
+    assert longer.status_code == 409 and longer.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
+    assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 3
 
 
 def test_jadwal_publik_memuat_segmen_hari(setup, conn):

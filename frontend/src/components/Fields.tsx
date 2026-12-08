@@ -231,7 +231,10 @@ export function ComboField({
   emptyText = 'Tidak ada hasil.',
   onChange,
   onCreate,
-}: FieldA11y & { value: string; options: SelectOption[]; placeholder: string; emptyText?: string; onChange: (value: string) => void; onCreate?: (name: string) => void }) {
+  onFreeText,
+}: FieldA11y & { value: string; options: SelectOption[]; placeholder: string; emptyText?: string; onChange: (value: string) => void; onCreate?: (name: string) => void
+  // Isian bebas (jam): daftar tidak disaring, dan ketikan yang tidak dipilih dari daftar diserahkan apa adanya.
+  onFreeText?: (text: string) => void }) {
   // `typed` null: kotak menampilkan pilihan saat ini; berisi teks setelah pengguna mengetik.
   const [typed, setTyped] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -241,7 +244,7 @@ export function ComboField({
   usePopupPlacement(open, comboRef, popupRef)
   const listId = useId()
   const selected = options.find((o) => o.value === value)
-  const needle = (typed ?? '').trim().toLowerCase()
+  const needle = onFreeText ? '' : (typed ?? '').trim().toLowerCase()
   const found = needle ? options.filter((o) => `${o.label} ${o.detail ?? ''} ${o.search ?? ''}`.toLowerCase().includes(needle)) : options
   // Nama yang belum ada ditawarkan sebagai opsi Tambah (nilai kosong menandai opsi baru).
   const addable = onCreate && typed && needle && !options.some((o) => o.label.trim().toLowerCase() === needle)
@@ -251,9 +254,13 @@ export function ComboField({
     if (open) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: 'nearest' })
   }, [open, active, listId])
 
-  const close = () => {
+  const dismiss = () => {
     setOpen(false)
     setTyped(null)
+  }
+  const close = () => {
+    if (onFreeText && typed !== null) onFreeText(typed)
+    dismiss()
   }
   // Tidak menutup lewat onBlur: di layar sentuh blur datang sebelum klik pilihan dan popup hilang sebelum tap terbaca.
   useOutsideTap(open, comboRef, close)
@@ -262,18 +269,18 @@ export function ComboField({
     if (!option || option.disabled) return
     if (addable && index === matches.length - 1) {
       onCreate(typed.trim())
-      close()
+      dismiss()
       return
     }
     onChange(option.value)
-    close()
+    dismiss()
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const keys: Record<string, () => void> = {
       ArrowDown: () => (open ? setActive((i) => Math.min(i + 1, matches.length - 1)) : setOpen(true)),
       ArrowUp: () => open && setActive((i) => Math.max(i - 1, 0)),
-      Enter: () => open && choose(active),
-      Escape: close,
+      Enter: () => (onFreeText && typed !== null && active < 0 ? close() : open && choose(active)),
+      Escape: dismiss,
       Tab: close,
     }
     const run = keys[event.key]
@@ -283,7 +290,7 @@ export function ComboField({
   }
 
   return (
-    <div ref={comboRef} className="select-field">
+    <div ref={comboRef} className={`select-field${onFreeText ? ' select-field--free' : ''}`}>
       <input
         id={id}
         type="text"
@@ -298,15 +305,17 @@ export function ComboField({
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         placeholder={placeholder}
-        value={typed ?? selected?.label ?? ''}
+        value={typed ?? (onFreeText ? value : selected?.label) ?? ''}
         onChange={(event) => {
           setTyped(event.target.value)
-          setActive(0)
+          setActive(onFreeText ? -1 : 0)
           setOpen(true)
         }}
         onClick={() => setOpen(true)}
         onKeyDown={onKeyDown}
+        onBlur={onFreeText ? close : undefined}
       />
+      {onFreeText && <Icon name="chevron" size={16} />}
       {open && (
         <div ref={popupRef} className="select-field__popup">
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">

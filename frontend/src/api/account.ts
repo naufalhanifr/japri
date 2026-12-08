@@ -1,7 +1,7 @@
 import { sessionRequest, setCsrfToken } from './session'
-import type { AdminProfile, EmployeeProfile } from './types'
+import type { AdminProfile, DriverProfile, EmployeeProfile } from './types'
 
-export type Account = { role: 'admin'; account: AdminProfile } | { role: 'employee'; account: EmployeeProfile }
+export type Account = { role: 'admin'; account: AdminProfile } | { role: 'employee'; account: EmployeeProfile } | { role: 'driver'; account: Pick<DriverProfile, 'id' | 'display_name' | 'must_change_password'> }
 
 // Satu pintu login: NPP untuk pegawai, email untuk admin. Peran ditentukan server dari akunnya.
 export async function loginAccount(identifier: string, password: string): Promise<Account> {
@@ -14,7 +14,9 @@ export async function loginAccount(identifier: string, password: string): Promis
   return { role: result.role, account: result.account } as Account
 }
 
-export async function updateAdminProfile(changes: { display_name?: string; email?: string }): Promise<AdminProfile> {
+export const fetchAdminProfile = async (signal?: AbortSignal) => (await sessionRequest<{ admin: AdminProfile }>('/api/admin/profile', { signal })).admin
+
+export async function updateAdminProfile(changes: { display_name?: string; email?: string; telegram_link?: string; is_grab_contact?: boolean }): Promise<AdminProfile> {
   return (await sessionRequest<{ admin: AdminProfile }>('/api/admin/profile', { method: 'PATCH', body: changes })).admin
 }
 
@@ -23,7 +25,7 @@ export async function updateEmployeeProfile(changes: { display_name?: string; np
 }
 
 // Server mencabut sesi setelah sandi diganti, jadi token CSRF ikut dilepas.
-export async function changePassword(role: 'admin' | 'employee', currentPassword: string, newPassword: string): Promise<void> {
+export async function changePassword(role: 'admin' | 'employee' | 'driver', currentPassword: string, newPassword: string): Promise<void> {
   await sessionRequest(`/api/${role}/change-password`, { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } })
   setCsrfToken(null)
 }

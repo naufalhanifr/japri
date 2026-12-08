@@ -6,7 +6,9 @@ import { Button } from '../components/Button'
 import { CategoryFormDialog, type CategoryRow } from '../components/CategoryFormDialog'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { SelectField } from '../components/Fields'
+import { FilterCard } from '../components/FilterCard'
 import { Icon } from '../components/Icon'
+import { Truncate } from '../components/Truncate'
 import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
@@ -86,8 +88,8 @@ export function AdminCategories() {
       )}
 
       {loaded && loaded.categories.length > 0 && (
-        <section className="panel">
-          <div className="filters filters--table">
+        <>
+        <FilterCard label="Filter kategori">
             <div className="field">
               <label className="field__label" htmlFor="category-search">Cari</label>
               <input id="category-search" className="field__input" type="search" placeholder="Cari kategori" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
@@ -96,20 +98,21 @@ export function AdminCategories() {
               <label id="category-division-label" className="field__label" htmlFor="category-division">Divisi</label>
               <SelectField id="category-division" labelId="category-division-label" value={division} options={[{ value: '', label: 'Semua Divisi' }, ...divisions.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua Divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
             </div>
-          </div>
+        </FilterCard>
+        <section className="panel">
           {shown.length === 0 ? (
             <p className="panel__empty">Tidak ada kategori yang cocok dengan pencarian ini.</p>
           ) : (
             <>
               <div className="booking-table-wrap">
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col" className="col-grow">Kategori Tujuan</th><th scope="col">Divisi</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Kategori Tujuan</th><th scope="col">Divisi</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
                   <tbody>
                     {pageItems.map((category, index) => (
                       <tr key={category.id}>
                         <td data-label="No" className="col-no">{index + 1}</td>
-                        <td data-label="Kategori Tujuan" className="col-grow">{category.name}</td>
-                        <td data-label="Divisi">{divisionName(category.division_id)}</td>
+                        <td data-label="Kategori Tujuan"><Truncate text={category.name} /></td>
+                        <td data-label="Divisi"><Truncate text={divisionName(category.division_id)} /></td>
                         <td data-label="Aksi" className="col-aksi">
                           <span className="booking-table__actions">
                             <IconButton icon="edit" label={`Ubah ${category.name}`} onClick={() => setPending({ kind: 'edit', category })} />
@@ -125,6 +128,7 @@ export function AdminCategories() {
             </>
           )}
         </section>
+        </>
       )}
 
       {(pending?.kind === 'create' || pending?.kind === 'edit') && (

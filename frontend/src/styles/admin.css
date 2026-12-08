@@ -412,10 +412,6 @@
   border-bottom: 0;
 }
 
-.booking-table tr.is-overdue td {
-  background: var(--jp-overdue-row);
-}
-
 .booking-table__time {
   font-variant-numeric: tabular-nums;
   min-width: 104px;
@@ -474,12 +470,7 @@
     border-bottom: 1px solid var(--jp-line);
   }
 
-  .booking-table tr.is-overdue {
-    background: var(--jp-overdue-row);
-  }
-
-  .booking-table td,
-  .booking-table tr.is-overdue td {
+  .booking-table td {
     flex: 0 0 100%;
     padding: 0;
     border: 0;
@@ -569,22 +560,7 @@
   }
 }
 
-/* S5 form booking: form di kiri mulai 1024 px, bertumpuk di bawahnya. */
-.booking-layout {
-  display: flex;
-  flex-direction: column;
-  gap: var(--jp-space-5);
-}
-
-@media (min-width: 1024px) {
-  .booking-layout {
-    display: grid;
-    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--jp-space-6);
-  }
-}
-
+/* S5 form pesanan. */
 .booking-form__fields {
   display: flex;
   flex-direction: column;
@@ -952,3 +928,77 @@
 .icon-action:focus-visible::after {
   opacity: 1;
 }
+
+/* Pilihan jam yang bisa diketik (PRD 19 U8): terlihat seperti dropdown. */
+.select-field--free { position: relative; }
+.select-field--free > .field__input { width: 100%; padding-right: var(--jp-space-8); }
+.select-field--free > svg { position: absolute; right: var(--jp-space-3); top: 50%; transform: translateY(-50%); pointer-events: none; }
+
+/* Satu tanggal pada pesanan beberapa tanggal (S28). */
+.day-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-4);
+  min-width: 0;
+  margin: 0;
+  padding: var(--jp-space-3);
+  border: 1px solid var(--jp-line);
+  border-radius: var(--jp-radius-control);
+}
+.day-card__title { padding: 0 var(--jp-space-1); font-weight: var(--jp-weight-medium); }
+
+/* Tabel berkolom lebar tetap; teks panjang dipotong (PRD 19 U2). Di HP tiap baris menjadi blok, teks tampil utuh. */
+.cell-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 320px;
+  transform: translateY(-100%);
+  padding: var(--jp-space-1) var(--jp-space-2);
+  border-radius: var(--jp-radius-control);
+  background: var(--jp-overlay);
+  color: var(--jp-white);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+  .booking-table { table-layout: fixed; min-width: 720px; }
+  .booking-table th,
+  .booking-table td { overflow: hidden; text-overflow: ellipsis; padding-left: var(--jp-space-3); padding-right: var(--jp-space-3); }
+  .cell-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .booking-table th { white-space: normal; }
+  .booking-table th.col-no { width: 52px; }
+  .booking-table th.col-date { width: 110px; }
+  .booking-table th.col-time { width: 120px; }
+  .booking-table th.col-status { width: 164px; }
+  .booking-table th.col-num { width: 140px; }
+  /* Tabel bertanggal punya banyak kolom: ikon aksi dua per baris sampai layar lebar. */
+  .booking-table th.col-aksi { width: 196px; }
+  .booking-table:has(.col-date) th.col-aksi { width: 112px; }
+  .booking-table td[data-label="Aksi"] { min-width: 0; overflow: visible; }
+}
+
+@media (min-width: 1440px) {
+  .booking-table:has(.col-date) th.col-aksi { width: 196px; }
+}
+
+/* Divisi dan Catatan di daftar pesanan driver hanya untuk HP (S26). */
+@media (min-width: 640px) {
+  .booking-table .col-phone { display: none; }
+}
+
+@media (max-width: 639px) {
+  .booking-table td { white-space: normal; overflow-wrap: anywhere; }
+  .booking-table--driver td[data-label="Pemesan"] { flex-basis: 100%; }
+  .booking-table--driver td[data-label="Pemesan"]::before { content: "Pemesan "; }
+  .booking-table--driver td.col-phone { order: 5; }
+  .booking-table--driver td[data-label="Divisi"]::before { content: "Divisi: "; }
+  .booking-table--driver td[data-label="Catatan"]::before { content: "Catatan: "; }
+  .booking-table--driver td[data-label="Kategori Tujuan"] { order: 3; }
+}
+
+/* Satu kotak centang dengan label; tinggi cukup untuk sentuhan. */
+.check-row { display: flex; align-items: center; gap: var(--jp-space-2); min-height: var(--jp-size-control-mobile); cursor: pointer; }
+.check-row input { width: 18px; height: 18px; accent-color: var(--jp-ink); }

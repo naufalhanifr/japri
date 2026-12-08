@@ -14,6 +14,7 @@ import { AdminEmployees } from './pages/AdminEmployees'
 import { ChangePassword } from './pages/ChangePassword'
 import { EmployeeBookings } from './pages/EmployeeBookings'
 import { Dashboard } from './pages/Dashboard'
+import { DriverBookings } from './pages/DriverBookings'
 import { ErrorRoute, ErrorView } from './pages/ErrorRoute'
 import { Masuk } from './pages/Masuk'
 import { Profil } from './pages/Profil'
@@ -35,6 +36,7 @@ export function App() {
             <Route path="/profil" element={<Profil />} />
             <Route path="/pegawai/booking" element={<EmployeeBookings />} />
             <Route path="/pegawai/riwayat" element={<EmployeeBookings history />} />
+            <Route path="/driver/pesanan" element={<DriverBookings />} />
             <Route path="/masuk" element={<LegacyLoginRedirect />} />
             <Route path="/admin/booking" element={<RequireAdmin><AdminBookings /></RequireAdmin>} />
             <Route path="/admin/driver" element={<RequireAdmin><AdminDrivers /></RequireAdmin>} />

@@ -6,6 +6,7 @@ import type { HistoryFilters as Filters, HistoryStatus } from '../lib/historyQue
 import { dateFilterLabel, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
 import { DateRangePopover } from './DateRangePopover'
 import { SelectField, type SelectOption } from './Fields'
+import { FilterCard } from './FilterCard'
 import { Icon } from './Icon'
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
   today: string
   rangeProblem: string | null
   onChange: (next: Filters) => void
-  // Tombol di bawah filter, mis. Ekspor Excel dan Tambah Perjalanan (PRD 18 T11). Tidak ada Hapus Filter di sini.
+  // Tombol sejajar dengan filter, mis. Ekspor Excel dan Tambah Perjalanan (PRD 18 T11). Tidak ada Hapus Filter di sini.
   actions?: ReactNode
   onRetryDrivers: () => void
 }
@@ -36,8 +37,7 @@ function driverOptions(drivers: Props['drivers'], selected: number | null): Sele
 
 export function HistoryFilters({ filters, range, drivers, today, rangeProblem, onChange, actions, onRetryDrivers }: Props) {
   return (
-    <section className="panel" aria-label="Filter riwayat">
-      <div className="filters">
+    <FilterCard label="Filter riwayat" actions={actions}>
         <div className="field">
           <label id="filter-driver-label" className="field__label" htmlFor="filter-driver">Driver</label>
           <SelectField
@@ -98,8 +98,6 @@ export function HistoryFilters({ filters, range, drivers, today, rangeProblem, o
           />
         </div>
 
-      </div>
-      {actions && <div className="filters__actions">{actions}</div>}
-    </section>
+    </FilterCard>
   )
 }

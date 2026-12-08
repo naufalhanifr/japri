@@ -65,7 +65,7 @@ def test_employee_creation_validates_division_and_duplicate_npp(session, divisio
 def test_employee_migration_down_blocks_account_loss(conn, division_id):
     conn.execute("INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, created_at) "
                  "VALUES ('e@x.test', 'LEGACY-' || (SELECT coalesce(max(id),0)+1 FROM admin), 'h', 'E', 'employee', ?, 'x')", (division_id,))
-    assert migrate.down(conn, steps=7) == [18, 17, 16, 15, 14, 13, 12]
+    assert migrate.down(conn, steps=9) == [20, 19, 18, 17, 16, 15, 14, 13, 12]
     with pytest.raises(Exception, match="down_ditolak_akun_pegawai_tersimpan"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 11
@@ -121,8 +121,14 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
                       json={"notes": "Milik sendiri"}).status_code == 200
     assert maya.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(maya.csrf)).status_code == 200
     assert maya.get(f"/api/employee/bookings/{booking_id}").json()["status"] == "dibatalkan"
+    item = {key: body[key] for key in ("driver_id", "destination", "category_id", "schedule_type", "start_time", "end_time")}
+    batch = maya.post("/api/employee/bookings/batch", headers=hdr(maya.csrf), json={"items": [{**item, "date": "2026-12-01"}]})
+    assert batch.status_code == 201, batch.text
+    assert batch.json()["items"][0]["booking"]["requester_employee_id"] == 3
+    assert maya.post("/api/employee/bookings/batch", headers=hdr(maya.csrf),
+                     json={"requester_employee_id": 4, "items": [{**item, "date": "2026-12-08"}]}).status_code == 422
     body.update(start_date="2026-11-24", end_date="2026-11-24", start_time="09:00", end_time="11:00")
-    running = maya.post("/api/employee/bookings", headers=hdr(maya.csrf), json=body)
+    running =maya.post("/api/employee/bookings", headers=hdr(maya.csrf), json=body)
     assert running.status_code == 201
     running_id = running.json()["booking"]["id"]
     conn.execute("UPDATE booking SET status = 'active', start_at = '2026-11-23T01:00:00Z', end_at = '2026-11-23T04:00:00Z' "
@@ -163,7 +169,7 @@ def test_employee_booking_migration_down_preserves_requester(conn, division_id):
                  "VALUES (?, 'E', ?, 'Tujuan', 'per_jam', '2026-12-03T00:00:00Z', 'pending', ?, 'x', 'x', ?)",
                  (driver_id, division_id, employee_id, employee_id))
     with pytest.raises(Exception, match="down_ditolak_pemesan_pegawai_tersimpan"):
-        migrate.down(conn, steps=7)
+        migrate.down(conn, steps=9)
     assert migrate.current_version(conn) == 12
 
 

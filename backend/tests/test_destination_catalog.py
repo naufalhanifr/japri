@@ -70,7 +70,9 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
         return booking_id
 
     pending = make("2026-11-25")
-    second_pending = make("2026-11-26")
+    # Data lama: dua pending bertentangan (sekarang ditolak saat dipesan, PRD 19.1), diperiksa lagi saat /oke.
+    second_pending = make("2026-11-26", cat=other_category)
+    conn.execute("UPDATE booking SET category_id = ? WHERE id = ?", (category, second_pending))
     bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, pending, driver["id"])
     with pytest.raises(Exception, match="weekly_category_limit"):
         bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, second_pending, driver["id"])
@@ -90,7 +92,7 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
 
 
 def test_catalog_migration_rollback_preserves_options(conn):
-    assert migrate.down(conn, steps=8) == [18, 17, 16, 15, 14, 13, 12, 11]
+    assert migrate.down(conn, steps=10) == [20, 19, 18, 17, 16, 15, 14, 13, 12, 11]
     division = conn.execute("INSERT INTO division (name) VALUES ('Uji')").lastrowid
     conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Kreden')", (division,))
     with pytest.raises(Exception, match="down_ditolak_katalog_tujuan_terpakai"):
@@ -122,7 +124,7 @@ def test_admin_manages_options_without_changing_booking_history(session, conn, d
     assert denied.status_code == 422 and denied.json()["error"]["code"] == "destination_option_invalid"
     conn.execute("UPDATE booking SET requester_employee_id = NULL WHERE id = ?", (booking_id,))
     with pytest.raises(Exception, match="down_ditolak_pilihan_nonaktif"):
-        migrate.down(conn, steps=7)
+        migrate.down(conn, steps=9)
 
 
 def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, clock, notifier, division_id):
@@ -130,15 +132,17 @@ def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, c
     driver = make_driver(session)
     link_driver(conn, driver["id"])
     category = option(session, "category", division_id, "Kreden")
+    other = option(session, "category", division_id, "Rapat")
     ids = []
-    for day in ("2026-11-25", "2026-11-26"):
+    for day, chosen in (("2026-11-25", category), ("2026-11-26", other)):
         response = client.post(
             "/api/admin/bookings", json=booking_body(
-                driver["id"], division_id, start_date=day, end_date=day, category_id=category,
+                driver["id"], division_id, start_date=day, end_date=day, category_id=chosen,
             ), headers=hdr(csrf),
         )
         assert response.status_code == 201
         ids.append(response.json()["booking"]["id"])
+    conn.execute("UPDATE booking SET category_id = ?", (category,))  # data lama: dua pending bertentangan
     barrier = threading.Barrier(2)
     results = []
 

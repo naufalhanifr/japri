@@ -14,7 +14,7 @@ _COMMAND = re.compile(r"^/([A-Za-z0-9_]+)(?:@([A-Za-z0-9_]+))?(?:\s+(.*))?$", re
 _CODE = re.compile(r"^[A-Za-z0-9_-]{%d}$" % telegram_link.CODE_LENGTH)
 _DONE_DATA = re.compile(r"^done:(\d{1,18})$")
 _ADMIN_DATA = re.compile(r"^a:(oke|done|cancel):(\d{1,18})$")
-_RESERVED = ("start", "selesai", "help", "oke", "cancel")
+_RESERVED = ("start", "selesai", "help", "oke", "cancel", "jadwal", "tolak")
 _MAX_BUTTONS = 10
 _STATE_LABELS = {"completed": "Selesai", "cancelled": "Dibatalkan"}
 _MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "mei": 5, "jun": 6, "jul": 7, "agu": 8, "ags": 8, "agt": 8,
@@ -116,6 +116,10 @@ def _private(ctx, msg, chat_id, sender):
         _oke(ctx, msg, chat_id, driver)
     elif cmd == "cancel":
         _cancel(ctx, msg, chat_id, driver, arg)
+    elif cmd == "tolak":
+        _tolak(ctx, msg, chat_id, driver, arg)
+    elif cmd == "jadwal":
+        _jadwal(ctx, chat_id, driver)
     else:
         ctx.send(chat_id, messages.HELP)
 
@@ -414,7 +418,8 @@ def _oke(ctx, msg, chat_id, driver):
             owner_driver_id=driver["id"],
         )
     except AppError as exc:
-        return ctx.send(chat_id, messages.OKE_OVERLAP if exc.code == "booking_overlap" else messages.OKE_ALREADY)
+        reasons = {"booking_overlap": messages.OKE_OVERLAP, "weekly_category_limit": messages.OKE_WEEKLY}
+        return ctx.send(chat_id, reasons.get(exc.code, messages.OKE_ALREADY))
     ctx.send(chat_id, messages.OKE_DONE.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))
 
 
@@ -450,3 +455,43 @@ def _cancel(ctx, msg, chat_id, driver, arg):
             return ctx.send(chat_id, messages.CANCEL_RUNNING)
         return ctx.send(chat_id, messages.CANCEL_ALREADY.format(state=_STATE_LABELS.get(row["status"], "Dibatalkan")))
     ctx.send(chat_id, messages.CANCEL_OK.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))
+
+
+def _tolak(ctx, msg, chat_id, driver, arg):
+    """/tolak <alasan> (PRD 19 U17): hanya pesanan yang belum di-/oke, satu pesanan (satu tanggal) per perintah."""
+    if chat_id != driver["telegram_chat_id"]:
+        return
+    reason = " ".join((arg or "").split())
+    limit = messages.CANCEL_REASON_MAX - len(messages.TOLAK_REASON_PREFIX)
+    if not reason:
+        return ctx.send(chat_id, messages.TOLAK_NEED_REASON)
+    if len(reason) > limit:
+        return ctx.send(chat_id, messages.TOLAK_TOO_LONG.format(n=limit))
+    booking = _replied_booking(ctx, msg, chat_id, driver)
+    if booking is None:
+        rows = ctx.conn.execute(
+            "SELECT id FROM booking WHERE driver_id = ? AND status = 'pending' ORDER BY start_at, id", (driver["id"],)
+        ).fetchall()
+        if not rows:
+            return ctx.send(chat_id, messages.TOLAK_NONE)
+        if len(rows) > 1:
+            return ctx.send(chat_id, messages.TOLAK_PICK)
+        booking = bookings._get(ctx.conn, rows[0]["id"])
+    try:
+        bookings.cancel(
+            ctx.conn, Actor.driver(driver["id"], driver["name"]), ctx.now, ctx.notifier, booking["id"],
+            messages.TOLAK_REASON_PREFIX + reason, owner_driver_id=driver["id"], only_pending=True,
+        )
+    except AppError:
+        return ctx.send(chat_id, messages.TOLAK_NOT_PENDING)
+    ctx.send(chat_id, messages.TOLAK_OK.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))
+
+
+def _jadwal(ctx, chat_id, driver):
+    if chat_id != driver["telegram_chat_id"]:
+        return
+    rows = bookings.upcoming_for_driver(ctx.conn, driver["id"], ctx.now)
+    if not rows:
+        return ctx.send(chat_id, messages.JADWAL_NONE)
+    ctx.send(chat_id, messages.schedule_text(
+        [(row, bookings.STATUS_LABELS[bookings.derive(row, ctx.now)[0]]) for row in rows]))

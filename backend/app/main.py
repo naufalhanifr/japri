@@ -11,6 +11,7 @@ from .errors import install_error_handlers
 from .notifier import OutboxNotifier
 from .public import TTLCache
 from .routers.admin import admin_router, admin_session_router, login_router, unified_login_router
+from .routers.driver import driver_router
 from .routers.employees import employee_router
 from .routers.public import public_router
 from .routers.telegram import login_link_router, webhook_router
@@ -59,7 +60,7 @@ def create_app(settings=None, clock=utcnow, notifier=None, telegram=None):
     @app.middleware("http")
     async def private_api_no_store(request, call_next):
         response = await call_next(request)
-        if request.url.path == "/api/login" or request.url.path.startswith(("/api/admin/", "/api/employee/")):
+        if request.url.path == "/api/login" or request.url.path.startswith(("/api/admin/", "/api/employee/", "/api/driver/")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -75,6 +76,7 @@ def create_app(settings=None, clock=utcnow, notifier=None, telegram=None):
     app.include_router(admin_session_router)
     app.include_router(admin_router)
     app.include_router(employee_router)
+    app.include_router(driver_router)
     app.include_router(public_router)
     app.include_router(webhook_router)
     return app

@@ -326,4 +326,4 @@ def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, 
 
 def test_help_lists_the_three_commands(setup, tclient, tg):
     post_update(tclient, message_update("halo"))
-    assert last_private(tg) == "Kirim /oke untuk menerima pesanan, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."
+    assert last_private(tg) == "Kirim /jadwal untuk melihat jadwal, /oke untuk menerima pesanan, /tolak dan alasannya untuk menolak, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."

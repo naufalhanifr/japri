@@ -78,7 +78,7 @@ describe('Dashboard (S1)', () => {
     const summary = screen.getByText('Sedang Jalan', { selector: 'dt' }).closest('dl')!
     expect(within(summary).getAllByRole('term').map((t) => t.textContent)).toEqual(['Total Perjalanan Hari Ini', 'Sedang Jalan', 'Standby', 'Cuti'])
     expect(summary.querySelectorAll('dt svg')).toHaveLength(4)
-    expect(screen.getAllByText('Melewati Jam Selesai').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/melewati jam selesai/i)).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Jadwal Hari Ini' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Jadwal Driver Per Jam' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Sari, 09:00 - 11:00, Tujuan Bandara/ })).toHaveTextContent('Sari')

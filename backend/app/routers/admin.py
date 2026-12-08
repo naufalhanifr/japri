@@ -42,6 +42,8 @@ class ProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(default=None, min_length=1, max_length=100)
     email: str = Field(default=None, min_length=3, max_length=254)
+    telegram_link: str = Field(default=None, max_length=100)  # "" menghapus
+    is_grab_contact: bool = None
 
     @model_validator(mode="before")
     @classmethod
@@ -62,6 +64,11 @@ def _admin_body(identity):
             "is_superadmin": identity.is_superadmin}
 
 
+def _driver_body(identity):
+    return {"id": identity.id, "display_name": identity.display_name,
+            "must_change_password": identity.must_change_password}
+
+
 @unified_login_router.post("/login")
 def unified_login(body: UnifiedLoginIn, request: Request, response: Response, conn=Depends(get_conn),
                   settings=Depends(get_settings), now=Depends(get_now)):
@@ -70,7 +77,8 @@ def unified_login(body: UnifiedLoginIn, request: Request, response: Response, co
     response.set_cookie(auth.COOKIE_NAME, token, max_age=settings.session_ttl_minutes * 60, path="/",
                         httponly=True, secure=settings.cookie_secure, samesite="lax")
     response.headers["Cache-Control"] = "no-store"
-    account = (_admin_body(identity) if identity.role == "admin" else
+    account = (_driver_body(identity) if identity.role == "driver" else
+               _admin_body(identity) if identity.role == "admin" else
                {"id": identity.id, "npp": identity.npp, "display_name": identity.display_name,
                 "division_id": identity.division_id, "must_change_password": identity.must_change_password})
     return {"role": identity.role, "account": account, "csrf_token": csrf}
@@ -106,6 +114,11 @@ def login(
 def me(response: Response, session=Depends(require_admin_session)):
     response.headers["Cache-Control"] = "no-store"
     return {"admin": _admin_body(session.admin), "csrf_token": session.csrf_token}
+
+
+@admin_router.get("/profile")
+def get_profile(conn=Depends(get_conn), session=Depends(require_admin)):
+    return {"admin": auth.admin_profile(conn, session.admin.id)}
 
 
 @admin_router.patch("/profile")
