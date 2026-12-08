@@ -241,6 +241,7 @@ def test_driver_on_leave_cannot_be_booked(session, driver, division_id):
     assert client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Baru"}, headers=hdr(csrf)).status_code == 200
 
 
+@pytest.mark.usefixtures("legacy_multi_day")
 def test_full_day_multi_day_uses_work_hours_of_first_and_last_day_and_occupies_driver(session, driver, division_id):
     client, csrf = session
     r = post(session, booking_body(driver["id"], division_id, schedule_type="full_day", end_date="2026-11-27",

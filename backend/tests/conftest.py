@@ -311,3 +311,10 @@ def group_update(text, user=ADMIN_TG, reply_to=None):
 def post_update(client, update, secret=WEBHOOK_SECRET):
     headers = {"X-Telegram-Bot-Api-Secret-Token": secret} if secret is not None else {}
     return client.post("/api/telegram/webhook", json=update, headers=headers)
+
+
+@pytest.fixture
+def legacy_multi_day(monkeypatch):
+    """Pesanan lintas hari lama masih ada di data; API baru menolak membuatnya (PRD 19 U6)."""
+    from app import bookings
+    monkeypatch.setattr(bookings, "reject_multi_day", lambda segments: None)

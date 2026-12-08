@@ -10,6 +10,9 @@ from conftest import EMAIL, booking_body, hdr
 from test_admin_bot import ADMIN_CHAT, bot, link_admin, setup  # noqa: F401
 
 
+pytestmark = pytest.mark.usefixtures("legacy_multi_day")
+
+
 def slots(*dates, start="08:00", end="10:00"):
     return [{"date": d, "start_time": start, "end_time": end} for d in dates]
 

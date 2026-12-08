@@ -273,23 +273,32 @@ def _check_driver_start(conn, driver_id, start_at):
         raise _bad_request("driver_start_too_early", "Jam mulai lebih awal dari jam tersedia driver.", "start_time")
 
 
-def _work_weeks(start_at, end_at, segments=None):
-    """Senin dari tiap minggu yang punya hari kerja dalam rentang pesanan. Dengan segmen, hanya hari yang dipesan
-    dihitung, termasuk hari tanpa jam selesai (PRD 18 T3)."""
+def _week(day):
+    return day - timedelta(days=day.weekday())
+
+
+def _work_days(start_at, end_at, segments=None):
+    """Hari kerja yang dipesan. Dengan segmen, hanya hari yang dipesan, termasuk hari tanpa jam selesai (PRD 18 T3)."""
     if segments:
         days = [wib_date(from_db(s)) for s, _ in segments]
     else:
         first = wib_date(from_db(start_at))
         last = wib_date(from_db(end_at) - timedelta(seconds=1)) if end_at else first
-        days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
-    return {d - timedelta(days=d.weekday()) for d in days if d.weekday() < 5}
+        days = _each_day(first, last)
+    return {d for d in days if d.weekday() < 5}
+
+
+def _weekly_error(details):
+    return AppError(409, "weekly_category_limit",
+                    "Driver sudah menerima kategori tujuan ini pada tanggal lain di minggu kerja yang sama.", details)
 
 
 def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None, segments=None):
+    """Kategori + driver sama boleh berulang di tanggal yang sama, ditolak di tanggal lain minggu itu (PRD 19 U7)."""
     if category_id is None:
         return
-    weeks = _work_weeks(start_at, end_at, segments)
-    if not weeks:
+    days = _work_days(start_at, end_at, segments)
+    if not days:
         return
     rows = conn.execute(
         "SELECT id, start_at, end_at FROM booking WHERE driver_id = ? AND division_id = ? AND category_id = ? "
@@ -297,9 +306,9 @@ def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at
         (driver_id, division_id, category_id, exclude_id),
     ).fetchall()
     for row in rows:
-        if weeks & _work_weeks(row["start_at"], row["end_at"], segments_of(conn, row["id"])):
-            raise AppError(409, "weekly_category_limit", "Driver sudah menerima kategori tujuan ini pada minggu kerja yang sama.",
-                           [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"]}])
+        theirs = _work_days(row["start_at"], row["end_at"], segments_of(conn, row["id"]))
+        if any(d != e and _week(d) == _week(e) for d in days for e in theirs):
+            raise _weekly_error([{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"]}])
 
 
 def segments_of(conn, booking_id):
@@ -411,51 +420,105 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size,
     return {"items": [view(r, now) for r in rows], "page": page, "page_size": page_size, "total": total}
 
 
-def create(conn, actor, now, notifier, data, *, status="pending", source="web"):
-    """Pesanan baru selalu menunggu /oke driver di chat privat (ADR-010). Respons: pesanan, warnings (kosong), telegram."""
+def reject_multi_day(segments):
+    """PRD 19 U6: pesanan baru satu tanggal; lintas hari hanya data lama."""
+    if segments:
+        raise _invalid("multi_day_replaced", "Pesanan lebih dari satu hari dibuat per tanggal.", "end_date")
+
+
+def _prepare(now, data):
     start_at, end_at, segments = schedule(
         data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"],
         data.get("day_slots"),
     )
     _check_not_past(start_at, now, data["schedule_type"])
+    reject_multi_day(segments)
+    return start_at, end_at, segments
+
+
+def _insert(conn, actor, now, notifier, data, when, status, source):
+    """Cek dan simpan satu pesanan. Pemanggil membuka transaksi."""
+    start_at, end_at, segments = when
+    _require_bookable_driver(conn, data["driver_id"])
+    _check_driver_start(conn, data["driver_id"], start_at)
+    divisions.require_active(conn, data["division_id"])
+    destination_catalog.require_same_division(conn, "category", data.get("category_id"), data["division_id"])
+    location_name = destination_catalog.require_same_division(conn, "location", data.get("location_id"), data["division_id"])
+    if location_name:
+        data = {**data, "destination": location_name}
+    _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at, end_at,
+                             segments=segments)
+    _reject_overlap(conn, data["driver_id"], start_at, end_at, segments=segments)
+    stamp = to_db(now)
+    cur = conn.execute(
+        "INSERT INTO booking (driver_id, requester_name, requester_employee_id, division_id, destination, category_id, location_id, notes, schedule_type, "
+        "start_at, end_at, status, source, created_by_admin_id, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            data["driver_id"], data["requester_name"], data.get("requester_employee_id"), data["division_id"], data["destination"],
+            data.get("category_id"), data.get("location_id"),
+            data.get("notes"), data["schedule_type"], start_at, end_at, status, source, actor.admin_id, stamp,
+            stamp,
+        ),
+    )
+    booking_id = cur.lastrowid
+    _store_segments(conn, booking_id, segments)
+    row = _get(conn, booking_id)
+    audit.write(
+        conn, actor=actor, entity_type="booking", entity_id=booking_id, action="create", now=now,
+        after=_snapshot(row),
+    )
+    telegram = notifier.enqueue(
+        conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=data["driver_id"], now=now
+    )
+    if source == "web":
+        notifier.enqueue(conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"],
+                         now=now, to_group=True)
+    return booking_id, telegram
+
+
+def create(conn, actor, now, notifier, data, *, status="pending", source="web"):
+    """Pesanan baru selalu menunggu /oke driver di chat privat (ADR-010). Respons: pesanan, warnings (kosong), telegram."""
+    when = _prepare(now, data)
     with transaction(conn):
-        _require_bookable_driver(conn, data["driver_id"])
-        _check_driver_start(conn, data["driver_id"], start_at)
-        divisions.require_active(conn, data["division_id"])
-        destination_catalog.require_same_division(conn, "category", data.get("category_id"), data["division_id"])
-        location_name = destination_catalog.require_same_division(conn, "location", data.get("location_id"), data["division_id"])
-        if location_name:
-            data = {**data, "destination": location_name}
-        _reject_weekly_duplicate(conn, data["driver_id"], data["division_id"], data.get("category_id"), start_at, end_at,
-                                 segments=segments)
-        _reject_overlap(conn, data["driver_id"], start_at, end_at, segments=segments)
-        stamp = to_db(now)
-        cur = conn.execute(
-            "INSERT INTO booking (driver_id, requester_name, requester_employee_id, division_id, destination, category_id, location_id, notes, schedule_type, "
-            "start_at, end_at, status, source, created_by_admin_id, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                data["driver_id"], data["requester_name"], data.get("requester_employee_id"), data["division_id"], data["destination"],
-                data.get("category_id"), data.get("location_id"),
-                data.get("notes"), data["schedule_type"], start_at, end_at, status, source, actor.admin_id, stamp,
-                stamp,
-            ),
-        )
-        booking_id = cur.lastrowid
-        _store_segments(conn, booking_id, segments)
-        row = _get(conn, booking_id)
-        audit.write(
-            conn, actor=actor, entity_type="booking", entity_id=booking_id, action="create", now=now,
-            after=_snapshot(row),
-        )
-        telegram = notifier.enqueue(
-            conn, kind="booking_confirm_request", booking_id=booking_id, driver_id=data["driver_id"], now=now
-        )
-        if source == "web":
-            notifier.enqueue(conn, kind="booking_created", booking_id=booking_id, driver_id=data["driver_id"],
-                             now=now, to_group=True)
+        booking_id, telegram = _insert(conn, actor, now, notifier, data, when, status, source)
         row = _get(conn, booking_id)
     return {"booking": view(row, now), "warnings": [], "telegram": telegram}
+
+
+def _item_error(index, exc):
+    details = [{**d, "field": f"items.{index}.{d.get('field')}"} for d in exc.details] or [
+        {"field": f"items.{index}", "reason": exc.code}]
+    return AppError(exc.status, exc.code, exc.message, details, exc.headers)
+
+
+def create_batch(conn, actor, now, notifier, common, items, *, source="web"):
+    """PRD 19 U6: satu pesanan per tanggal, semua tersimpan atau tidak sama sekali. `field` galat: items.<n>.<nama>."""
+    if len({item["date"] for item in items}) != len(items):
+        raise _invalid("duplicate_date", "Tiap tanggal cukup diisi sekali.", "items")
+    prepared, weekly = [], set()
+    for index, item in enumerate(items):
+        day = item["date"]
+        data = {**common, **item, "start_date": day, "end_date": day if item.get("end_time") else None}
+        try:
+            prepared.append((data, _prepare(now, data)))
+            # Pesanan pending belum dihitung _reject_weekly_duplicate, jadi sesama isian dicek di sini (U7).
+            if day.weekday() < 5:
+                key = (data["driver_id"], data["category_id"], _week(day))
+                if key in weekly:
+                    raise _weekly_error([{"field": "category_id", "reason": "weekly_category_limit"}])
+                weekly.add(key)
+        except AppError as exc:
+            raise _item_error(index, exc) from None
+    made = []
+    with transaction(conn):
+        for index, (data, when) in enumerate(prepared):
+            try:
+                made.append(_insert(conn, actor, now, notifier, data, when, "pending", source))
+            except AppError as exc:
+                raise _item_error(index, exc) from None
+        rows = [(_get(conn, booking_id), telegram) for booking_id, telegram in made]
+    return [{"booking": view(row, now), "warnings": [], "telegram": telegram} for row, telegram in rows]
 
 
 def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=None):
@@ -496,7 +559,11 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
                 end_time = changes.get("end_time", None if full else (cur_end.time() if cur_end else None))
             after["start_at"], after["end_at"], segments_new = schedule(
                 start_date, start_time, end_date, end_time, after["schedule_type"], changes.get("day_slots"))
-        seg_changed = segments_new != segments_of(conn, booking_id)
+        old_segments = segments_of(conn, booking_id)
+        seg_changed = segments_new != old_segments
+        was_multi = old_segments or (cur_end and wib_date(cur_end - timedelta(seconds=1)) != cur_start.date())
+        if seg_changed and segments_new and not was_multi:
+            raise _invalid("multi_day_replaced", "Pesanan lebih dari satu hari dibuat per tanggal.", "end_date")
         telegram = None
         if after != before or seg_changed:
             if after["division_id"] != before["division_id"]:

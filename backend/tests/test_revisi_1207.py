@@ -104,6 +104,7 @@ def test_deleted_employee_frees_npp_and_new_owner_can_log_in(setup, conn):
     assert login.status_code == 200 and login.json()["employee"]["id"] == r.json()["id"]
 
 
+@pytest.mark.usefixtures("legacy_multi_day")
 def test_weekly_limit_counts_every_week_a_multi_day_booking_touches(setup, conn):
     (client, csrf), driver, division_id = setup
     link_admin(conn)

@@ -59,6 +59,31 @@ class BookingIn(BaseModel):
     day_slots: DaySlots = None
 
 
+class BatchItem(BaseModel):
+    """Satu tanggal pada pengiriman multi-tanggal (PRD 19 U6). Tanpa `end_time`: Sampai Selesai."""
+    model_config = ConfigDict(extra="forbid")
+    date: date
+    driver_id: int
+    destination: Destination
+    category_id: int
+    location_id: Optional[int] = None
+    notes: Notes = None
+    schedule_type: ScheduleType
+    start_time: Optional[time] = None
+    end_time: Optional[time] = None
+
+
+BatchItems = Annotated[list[BatchItem], Field(min_length=1, max_length=31)]
+
+
+class BookingBatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requester_employee_id: int
+    requester_name: Optional[Requester] = None
+    division_id: Optional[int] = None
+    items: BatchItems
+
+
 class BookingPatch(BaseModel):
     """Field parsial: yang tidak dikirim tidak berubah. Hanya `notes`, `end_date`, dan `end_time` yang boleh null."""
 
@@ -238,6 +263,15 @@ def create_booking(
     return bookings.create(
         conn, _actor(session), now, notifier, _resolve_requester(conn, body.model_dump(), creating=True),
     )
+
+
+@router.post("/bookings/batch", status_code=201)
+def create_booking_batch(body: BookingBatchIn, conn=Depends(get_conn), now=Depends(get_now),
+                         notifier=Depends(get_notifier), session=Depends(require_admin)):
+    data = body.model_dump()
+    items = data.pop("items")
+    common = _resolve_requester(conn, data, creating=True)
+    return {"items": bookings.create_batch(conn, _actor(session), now, notifier, common, items)}
 
 
 @router.get("/work-hours")

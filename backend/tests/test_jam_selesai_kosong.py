@@ -1,12 +1,17 @@
 """PRD 18 T3: jam selesai boleh kosong per hari pada pesanan lintas hari, dan butir SE gelombang 2 yang belum
 diverifikasi (bentrok dan batas mingguan jam per hari, nomor driver tidak ikut ekspor)."""
 
+import pytest
+
 from io import BytesIO
 
 from openpyxl import load_workbook
 
 from conftest import booking_body, hdr
 from test_admin_bot import setup  # noqa: F401
+
+
+pytestmark = pytest.mark.usefixtures("legacy_multi_day")
 
 
 def day(date, start, end=None):

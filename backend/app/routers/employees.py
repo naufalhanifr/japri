@@ -11,7 +11,7 @@ from ..deps import client_ip, get_conn, get_notifier, get_now, get_settings, req
 from ..drivers import chat_url
 from ..errors import AppError
 from ..timeutil import wib_date
-from .bookings import DaySlots, Destination, Notes
+from .bookings import BatchItems, DaySlots, Destination, Notes
 
 employee_router = APIRouter(prefix="/api/employee")
 
@@ -45,6 +45,11 @@ class ProfilePatch(BaseModel):
         if isinstance(value, dict) and any(item is None for item in value.values()):
             raise ValueError("Field tidak boleh null.")
         return value
+
+
+class EmployeeBatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: BatchItems
 
 
 class EmployeeBookingIn(BaseModel):
@@ -204,12 +209,23 @@ def get_booking(booking_id: int, conn=Depends(get_conn), now=Depends(get_now),
 def create_booking(body: EmployeeBookingIn, conn=Depends(get_conn), now=Depends(get_now),
                    notifier=Depends(get_notifier),
                    settings=Depends(get_settings), session=Depends(require_employee_ready)):
-    data = body.model_dump()
-    data.update(requester_employee_id=session.admin.id, requester_name=session.admin.display_name,
-                division_id=session.admin.division_id)
+    data = {**body.model_dump(), **_requester(session)}
     result = bookings.create(conn, _employee_actor(session), now, notifier, data)
     result["booking"] = _booking_view(result["booking"])
     return result
+
+
+def _requester(session):
+    return {"requester_employee_id": session.admin.id, "requester_name": session.admin.display_name,
+            "division_id": session.admin.division_id}
+
+
+@employee_router.post("/bookings/batch", status_code=201)
+def create_booking_batch(body: EmployeeBatchIn, conn=Depends(get_conn), now=Depends(get_now),
+                         notifier=Depends(get_notifier), session=Depends(require_employee_ready)):
+    results = bookings.create_batch(conn, _employee_actor(session), now, notifier, _requester(session),
+                                    body.model_dump()["items"])
+    return {"items": [{**r, "booking": _booking_view(r["booking"])} for r in results]}
 
 
 @employee_router.patch("/bookings/{booking_id}")
