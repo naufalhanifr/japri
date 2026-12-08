@@ -129,20 +129,20 @@ def test_migration_0017_up_down_up_and_guard(tmp_path):
     assert migrate.down(conn) == [17]
     assert "booking_segment" not in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
     assert "is_superadmin" not in [r[1] for r in conn.execute("PRAGMA table_info(admin)")]
-    assert migrate.up(conn) == [17, 18]
-    assert migrate.current_version(conn) == 18
+    assert migrate.up(conn) == [17, 18, 19]
+    assert migrate.current_version(conn) == 19
 
 
 def test_migration_0018_menolak_turun_saat_jam_selesai_kosong_tersimpan(tmp_path):
     conn = connect(str(tmp_path / "m.db"))
-    migrate.up(conn)
+    migrate.up(conn, target=18)
     conn.execute("PRAGMA foreign_keys = OFF")
     conn.execute("INSERT INTO booking_segment (booking_id, start_at, end_at) VALUES (999, '2026-12-14T01:00:00Z', NULL)")
     with pytest.raises(Exception, match="down_ditolak_jam_selesai_kosong"):
         migrate.down(conn)
     conn.execute("DELETE FROM booking_segment")
     assert migrate.down(conn) == [18]
-    assert migrate.up(conn) == [18]
+    assert migrate.up(conn, target=18) == [18]
 
 
 def test_pesan_membuka_tautan_dan_booking_tetap_diterima(setup, tclient, tg, conn):

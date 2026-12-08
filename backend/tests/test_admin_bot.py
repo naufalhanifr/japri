@@ -373,7 +373,7 @@ def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
     assert migrate.down(conn) == [15]
     assert [tuple(r) for r in conn.execute("SELECT id, email FROM admin")] == before
     assert "admin_id" not in [r[1] for r in conn.execute("PRAGMA table_info(telegram_message)")]
-    assert migrate.up(conn) == [15, 16, 17, 18]
+    assert migrate.up(conn) == [15, 16, 17, 18, 19]
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 

@@ -3,11 +3,16 @@
 from datetime import datetime, timezone
 
 import pytest
+from fastapi.testclient import TestClient
 
-from app import bookings, messages
+from app import bookings, messages, migrate
+from app.db import connect
 from app.errors import AppError
-from conftest import booking_body, hdr, message_update, post_update
+from conftest import booking_body, hdr, link_driver, make_driver, message_update, post_update
 from test_admin_bot import setup  # noqa: F401
+
+
+TEMP, NEW = "sementara-aman-1234", "sandi-baru-aman-1234"
 
 
 def post(setup, **kw):
@@ -114,3 +119,66 @@ def test_tolak_dan_jadwal(setup, conn, tclient, tg):
     assert last() == messages.TOLAK_NONE and rows[first]["status"] == "active"
     driver_says(tclient, "/jadwal")
     assert "Terkonfirmasi" in last() and "1 Des" not in last()
+
+
+def make_login(setup, **fields):
+    (client, csrf), driver, _ = setup
+    return client.patch(f"/api/admin/drivers/{driver['id']}", headers=hdr(csrf), json=fields)
+
+
+def sign_in(app, npp, password):
+    client = TestClient(app, base_url="https://testserver")
+    return client, client.post("/api/login", json={"identifier": npp, "password": password})
+
+
+def test_login_driver(setup, conn, tapp):
+    (admin, csrf), driver, division = setup
+    assert code(make_login(setup, npp="DRV-01")) == (422, "driver_login_incomplete")
+    saved = make_login(setup, npp="drv-01", temporary_password=TEMP)
+    assert saved.status_code == 200 and saved.json()["has_login"] is True
+    assert "DRV-01" not in saved.text.upper() and "DRV-01" not in admin.get("/api/admin/drivers").text.upper()
+    assert not [r for r in conn.execute("SELECT * FROM audit_log") if "DRV-01" in str(tuple(r)).upper() or TEMP in str(tuple(r))]
+    taken = admin.post("/api/admin/employees", headers=hdr(csrf), json={
+        "npp": "DRV-01", "display_name": "X", "division_id": int(division), "temporary_password": TEMP})
+    assert code(taken) == (409, "npp_exists")
+
+    mine = post(setup).json()["booking"]["id"]
+    other = make_driver(setup[0], name="Lain", vehicle_plate="B 8 Z")
+    link_driver(conn, other["id"], chat_id=6009)
+    theirs = admin.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(other["id"], division)).json()["booking"]["id"]
+
+    client, r = sign_in(tapp, "DRV-01", TEMP)
+    assert r.status_code == 200 and r.json()["role"] == "driver" and r.json()["account"]["must_change_password"]
+    token = r.json()["csrf_token"]
+    assert code(client.get("/api/driver/bookings")) == (403, "password_change_required")
+    assert client.post("/api/driver/change-password", json={"current_password": TEMP, "new_password": NEW}).status_code == 403  # CSRF
+    assert client.post("/api/driver/change-password", headers=hdr(token),
+                       json={"current_password": TEMP, "new_password": NEW}).status_code == 204
+    assert client.get("/api/driver/me").status_code == 401  # sesi dicabut setelah ganti sandi
+
+    client, r = sign_in(tapp, "DRV-01", NEW)
+    listed = client.get("/api/driver/bookings")
+    assert [item["id"] for item in listed.json()["items"]] == [mine]
+    assert client.get(f"/api/driver/bookings/{theirs}").status_code == 404
+    phone = conn.execute("SELECT phone FROM driver WHERE id = ?", (driver["id"],)).fetchone()[0]
+    everything = client.get("/api/driver/me").text + listed.text + client.get(f"/api/driver/bookings/{mine}").text + r.text
+    assert phone not in everything and "DRV-01" not in everything.upper()
+    for url in ("/api/admin/me", "/api/admin/bookings", "/api/employee/me", "/api/employee/bookings"):
+        assert client.get(url).status_code == 401, url
+
+    assert make_login(setup, is_active=False).status_code == 200
+    assert client.get("/api/driver/me").status_code == 401
+    assert sign_in(tapp, "DRV-01", NEW)[1].status_code == 401
+
+
+def test_migrasi_0019_naik_dari_18_dan_turun_dijaga(tmp_path):
+    conn = connect(str(tmp_path / "m.db"))
+    migrate.up(conn, target=18)
+    assert migrate.up(conn) == [19]
+    assert migrate.down(conn) == [19] and migrate.up(conn) == [19]
+    driver = conn.execute("INSERT INTO driver (name, phone, vehicle_type, vehicle_plate, command_alias, created_at, updated_at) "
+                          "VALUES ('B', '081', 'Avanza', 'B 1', 'b', 'x', 'x')").lastrowid
+    conn.execute("INSERT INTO driver_login (driver_id, npp, password_hash, updated_at) VALUES (?, 'DRV-9', 'h', 'x')", (driver,))
+    with pytest.raises(Exception, match="down_ditolak_akun_driver"):
+        migrate.down(conn)
+    assert migrate.current_version(conn) == 19

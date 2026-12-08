@@ -62,6 +62,11 @@ def _admin_body(identity):
             "is_superadmin": identity.is_superadmin}
 
 
+def _driver_body(identity):
+    return {"id": identity.id, "display_name": identity.display_name,
+            "must_change_password": identity.must_change_password}
+
+
 @unified_login_router.post("/login")
 def unified_login(body: UnifiedLoginIn, request: Request, response: Response, conn=Depends(get_conn),
                   settings=Depends(get_settings), now=Depends(get_now)):
@@ -70,7 +75,8 @@ def unified_login(body: UnifiedLoginIn, request: Request, response: Response, co
     response.set_cookie(auth.COOKIE_NAME, token, max_age=settings.session_ttl_minutes * 60, path="/",
                         httponly=True, secure=settings.cookie_secure, samesite="lax")
     response.headers["Cache-Control"] = "no-store"
-    account = (_admin_body(identity) if identity.role == "admin" else
+    account = (_driver_body(identity) if identity.role == "driver" else
+               _admin_body(identity) if identity.role == "admin" else
                {"id": identity.id, "npp": identity.npp, "display_name": identity.display_name,
                 "division_id": identity.division_id, "must_change_password": identity.must_change_password})
     return {"role": identity.role, "account": account, "csrf_token": csrf}

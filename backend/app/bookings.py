@@ -114,6 +114,7 @@ def view(row, now):
         "division_id": row["division_id"],
         "destination": row["destination"],
         "category_id": row["category_id"],
+        "category_name": row["category_name"],
         "location_id": row["location_id"],
         "notes": row["notes"],
         "schedule_type": row["schedule_type"],

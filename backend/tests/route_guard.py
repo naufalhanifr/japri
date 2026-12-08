@@ -38,7 +38,7 @@ def find_route_violations(client, csrf_token):
             continue
         if path == "/api/login":
             continue
-        if not path.startswith(("/api/admin/", "/api/employee/")):
+        if not path.startswith(("/api/admin/", "/api/employee/", "/api/driver/")):
             problems.append(f"route di luar /api/public, /api/admin, /api/employee, dan webhook: {path}")
             continue
         for method in sorted(methods):

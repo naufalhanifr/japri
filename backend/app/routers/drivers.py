@@ -14,6 +14,8 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 VehicleType = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 Plate = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+Npp = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=20)]
+TemporaryPassword = Annotated[str, StringConstraints(min_length=1, max_length=1024)]
 Alias = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
 EarliestStart = Annotated[str, StringConstraints(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
 
@@ -26,6 +28,9 @@ class DriverIn(BaseModel):
     vehicle_plate: Plate
     command_alias: Optional[Alias] = None
     earliest_start_time: Optional[EarliestStart] = None
+    # Hanya-tulis (PRD 19 U1): tidak pernah muncul di respons mana pun.
+    npp: Optional[Npp] = None
+    temporary_password: Optional[TemporaryPassword] = None
 
 
 class DriverPatch(BaseModel):
@@ -40,6 +45,8 @@ class DriverPatch(BaseModel):
     earliest_start_time: Optional[EarliestStart] = None
     is_active: bool = None
     is_on_leave: bool = None
+    npp: Npp = None
+    temporary_password: TemporaryPassword = None
 
 
 @router.get("/drivers")

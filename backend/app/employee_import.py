@@ -81,7 +81,7 @@ def import_file(conn, data, now, actor):
     rows = parse(data, divisions)
     with transaction(conn):
         for number, npp, name, division_id, password_hash in rows:
-            if conn.execute("SELECT 1 FROM admin WHERE npp = ? COLLATE NOCASE AND deleted_at IS NULL", (npp,)).fetchone():
+            if auth.npp_taken(conn, npp):
                 _invalid(number, "npp_exists", "NPP sudah terdaftar.")
             cur = conn.execute(
                 "INSERT INTO admin (email, npp, password_hash, display_name, role, division_id, must_change_password, created_at) "
