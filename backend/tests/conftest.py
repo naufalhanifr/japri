@@ -318,3 +318,10 @@ def legacy_multi_day(monkeypatch):
     """Pesanan lintas hari lama masih ada di data; API baru menolak membuatnya (PRD 19 U6)."""
     from app import bookings
     monkeypatch.setattr(bookings, "reject_multi_day", lambda segments: None)
+
+
+@pytest.fixture
+def no_weekly_limit(monkeypatch):
+    """Untuk tes bentrok jam: batas kategori mingguan (PRD 19 U7) dimatikan agar tidak mendahului."""
+    from app import bookings
+    monkeypatch.setattr(bookings, "_reject_weekly_duplicate", lambda *args, **kwargs: None)

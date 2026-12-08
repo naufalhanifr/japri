@@ -70,7 +70,9 @@ def test_weekly_category_limit_counts_only_accepted_weekdays(session, conn, cloc
         return booking_id
 
     pending = make("2026-11-25")
-    second_pending = make("2026-11-26")
+    # Data lama: dua pending bertentangan (sekarang ditolak saat dipesan, PRD 19.1), diperiksa lagi saat /oke.
+    second_pending = make("2026-11-26", cat=other_category)
+    conn.execute("UPDATE booking SET category_id = ? WHERE id = ?", (category, second_pending))
     bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, pending, driver["id"])
     with pytest.raises(Exception, match="weekly_category_limit"):
         bookings.confirm(conn, Actor.driver(driver["id"], "Driver"), clock(), notifier, second_pending, driver["id"])
@@ -130,15 +132,17 @@ def test_concurrent_confirm_accepts_only_one_category(session, settings, conn, c
     driver = make_driver(session)
     link_driver(conn, driver["id"])
     category = option(session, "category", division_id, "Kreden")
+    other = option(session, "category", division_id, "Rapat")
     ids = []
-    for day in ("2026-11-25", "2026-11-26"):
+    for day, chosen in (("2026-11-25", category), ("2026-11-26", other)):
         response = client.post(
             "/api/admin/bookings", json=booking_body(
-                driver["id"], division_id, start_date=day, end_date=day, category_id=category,
+                driver["id"], division_id, start_date=day, end_date=day, category_id=chosen,
             ), headers=hdr(csrf),
         )
         assert response.status_code == 201
         ids.append(response.json()["booking"]["id"])
+    conn.execute("UPDATE booking SET category_id = ?", (category,))  # data lama: dua pending bertentangan
     barrier = threading.Barrier(2)
     results = []
 

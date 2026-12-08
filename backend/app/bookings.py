@@ -289,27 +289,35 @@ def _work_days(start_at, end_at, segments=None):
     return {d for d in days if d.weekday() < 5}
 
 
-def _weekly_error(details):
-    return AppError(409, "weekly_category_limit",
-                    "Driver sudah menerima kategori tujuan ini pada tanggal lain di minggu kerja yang sama.", details)
+def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None, segments=None,
+                             pending_locks=True):
+    """Kategori + driver sama boleh berulang di tanggal yang sama, ditolak di tanggal lain minggu itu (PRD 19 U7).
 
-
-def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at, end_at, exclude_id=None, segments=None):
-    """Kategori + driver sama boleh berulang di tanggal yang sama, ditolak di tanggal lain minggu itu (PRD 19 U7)."""
+    `pending_locks=False` dipakai saat /oke: dari dua pesanan pending lama yang bertentangan, yang pertama diterima.
+    """
     if category_id is None:
         return
     days = _work_days(start_at, end_at, segments)
     if not days:
         return
+    statuses = "'pending', 'active', 'completed'" if pending_locks else "'active', 'completed'"
     rows = conn.execute(
         "SELECT id, start_at, end_at FROM booking WHERE driver_id = ? AND division_id = ? AND category_id = ? "
-        "AND status IN ('active', 'completed') AND deleted_at IS NULL AND id IS NOT ? ORDER BY start_at, id",
+        f"AND status IN ({statuses}) AND deleted_at IS NULL AND id IS NOT ? ORDER BY start_at, id",
         (driver_id, division_id, category_id, exclude_id),
     ).fetchall()
     for row in rows:
         theirs = _work_days(row["start_at"], row["end_at"], segments_of(conn, row["id"]))
-        if any(d != e and _week(d) == _week(e) for d in days for e in theirs):
-            raise _weekly_error([{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"]}])
+        clash = sorted(e for d in days for e in theirs if d != e and _week(d) == _week(e))
+        if clash:
+            # Untuk pop up FE: hanya nama driver, kategori, dan tanggal; tanpa pemesan atau tujuan.
+            names = conn.execute("SELECT (SELECT name FROM driver WHERE id = ?), "
+                                 "(SELECT name FROM destination_category WHERE id = ?)", (driver_id, category_id)).fetchone()
+            raise AppError(
+                409, "weekly_category_limit",
+                "Driver sudah punya pesanan dengan kategori tujuan ini pada tanggal lain di minggu kerja yang sama.",
+                [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"],
+                  "driver_name": names[0], "category_name": names[1], "date": clash[0].isoformat()}])
 
 
 def segments_of(conn, booking_id):
@@ -505,18 +513,12 @@ def create_batch(conn, actor, now, notifier, common, items, *, source="web"):
     """PRD 19 U6: satu pesanan per tanggal, semua tersimpan atau tidak sama sekali. `field` galat: items.<n>.<nama>."""
     if len({item["date"] for item in items}) != len(items):
         raise _invalid("duplicate_date", "Tiap tanggal cukup diisi sekali.", "items")
-    prepared, weekly = [], set()
+    prepared = []
     for index, item in enumerate(items):
         day = item["date"]
         data = {**common, **item, "start_date": day, "end_date": day if item.get("end_time") else None}
         try:
             prepared.append((data, _prepare(now, data)))
-            # Pesanan pending belum dihitung _reject_weekly_duplicate, jadi sesama isian dicek di sini (U7).
-            if day.weekday() < 5:
-                key = (data["driver_id"], data["category_id"], _week(day))
-                if key in weekly:
-                    raise _weekly_error([{"field": "category_id", "reason": "weekly_category_limit"}])
-                weekly.add(key)
         except AppError as exc:
             raise _item_error(index, exc) from None
     made = []
@@ -525,6 +527,10 @@ def create_batch(conn, actor, now, notifier, common, items, *, source="web"):
             try:
                 made.append(_insert(conn, actor, now, notifier, data, when, "pending", source))
             except AppError as exc:
+                batch_ids = {booking_id for booking_id, _ in made}
+                for detail in exc.details:  # bentrok dengan isian lain: id-nya ikut dibatalkan, jangan dikirim
+                    if detail.get("booking_id") in batch_ids:
+                        del detail["booking_id"]
                 raise _item_error(index, exc) from None
         rows = [(_get(conn, booking_id), telegram) for booking_id, telegram in made]
     return [{"booking": view(row, now), "warnings": [], "telegram": telegram} for row, telegram in rows]
@@ -597,7 +603,10 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             moved = seg_changed or any(after[k] != before[k] for k in ("driver_id", "start_at", "end_at"))
             if driver_changed or after["start_at"] != before["start_at"]:
                 _check_driver_start(conn, after["driver_id"], after["start_at"])
-            if any(after[k] != before[k] for k in ("driver_id", "division_id", "category_id", "start_at", "end_at")):
+            # Ganti jam di tanggal yang sama tidak dicek, agar data lama yang sudah bertentangan masih bisa diubah.
+            if any(after[k] != before[k] for k in ("driver_id", "division_id", "category_id")) or \
+                    _work_days(after["start_at"], after["end_at"], segments_new) != \
+                    _work_days(before["start_at"], before["end_at"], old_segments):
                 _reject_weekly_duplicate(conn, after["driver_id"], after["division_id"], after["category_id"],
                                          after["start_at"], after["end_at"], booking_id, segments_new)
             # booking selesai tidak ikut dihitung bentrok, jadi memindahnya juga tidak dicek
@@ -723,7 +732,7 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
         if row["status"] == "pending":
             segments = segments_of(conn, booking_id)
             _reject_weekly_duplicate(conn, row["driver_id"], row["division_id"], row["category_id"], row["start_at"],
-                                     row["end_at"], booking_id, segments)
+                                     row["end_at"], booking_id, segments, pending_locks=False)
             _reject_overlap(conn, row["driver_id"], row["start_at"], row["end_at"], booking_id, segments)
         stamp = to_db(now)
         cur = conn.execute(

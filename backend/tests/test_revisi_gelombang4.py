@@ -1,14 +1,17 @@
 """PRD 19 (gelombang 4, JAPRI-169)."""
 
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import bookings, messages, migrate
+from app.config import Settings
 from app.db import connect
 from app.errors import AppError
-from conftest import booking_body, hdr, link_driver, make_driver, message_update, post_update
+from app.main import create_app
+from conftest import booking_body, hdr, link_driver, login, make_driver, message_update, post_update
 from test_admin_bot import setup  # noqa: F401
 
 
@@ -184,9 +187,48 @@ def test_migrasi_0019_naik_dari_18_dan_turun_dijaga(tmp_path):
     assert migrate.current_version(conn) == 19
 
 
-def test_oke_ditolak_batas_mingguan_menyebut_alasannya(setup, tclient, tg, conn):
+def test_pending_mengunci_saat_pesan_tetapi_oke_pertama_data_lama_lolos(setup, tclient, tg, conn):
     first = post(setup, start_date="2026-12-14", end_date="2026-12-14").json()["booking"]["id"]
-    post(setup, start_date="2026-12-15", end_date="2026-12-15")  # keduanya pending, jadi masih diterima
-    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (first,))
-    driver_says(tclient, "/oke")
+    blocked = post(setup, start_date="2026-12-15", end_date="2026-12-15")
+    assert code(blocked) == (409, "weekly_category_limit")
+    detail = blocked.json()["error"]["details"][0]
+    assert (detail["booking_id"], detail["date"], detail["driver_name"]) == (first, "2026-12-14", setup[1]["name"])
+    assert detail["category_name"] and set(detail) == {"field", "reason", "booking_id", "date", "driver_name", "category_name"}
+
+    (client, csrf) = setup[0]
+    assert client.post(f"/api/admin/bookings/{first}/cancel", headers=hdr(csrf)).status_code == 200  # membebaskan
+    second = post(setup, start_date="2026-12-15", end_date="2026-12-15").json()["booking"]["id"]
+    conn.execute("UPDATE booking SET status = 'pending', cancelled_at = NULL, cancelled_by = NULL WHERE id = ?", (first,))
+    # Data lama: dua pending bertentangan. Ganti jam tetap boleh, /oke pertama lolos, yang kedua ditolak.
+    assert client.patch(f"/api/admin/bookings/{second}", headers=hdr(csrf),
+                        json={"start_time": "09:00", "end_time": "10:00"}).status_code == 200
+    bookings_status = lambda i: conn.execute("SELECT status FROM booking WHERE id = ?", (i,)).fetchone()[0]
+    for booking_id, expected in ((first, "active"), (second, "pending")):
+        ask = conn.execute("SELECT id FROM telegram_message WHERE booking_id = ? AND to_group = 0 AND admin_id IS NULL "
+                           "ORDER BY id LIMIT 1", (booking_id,)).fetchone()[0]
+        conn.execute("UPDATE telegram_message SET telegram_message_id = ?, status = 'sent' WHERE id = ?", (500 + booking_id, ask))
+        assert post_update(tclient, message_update("/oke", reply_to=500 + booking_id)).status_code == 200
+        assert bookings_status(booking_id) == expected
     assert tg.sent[-1]["text"] == messages.OKE_WEEKLY
+
+
+@pytest.mark.parametrize("configured", ["", "alvin_grab"])
+def test_kontak_grab_hanya_lewat_redirect_untuk_yang_login(settings, admin_id, clock, configured):
+    app = create_app(replace(settings, grab_contact_telegram=configured), clock)
+    client = TestClient(app, base_url="https://testserver")
+    for url in ("/api/admin/grab-contact", "/api/admin/grab-contact/chat", "/api/employee/grab-contact/chat"):
+        assert client.get(url, follow_redirects=False).status_code == 401
+    assert login(client).status_code == 200
+    assert client.get("/api/admin/grab-contact").json() == {"configured": bool(configured)}
+    r = client.get("/api/admin/grab-contact/chat", follow_redirects=False)
+    if configured:
+        assert (r.status_code, r.headers["location"], r.headers["cache-control"]) == (302, "https://t.me/alvin_grab", "no-store")
+    else:
+        assert code(r) == (404, "grab_contact_missing")
+
+
+@pytest.mark.parametrize("value", ["https://t.me/x", "a b", "abc", "1abcde"])
+def test_kontak_grab_tidak_valid_ditolak(value):
+    with pytest.raises(ValueError):
+        Settings.from_env({"JAPRI_GRAB_CONTACT_TELEGRAM": value})
+    assert Settings.from_env({"JAPRI_GRAB_CONTACT_TELEGRAM": "@Alvin_1"}).grab_contact_telegram == "Alvin_1"

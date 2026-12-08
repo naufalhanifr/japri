@@ -1,4 +1,5 @@
 import os
+import re
 from dataclasses import dataclass, field
 
 PREFIX = "JAPRI_"
@@ -38,6 +39,14 @@ def _opt_int(env, name):
         raise ValueError(f"{PREFIX}{name} harus bilangan bulat") from None
 
 
+def _telegram_username(env, name):
+    """Username tanpa @. Kosong: fitur mati. Isi tidak valid menghentikan aplikasi agar tidak jadi tautan rusak."""
+    value = env.get(PREFIX + name, "").strip().lstrip("@")
+    if value and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", value):
+        raise ValueError(f"{PREFIX}{name} harus username Telegram, 5 sampai 32 huruf, angka, atau garis bawah")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     db_path: str = "data/japri.db"
@@ -48,6 +57,8 @@ class Settings:
     telegram_group_chat_id: int = None
     telegram_api_base: str = "https://api.telegram.org"
     link_token_ttl_hours: int = 72
+    # Kontak untuk permintaan kode Grab Bisnis (PRD 19.1 U19). Hanya sampai ke pengguna login lewat redirect.
+    grab_contact_telegram: str = ""
     # Alamat publik situs untuk tombol login /booking di bot (https, tanpa garis miring akhir). Kosong: tombol tidak dibuat.
     public_base_url: str = ""
     # SA 2.2: nilai awal Proposed / Needs confirmation.
@@ -81,6 +92,7 @@ class Settings:
             telegram_group_chat_id=_opt_int(env, "TELEGRAM_GROUP_CHAT_ID"),
             telegram_api_base=(env.get(PREFIX + "TELEGRAM_API_BASE") or d.telegram_api_base).rstrip("/"),
             public_base_url=env.get(PREFIX + "PUBLIC_BASE_URL", "").strip().rstrip("/"),
+            grab_contact_telegram=_telegram_username(env, "GRAB_CONTACT_TELEGRAM"),
             link_token_ttl_hours=_int(env, "LINK_TOKEN_TTL_HOURS", d.link_token_ttl_hours),
             session_ttl_minutes=_int(env, "SESSION_TTL_MINUTES", d.session_ttl_minutes),
             session_idle_minutes=_int(env, "SESSION_IDLE_MINUTES", d.session_idle_minutes),

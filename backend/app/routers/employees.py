@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .. import auth, bookings, destination_catalog, divisions
 from ..audit import Actor
 from ..deps import client_ip, get_conn, get_notifier, get_now, get_settings, require_employee, require_employee_ready
-from ..drivers import chat_url
+from ..drivers import chat_url, grab_contact_url
 from ..errors import AppError
 from ..timeutil import wib_date
 from .bookings import BatchItems, DaySlots, Destination, Notes
@@ -173,6 +173,16 @@ def create_category(body: CategoryIn, response: Response, conn=Depends(get_conn)
 @employee_router.get("/drivers/{driver_id}/chat", status_code=302)
 def chat_driver(driver_id: int, conn=Depends(get_conn), session=Depends(require_employee_ready)):
     return RedirectResponse(chat_url(conn, driver_id), 302, headers={"Cache-Control": "no-store"})
+
+
+@employee_router.get("/grab-contact")
+def grab_contact(settings=Depends(get_settings), session=Depends(require_employee_ready)):
+    return {"configured": bool(settings.grab_contact_telegram)}
+
+
+@employee_router.get("/grab-contact/chat", status_code=302)
+def chat_grab_contact(settings=Depends(get_settings), session=Depends(require_employee_ready)):
+    return RedirectResponse(grab_contact_url(settings), 302, headers={"Cache-Control": "no-store"})
 
 
 @employee_router.get("/work-hours")

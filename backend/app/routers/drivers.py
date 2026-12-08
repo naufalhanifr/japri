@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from .. import drivers
 from ..audit import Actor
-from ..deps import get_conn, get_now, require_admin
+from ..deps import get_conn, get_now, get_settings, require_admin
 
 router = APIRouter()
 
@@ -62,6 +62,16 @@ def list_drivers(
 @router.get("/drivers/{driver_id}/chat", status_code=302)
 def chat_driver(driver_id: int, conn=Depends(get_conn), session=Depends(require_admin)):
     return RedirectResponse(drivers.chat_url(conn, driver_id), 302, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/grab-contact")
+def grab_contact(settings=Depends(get_settings)):
+    return {"configured": bool(settings.grab_contact_telegram)}
+
+
+@router.get("/grab-contact/chat", status_code=302)
+def chat_grab_contact(settings=Depends(get_settings)):
+    return RedirectResponse(drivers.grab_contact_url(settings), 302, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/drivers", status_code=201)

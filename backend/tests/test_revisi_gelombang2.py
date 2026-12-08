@@ -26,6 +26,7 @@ def reason(r):
     return r.json()["error"]["details"][0]["reason"]
 
 
+@pytest.mark.usefixtures("no_weekly_limit")
 def test_jam_per_hari_hanya_menempati_jam_yang_dipilih(setup):
     driver, division_id = setup[1], setup[2]
     multi = booking_body(driver["id"], division_id, start_date="2026-12-14", end_date="2026-12-16", start_time=None,

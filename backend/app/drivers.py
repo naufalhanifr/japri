@@ -120,6 +120,12 @@ def chat_url(conn, driver_id):
     return "https://wa.me/" + ("62" + digits[1:] if digits.startswith("0") else digits)
 
 
+def grab_contact_url(settings):
+    if not settings.grab_contact_telegram:
+        raise AppError(404, "grab_contact_missing", "Kontak Grab Bisnis belum diatur.")
+    return "https://t.me/" + settings.grab_contact_telegram
+
+
 def _load(conn, driver_id, now):
     row = conn.execute(_SELECT + " WHERE d.id = ?", (driver_id,)).fetchone()
     if row is None:

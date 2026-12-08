@@ -33,6 +33,7 @@ def single(setup, date, start, end):
         driver["id"], division, start_date=date, end_date=date, start_time=start, end_time=end))
 
 
+@pytest.mark.usefixtures("no_weekly_limit")
 def test_hari_tanpa_jam_selesai_memblokir_sampai_24_jam_itu_saja(setup, conn):
     # PRD 19 U11: Sampai Selesai memblokir dari jam mulai sampai 24:00 WIB hari itu; hari lain tidak terpengaruh.
     made = multi(setup, [day("2026-12-14", "08:00", "10:00"), day("2026-12-15", "08:00"),
@@ -46,6 +47,7 @@ def test_hari_tanpa_jam_selesai_memblokir_sampai_24_jam_itu_saja(setup, conn):
     assert clash.status_code == 409 and clash.json()["error"]["code"] == "booking_overlap"
 
 
+@pytest.mark.usefixtures("no_weekly_limit")
 def test_pesanan_dengan_hari_terakhir_tanpa_jam_selesai_bentrok_di_hari_lain_juga(setup):
     made = multi(setup, [day("2026-12-14", "08:00", "10:00"), day("2026-12-15", "08:00")])
     assert made.status_code == 201, made.text
