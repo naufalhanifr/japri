@@ -10,28 +10,32 @@ _CODE_BY_STATUS = {400: "bad_request", 403: "forbidden", 429: "rate_limited"}
 ALLOWED_UPDATES = ["message", "callback_query"]
 COMMANDS = [
     {"command": "pesan", "description": "Admin: tautan masuk form pesanan"},
+    {"command": "jadwal", "description": "Lihat jadwal Anda"},
     {"command": "oke", "description": "Terima pesanan baru"},
+    {"command": "tolak", "description": "Tolak pesanan baru (wajib menulis alasan)"},
     {"command": "selesai", "description": "Tandai pesanan selesai"},
     {"command": "cancel", "description": "Batalkan pesanan (driver wajib menulis alasan)"},
 ]
 _ADMIN_ONLY = {"pesan"}
+_DRIVER_ONLY = {"jadwal", "tolak"}
 
 
 def chat_commands(conn, chat_id):
     """Menu satu chat pribadi (ARD 32 M7): /oke /selesai /cancel untuk driver dan admin tertaut,
-    ditambah /pesan untuk admin (PRD 16 R1)."""
+    /pesan hanya admin (PRD 16 R1), /jadwal dan /tolak hanya driver (PRD 19)."""
     driver = conn.execute("SELECT 1 FROM driver_telegram_link l JOIN driver d ON d.id = l.driver_id "
                           "WHERE l.telegram_chat_id = ? AND d.is_active = 1", (chat_id,)).fetchone()
     admin = conn.execute("SELECT 1 FROM admin WHERE telegram_chat_id = ? AND role = 'admin' AND is_active = 1",
                          (chat_id,)).fetchone()
-    return [c for c in COMMANDS if admin or (driver and c["command"] not in _ADMIN_ONLY)]
+    return [c for c in COMMANDS
+            if (admin and c["command"] not in _DRIVER_ONLY) or (driver and c["command"] not in _ADMIN_ONLY)]
 
 
 def apply_menus(conn, client):
     """Chat pribadi lain kosong, menu grup tetap lengkap, tiap chat driver/admin tertaut sesuai perannya.
     Hanya memanggil setMyCommands; webhook tidak disentuh. Mengembalikan jumlah chat yang diatur."""
     client.set_commands([], {"type": "default"})
-    client.set_commands(COMMANDS, {"type": "all_group_chats"})
+    client.set_commands([c for c in COMMANDS if c["command"] not in _DRIVER_ONLY], {"type": "all_group_chats"})
     chats = {r[0] for r in conn.execute(
         "SELECT l.telegram_chat_id FROM driver_telegram_link l JOIN driver d ON d.id = l.driver_id WHERE d.is_active = 1 "
         "UNION SELECT telegram_chat_id FROM admin WHERE role = 'admin' AND is_active = 1 AND telegram_chat_id IS NOT NULL")}

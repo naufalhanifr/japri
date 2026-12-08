@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app import bookings
+from app import bookings, messages
 from app.errors import AppError
-from conftest import booking_body, hdr
+from conftest import booking_body, hdr, message_update, post_update
 from test_admin_bot import setup  # noqa: F401
 
 
@@ -82,3 +82,35 @@ def test_pesanan_lintas_hari_baru_ditolak(setup):
     r = client.patch(f"/api/admin/bookings/{booking_id}", headers=hdr(csrf), json={
         "schedule_type": "full_day", "end_date": "2026-11-24"})
     assert r.status_code == 422 and r.json()["error"]["details"][0]["reason"] == "multi_day_replaced"
+
+
+def driver_says(tclient, text):
+    assert post_update(tclient, message_update(text)).status_code == 200
+
+
+def test_tolak_dan_jadwal(setup, conn, tclient, tg):
+    first = post(setup, start_date="2026-11-24", end_date="2026-11-24").json()["booking"]["id"]
+    second = post(setup, start_date="2026-12-01", end_date="2026-12-01").json()["booking"]["id"]
+    ask = conn.execute("SELECT text FROM telegram_message WHERE kind = 'booking_confirm_request'").fetchone()[0]
+    assert "/tolak" in ask and ask.index("Kategori Tujuan:") < ask.index("\nTujuan:")  # U14, U17
+
+    def last():
+        return tg.sent[-1]["text"]
+
+    driver_says(tclient, "/jadwal")
+    assert last().index("24 Nov") < last().index("1 Des") and "Menunggu konfirmasi" in last()
+    driver_says(tclient, "/tolak")
+    assert last() == messages.TOLAK_NEED_REASON
+    driver_says(tclient, "/tolak sakit")
+    assert last() == messages.TOLAK_PICK  # dua menunggu, tanpa membalas pesan
+    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (first,))
+    driver_says(tclient, "/tolak sakit")  # tinggal satu yang pending
+    rows = {r["id"]: r for r in conn.execute("SELECT id, status, cancel_reason, cancelled_by FROM booking")}
+    assert (rows[second]["status"], rows[second]["cancel_reason"], rows[second]["cancelled_by"]) == (
+        "cancelled", "Ditolak driver: sakit", "driver")
+    assert rows[first]["status"] == "active"
+    assert conn.execute("SELECT COUNT(*) FROM telegram_message WHERE kind = 'booking_cancelled_by_driver'").fetchone()[0]
+    driver_says(tclient, "/tolak lagi")
+    assert last() == messages.TOLAK_NONE and rows[first]["status"] == "active"
+    driver_says(tclient, "/jadwal")
+    assert "Terkonfirmasi" in last() and "1 Des" not in last()

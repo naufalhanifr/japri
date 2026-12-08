@@ -26,7 +26,7 @@ def test_create_sends_private_and_group_message_without_phone(setup, tapp, tg, c
     assert flush(tapp) == 2
     [msg] = tg.to(DRIVER_CHAT)
     for needle in ("Konfirmasi Pesanan", "Senin, 23 November 2026", "14:00 - 16:00", "Bandara Halim", "Maya", "Operasional",
-                   "Bawa dokumen", "Balas /oke untuk menerima jadwal ini."):
+                   "Bawa dokumen", "Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak."):
         assert needle in msg["text"]
     assert "0812" not in msg["text"]
     assert rows(conn)[0]["status"] == "sent" and rows(conn)[0]["attempts"] == 1
@@ -163,7 +163,7 @@ def test_messages_sent_in_order_per_driver(setup, tapp, tg):
     changed = tg.to(DRIVER_CHAT)[-1]["text"]
     assert changed.startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>\n---\nDriver:")
     assert "\nBerubah: Tujuan dari Bandara Halim jadi X\n---\nPembuat:" in changed
-    assert changed.endswith("Balas /oke untuk menerima jadwal ini.")
+    assert changed.endswith("Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak.")
 
 
 def test_message_log_filters_and_paginates(setup, tapp, tg, conn):

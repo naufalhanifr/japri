@@ -36,7 +36,7 @@ def test_admin_command_creates_pending_booking_and_replies_in_group_without_anno
     assert flush(tapp) == 1
     assert len(tg.to(GROUP_ID)) == 1  # tidak ada pengumuman pembuatan
     [msg] = tg.to(DRIVER_CHAT)
-    assert "Konfirmasi Pesanan" in msg["text"] and "Balas /oke untuk menerima jadwal ini." in msg["text"]
+    assert "Konfirmasi Pesanan" in msg["text"] and "Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak." in msg["text"]
     audit = conn.execute("SELECT actor_type, action FROM audit_log WHERE entity_type = 'booking'").fetchone()
     assert tuple(audit) == ("admin", "create")
     assert [r["kind"] for r in conn.execute("SELECT kind FROM telegram_message")] == ["booking_confirm_request"]

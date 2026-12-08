@@ -372,6 +372,14 @@ def _get(conn, booking_id):
     return row
 
 
+def upcoming_for_driver(conn, driver_id, now):
+    """Pesanan hari ini dan mendatang yang masih terbuka, terdekat dulu (bot /jadwal, PRD 19 U16)."""
+    today = to_db(wib_day_range_utc(wib_date(now))[0])
+    return conn.execute(
+        _SELECT + " WHERE b.driver_id = ? AND b.status IN ('pending', 'active') AND b.deleted_at IS NULL "
+        "AND " + EFFECTIVE_END + " > ? ORDER BY b.start_at, b.id", (driver_id, today)).fetchall()
+
+
 def running_for_driver(conn, driver_id, now):
     """Pesanan Berjalan milik driver (FR-26, M2): active dan sudah mulai."""
     return conn.execute(
@@ -630,7 +638,7 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
 
 
 def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=None, owner_employee_id=None,
-           tell_group=False):
+           tell_group=False, only_pending=False):
     """Admin membatalkan booking pending atau active. Driver (ADR-012) hanya yang pending atau Terjadwal miliknya,
     dengan alasan. Update bersyarat: pembatalan driver dan admin yang berbalapan, satu yang berhasil."""
     by_driver = actor.type == "driver"
@@ -642,6 +650,8 @@ def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "completed":
             raise AppError(409, "booking_completed", "Pesanan yang sudah selesai tidak bisa dibatalkan.")
+        if only_pending and row["status"] != "pending":
+            raise AppError(409, "booking_not_pending", "Pesanan ini sudah tidak menunggu konfirmasi.")
         stamp = to_db(now)
         if by_driver and row["status"] == "active" and row["start_at"] <= stamp:
             raise AppError(409, "booking_running", "Pesanan yang sedang berjalan tidak bisa dibatalkan driver.")

@@ -232,7 +232,7 @@ def test_set_commands_registers_menu_without_touching_webhook(settings, conn, ca
     s = replace(settings, telegram_bot_token=BOT_TOKEN)
     assert cli._set_commands(s, conn, transport=httpx2.MockTransport(handler)) == 0
     assert set(calls) == {"setMyCommands"}
-    assert [c["command"] for c in COMMANDS] == ["pesan", "oke", "selesai", "cancel"]
+    assert [c["command"] for c in COMMANDS] == ["pesan", "jadwal", "oke", "tolak", "selesai", "cancel"]
     out = capsys.readouterr()
     assert BOT_TOKEN not in out.out + out.err
     calls.clear()
@@ -251,11 +251,11 @@ def test_menus_are_per_chat_by_role(setup, tclient, tg, conn):
     assert by_scope[("default", None)] == []
     assert by_scope[("all_group_chats", None)] == ["pesan", "oke", "selesai", "cancel"]
     assert by_scope[("chat", ADMIN_CHAT)] == ["pesan", "oke", "selesai", "cancel"]
-    assert by_scope[("chat", DRIVER_CHAT)] == ["pesan", "oke", "selesai", "cancel"]  # akun dua peran
+    assert by_scope[("chat", DRIVER_CHAT)] == ["pesan", "jadwal", "oke", "tolak", "selesai", "cancel"]  # akun dua peran
     conn.execute("DELETE FROM admin WHERE id = ?", (both,))
     tg.commands.clear()
     apply_menus(conn, tg)
-    assert {(s.get("chat_id")): cmds for cmds, s in tg.commands}[DRIVER_CHAT] == ["oke", "selesai", "cancel"]
+    assert {(s.get("chat_id")): cmds for cmds, s in tg.commands}[DRIVER_CHAT] == ["jadwal", "oke", "tolak", "selesai", "cancel"]
 
 
 def test_linking_an_account_sets_its_chat_menu(tsession, tclient, tg, conn):
@@ -263,7 +263,7 @@ def test_linking_an_account_sets_its_chat_menu(tsession, tclient, tg, conn):
     driver = make_driver(tsession)
     code = client.post(f"/api/admin/drivers/{driver['id']}/telegram-link", headers=hdr(csrf)).json()["code"]
     bot(tclient, f"/start {code}", user=6001)
-    assert tg.commands[-1] == (["oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6001})
+    assert tg.commands[-1] == (["jadwal", "oke", "tolak", "selesai", "cancel"], {"type": "chat", "chat_id": 6001})
     admin_code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()["code"]
     bot(tclient, f"/start {admin_code}", user=6002)
     assert tg.commands[-1] == (["pesan", "oke", "selesai", "cancel"], {"type": "chat", "chat_id": 6002})
@@ -284,7 +284,7 @@ def test_exact_message_format_and_admin_copy_for_admin_booking(setup, tclient, t
     detail = (f"Driver: Budi Santoso\nHari: Senin, 23 November 2026\nJam: 14:00 - selesai\nPemesan: Maya (Operasional)\n"
               f"Kategori Tujuan: {category}\nTujuan: Bandara Halim\nCatatan: Bawa &lt;dokumen&gt;")
     footer = "\n---\nPembuat: Admin Uji (admin)"
-    assert tg.to(DRIVER_CHAT)[0]["text"] == f"<b>Konfirmasi Pesanan</b>\n---\n{detail}{footer}\n\nBalas /oke untuk menerima jadwal ini."
+    assert tg.to(DRIVER_CHAT)[0]["text"] == f"<b>Konfirmasi Pesanan</b>\n---\n{detail}{footer}\n\nBalas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak."
     assert tg.to(GROUP_ID)[0]["text"] == f"<b>Pesanan Dibuat</b>\n---\n{detail}{footer}"
     assert tg.to(ADMIN_CHAT)[0]["text"] == tg.to(GROUP_ID)[0]["text"]
     assert "Balas /oke" not in tg.to(GROUP_ID)[0]["text"] and "Balas /oke" not in tg.to(ADMIN_CHAT)[0]["text"]
@@ -357,7 +357,7 @@ def test_group_created_booking_names_the_creating_admin(setup, tclient, tapp, tg
     alias = driver["command_alias"]
     assert post_update(tclient, group_update(f"/{alias} Bandara; 23 Nov 14:00-16:00; Maya; Operasional")).status_code == 200
     flush(tapp)
-    assert tg.to(DRIVER_CHAT)[-1]["text"].endswith("Pembuat: Admin Uji (admin)\n\nBalas /oke untuk menerima jadwal ini.")
+    assert tg.to(DRIVER_CHAT)[-1]["text"].endswith("Pembuat: Admin Uji (admin)\n\nBalas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak.")
 
 
 def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
