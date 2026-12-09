@@ -173,7 +173,9 @@ export function BookingForm({
   if (fullDayClosed && values.schedule_type === 'full_day') setValues((c) => ({ ...c, schedule_type: 'per_jam' }))
 
   const [weekly, setWeekly] = useState<ReturnType<typeof weeklyRejection>>(null)
-  // U18: nama driver yang sedang jalan dan dipesan untuk hari ini, menunggu jawaban "Sudah" atau "Belum".
+  // U21: nama driver pada penolakan jadwal bentrok.
+  const [clash, setClash] = useState<string | null>(null)
+  // U18: driver yang sedang jalan dipesan atau diubah untuk hari ini, menunggu jawaban "Sudah" atau "Belum".
   const [askRunning, setAskRunning] = useState(false)
 
   // U19: semua driver yang bisa dipesan sedang jalan.
@@ -189,7 +191,8 @@ export function BookingForm({
 
   // Status dibaca ulang saat kirim. Gagal membaca tidak menghalangi: server tetap menolak jadwal bentrok.
   const needsRunningConfirm = async (targets: BookingFormValues[]) => {
-    const todays = targets.filter((day) => day.start_date === today).map((day) => Number(day.driver_id))
+    // Pesanan lintas hari lama dihitung hari ini bila rentangnya mencakup hari ini.
+    const todays = targets.filter((day) => day.start_date === today || (day.start_date < today && day.end_date >= today)).map((day) => Number(day.driver_id))
     if (todays.length === 0) return false
     try {
       const data = await fetchDashboard(new AbortController().signal)
@@ -258,7 +261,8 @@ export function BookingForm({
   const conflictOnSave = saveConflict && saveConflict.key === conflictKey ? saveConflict : null
   const blocked = scheduleChanged && overlaps.length > 0 && !conflictOnSave
   // Setelah 409 bentrok, mencoba lagi pasti gagal: simpan nonaktif sampai driver atau jadwal diganti (keputusan PO).
-  const saveDisabled = blocked || conflictOnSave !== null
+  const saveDisabled = conflictOnSave !== null
+  const driverName = (value: string) => drivers.find((d) => String(d.id) === value)?.name ?? booking?.driver.name ?? '-'
   // Booking lama yang tanggalnya sudah lewat tetap bisa diubah tanpa mengganti tanggal (sama dengan server).
   const pastAllowed = original !== null && original.start_date < today
   const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) =>
@@ -318,6 +322,7 @@ export function BookingForm({
         setFailed(true)
       } else {
         const index = Number(at[1])
+        if (error.code === 'booking_overlap') setClash(driverName(days[index]?.driver_id ?? ''))
         const named = at[2] && DAY_FIELDS.includes(at[2]) && !(days[index]?.schedule_type === 'full_day' && at[2].endsWith('_time')) ? at[2] as keyof DayValues : null
         const mapped = serverFieldError(error.code)
         const fieldError: BookingFormErrors = mapped && Object.keys(mapped).some((k) => DAY_FIELDS.includes(k))
@@ -343,12 +348,14 @@ export function BookingForm({
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
     if (saveDisabled) return
+    if (blocked) return setClash(driverName(values.driver_id))
     setSaving(true)
     setFailed(false)
     try {
       if (booking && original) {
         const changes = changedBookingFields(values, original)
         if (Object.keys(changes).length === 0) return onCancel?.()
+        if (!confirmed && await needsRunningConfirm([values])) return setAskRunning(true)
         return onSaved(await api.update(booking.id, changes))
       }
       if (!confirmed && await needsRunningConfirm([values])) return setAskRunning(true)
@@ -359,6 +366,7 @@ export function BookingForm({
       const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
       setWeekly(weeklyRejection(error))
       if (error instanceof ApiError && error.code === 'booking_overlap') {
+        setClash(driverName(values.driver_id))
         // Server hanya memberi booking_id; jam dan tujuannya diambil ulang lewat overlap-check (tidak untuk lintas hari).
         const found = overlapQuery && api.overlap ? await api.overlap(overlapQuery).then((r) => r.bookings, () => [] as AdminBooking[]) : []
         setSaveConflict({ key: conflictKey, message: error.message, bookings: found })
@@ -665,6 +673,12 @@ export function BookingForm({
         <ConfirmDialog title="Pesanan Ditolak" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setWeekly(null)}>
           <p>Driver {weekly.driver} sudah punya pesanan kategori "{weekly.category}" pada {formatLongDate(weekly.date)}. Kategori yang sama tidak bisa dipesan di hari lain pada minggu kerja itu.</p>
           <p>{booking ? 'Perubahan tidak disimpan.' : 'Tidak ada pesanan yang dibuat.'} Pilih driver, kategori, atau tanggal lain.</p>
+        </ConfirmDialog>
+      )}
+      {clash && (
+        <ConfirmDialog title="Jadwal Bentrok" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setClash(null)}>
+          <p>Tidak bisa pilih jadwal, driver {clash} sudah dipesan di jadwal yang Anda pilih.</p>
+          <p>{booking ? 'Perubahan tidak disimpan.' : 'Tidak ada pesanan yang dibuat.'}</p>
         </ConfirmDialog>
       )}
       {askRunning && (

@@ -88,6 +88,13 @@ const typeLocation = async (value: string, container?: HTMLElement) => {
   await userEvent.type(field, value)
 }
 
+// Menutup pop up bentrok (PRD 19.2 U21) setelah memastikan isinya.
+async function expectClashPopup() {
+  const popup = await screen.findByRole('dialog', { name: 'Jadwal Bentrok' })
+  expect(popup).toHaveTextContent('Tidak bisa pilih jadwal, driver Budi Santoso sudah dipesan di jadwal yang Anda pilih.')
+  await userEvent.click(within(popup).getAllByRole('button', { name: 'Tutup' })[0])
+}
+
 const page = (items: unknown[]) => json({ items, page: 1, page_size: 10, total: items.length })
 
 function renderAt(url = '/admin/booking') {
@@ -198,7 +205,8 @@ describe('Form booking (S5)', () => {
     expect(screen.getByText('10:30 - 13:30 · Bandara Halim · Menunggu konfirmasi')).toBeInTheDocument()
     expect(screen.getByText('12:30 - 14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
     expect(screen.getByText('Pilih jam lain atau driver lain.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    await expectClashPopup()
     expect(calls.posts).toHaveLength(0)
   })
 
@@ -208,7 +216,8 @@ describe('Form booking (S5)', () => {
     await fillForm()
     await typeTime('Jam Selesai (opsional)', '')
     expect(await screen.findByText('Driver sudah punya pesanan pada waktu ini.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    await expectClashPopup()
     await waitFor(() => expect(calls.some((url) => url.pathname.endsWith('/overlap-check') && !url.searchParams.has('end_time'))).toBe(true))
   })
 
@@ -217,7 +226,8 @@ describe('Form booking (S5)', () => {
     renderAt()
     await fillForm()
     expect(await screen.findByText('Driver sudah punya pesanan pada waktu ini.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    await expectClashPopup()
   })
 
   it('sends one item per date and puts a server error on its date', async () => {
@@ -297,6 +307,7 @@ describe('Form booking (S5)', () => {
     renderAt()
     await fillForm()
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    await expectClashPopup()
     expect(await screen.findByText('Pesanan Belum Tersimpan')).toBeInTheDocument()
     expect(screen.getByText('Driver sudah punya pesanan pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
     expect(await screen.findByText('12:30 - 14:00 · Kantor Wilayah Bogor')).toBeInTheDocument()
@@ -459,6 +470,21 @@ describe('Ubah pesanan dan bentrok (S6)', () => {
     await waitFor(() => expect(calls.patches).toHaveLength(1))
   })
 
+  it('asks about a running driver when editing a booking for today', async () => {
+    const today = adminBooking(1, { start_at: '2026-12-06T13:00:00+07:00', end_at: '2026-12-06T15:00:00+07:00' })
+    const calls = stubApi({ drivers: [budi], bookings: () => page([today]), running: [1] })
+    renderList()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah pesanan Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
+    await typeLocation('Bandara Halim', dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Belum' }))
+    expect(calls.patches).toHaveLength(0)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sudah' }))
+    await waitFor(() => expect(calls.patches).toHaveLength(1))
+  })
+
   it('blocks a new time that overlaps and explains a conflict found while saving', async () => {
     let found: unknown[] = [other]
     const conflict = () =>
@@ -469,13 +495,16 @@ describe('Ubah pesanan dan bentrok (S6)', () => {
     const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
     await typeTime('Jam Selesai (opsional)', '17:30', dialog)
     expect(await within(dialog).findByText('Driver sudah punya pesanan pada waktu ini.')).toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
+    await expectClashPopup()
+    expect(screen.getByRole('dialog', { name: 'Ubah Pesanan' })).toBeInTheDocument()
 
     found = []
     await typeTime('Jam Selesai (opsional)', '17:00', dialog)
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeEnabled())
     found = [other]
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
+    await expectClashPopup()
     expect(await within(dialog).findByText('Perubahan Belum Tersimpan')).toBeInTheDocument()
     expect(within(dialog).getByText('Driver sudah punya pesanan pada waktu ini. Pilih jam lain atau driver lain.')).toBeInTheDocument()
     expect(await within(dialog).findByText('13:30 - 15:00 · Kantor Pusat Jakarta')).toBeInTheDocument()
