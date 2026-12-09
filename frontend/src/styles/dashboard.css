@@ -128,6 +128,13 @@
   gap: var(--jp-space-2) var(--jp-space-4);
 }
 
+/* Judul ke baris di bawahnya 4 px (PRD 22 X1); jarak lain di kartu tetap. Pop up memakai kelas sendiri. */
+.panel > .panel__title + *,
+.state-panel > .state-panel__title + *,
+.error-page > .error-page__title + * {
+  margin-top: calc(var(--jp-space-1) - var(--jp-space-3));
+}
+
 .panel__hint,
 .panel__empty {
   color: var(--jp-ink2);
@@ -275,6 +282,11 @@ button.driver-card:hover {
   gap: var(--jp-space-4);
 }
 
+/* Legenda menempel di bawah tombol zoom (32 px), sehingga jaraknya 4 px dari judul tanpa menimpa tombol. */
+.tl-head + .legend {
+  margin-top: calc(-1 * var(--jp-space-4));
+}
+
 .tl-head {
   display: flex;
   align-items: center;
@@ -328,9 +340,9 @@ button.driver-card:hover {
   --tl-inset: 4px;
   --tl-label-w: 132px;
   --tl-hour-w: 136px;
-  /* Ruang di kanan garis 24:00 agar labelnya yang berpusat di garis tidak terpotong. */
+  /* Ruang di kiri garis 01:00 dan kanan 24:00 agar label yang berpusat di garis tidak terpotong. */
   --tl-gutter: 24px;
-  min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w) * var(--tl-zoom, 1) + var(--tl-gutter));
+  min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w) * var(--tl-zoom, 1) + 2 * var(--tl-gutter));
 }
 
 @media (min-width: 1024px) {
@@ -389,6 +401,7 @@ button.driver-card:hover {
 
 .tl-track {
   position: relative;
+  margin-left: var(--tl-gutter);
   background-image: linear-gradient(to right, var(--jp-line) 1px, transparent 1px);
   background-size: calc(100% / var(--tl-hours)) 100%;
   /* Garis 24:00 di tepi kanan (garis jam lain digambar di tepi kiri sel). */
@@ -464,9 +477,9 @@ button.driver-card:hover {
   display: flex;
   align-items: center;
   gap: var(--jp-space-2);
-  margin-left: var(--jp-space-3);
+  margin-left: var(--tl-inset);
   /* Di ponsel, teks turun baris agar tidak masuk ke bawah kolom nama saat digeser sampai ujung. */
-  max-width: calc(100cqw - var(--tl-label-w) - var(--tl-gutter) - var(--tl-inset));
+  max-width: calc(100cqw - var(--tl-label-w) - var(--tl-gutter) - 2 * var(--tl-inset));
 }
 
 .tl-lane {

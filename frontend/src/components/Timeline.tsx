@@ -42,7 +42,9 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
     const now = scroll?.querySelector<HTMLElement>('.tl-now')
     if (!scroll || !now) return
     const label = scroll.querySelector<HTMLElement>('.tl-label')?.offsetWidth ?? 0
-    scroll.scrollLeft = now.offsetLeft - (scroll.clientWidth - label) / 2
+    // now.offsetLeft dihitung dari jalur, yang bergeser selebar ruang label 01:00.
+    const gutter = parseFloat(getComputedStyle(now.parentElement!).marginLeft) || 0
+    scroll.scrollLeft = gutter + now.offsetLeft - (scroll.clientWidth - label) / 2
   }, [])
 
   return (

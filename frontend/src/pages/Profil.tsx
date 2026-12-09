@@ -37,7 +37,7 @@ export function Profil() {
           {state.status === 'admin' ? <AdminData profile={state.admin} /> : state.status === 'driver' ? <DriverData profile={state.driver} /> : <EmployeeData profile={state.employee} />}
         </section>
         <section className="panel" aria-labelledby="profil-sandi">
-          <div>
+          <div className="panel__titles">
             <h2 id="profil-sandi" className="panel__title">Ganti Password</h2>
             <p className="field__hint">Setelah diganti, Anda perlu login ulang.</p>
           </div>
