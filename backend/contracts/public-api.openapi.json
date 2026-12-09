@@ -211,7 +211,7 @@
                 "type": "null"
               }
             ],
-            "description": "Jumlah item trips. Null bila trips null.",
+            "description": "Jumlah item trips tanpa Menunggu konfirmasi. Null bila trips null.",
             "title": "Trip Total"
           },
           "trips": {
@@ -226,7 +226,7 @@
                 "type": "null"
               }
             ],
-            "description": "Perjalanan driver hari ini (WIB): Terjadwal, Berjalan, dan Selesai yang mulai hari ini, ditambah booking Berjalan yang mulai sebelum hari ini. Dibatalkan dan Menunggu konfirmasi tidak ikut. Urut start_at menurun lalu id menurun. Null bila rentang tidak memuat hari ini.",
+            "description": "Perjalanan driver hari ini (WIB): Terjadwal, Berjalan, dan Selesai yang mulai hari ini, ditambah booking Berjalan yang mulai sebelum hari ini, ditambah Menunggu konfirmasi yang mulai hari ini. Dibatalkan tidak ikut. Urut start_at menurun lalu id menurun. Null bila rentang tidak memuat hari ini.",
             "title": "Trips"
           }
         },
@@ -391,6 +391,7 @@
           },
           "status": {
             "enum": [
+              "menunggu_konfirmasi",
               "terjadwal",
               "berjalan",
               "selesai",

@@ -353,7 +353,8 @@ def _parse_when(text, today):
     if m["t2"] is None:
         return start_date, _parse_time(m["t1"]), None, None
     end_date = _parse_date(m["d2"], today) if m["d2"] else start_date
-    return start_date, _parse_time(m["t1"]), end_date, _parse_time(m["t2"])
+    end_time = time.max if m["t2"] in ("24:00", "24.00") else _parse_time(m["t2"])
+    return start_date, _parse_time(m["t1"]), end_date, end_time
 
 
 def _parse_time(text):

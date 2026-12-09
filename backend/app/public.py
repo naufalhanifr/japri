@@ -7,7 +7,7 @@ from datetime import timedelta
 from . import bookings
 from .bookings import check_date
 from .errors import AppError
-from .timeutil import to_db, to_wib_iso, wib_date, wib_day_range_utc
+from .timeutil import from_db, to_db, to_wib_iso, wib_date, wib_day_range_utc
 
 RECENT_HISTORY_SIZE = 5
 
@@ -173,6 +173,15 @@ def dashboard(conn, now, day_from, day_to):
         _SELECT + f" WHERE {_SHOWN} AND d.is_active = 1 AND {_ACTUAL_OVERLAP} ORDER BY b.start_at, b.id",
         {**_bounds(day_from, day_to), "now": stamp},
     ).fetchall()
+    # PRD 20 V1: yang menunggu konfirmasi ikut di Jadwal Hari Ini, tidak di hitungan dan status kartu.
+    bounds = _bounds(day_from, day_to)
+    pending_rows = [
+        r for r in conn.execute(
+            _SELECT + " WHERE b.status = 'pending' AND b.deleted_at IS NULL AND d.is_active = 1 AND b.start_at < ? "
+            "ORDER BY b.start_at, b.id", (bounds["range_end"],))
+        if bookings.last_end(r) > bounds["range_start"]
+    ]
+    timeline_rows = sorted(shown_rows + pending_rows, key=lambda r: (r["start_at"], r["id"]))
     recent_rows = conn.execute(
         _SELECT + " WHERE b.status = 'completed' AND b.deleted_at IS NULL ORDER BY b.start_at DESC, b.id DESC LIMIT ?", (RECENT_HISTORY_SIZE,)
     ).fetchall()
@@ -194,7 +203,7 @@ def dashboard(conn, now, day_from, day_to):
         trips_by_driver.setdefault(r["driver_id"], []).append(r)
     for r in open_rows:
         open_by_driver.setdefault(r["driver_id"], []).append(r)
-    for r in shown_rows:
+    for r in timeline_rows:
         shown_by_driver.setdefault(r["driver_id"], []).append(r)
 
     cards, counts = [], {"sedang_jalan": 0, "standby": 0, "cuti": 0}
@@ -212,7 +221,10 @@ def dashboard(conn, now, day_from, day_to):
         }
         if live:
             trips = trips_by_driver.get(d["id"], [])
-            card["trips"] = [_booking(r, now) for r in trips]
+            today = wib_date(now)
+            waiting = [r for r in pending_rows if r["driver_id"] == d["id"] and wib_date(from_db(r["start_at"])) == today]
+            card["trips"] = [_booking(r, now) for r in sorted(
+                trips + waiting, key=lambda r: (r["start_at"], r["id"]), reverse=True)]
             card["trip_total"] = len(trips)
             started = [r for r in mine if _occupied(r, stamp)]
             upcoming = sorted((r for r in mine if _next_start(r, stamp)), key=lambda r: (_next_start(r, stamp), r["id"]))

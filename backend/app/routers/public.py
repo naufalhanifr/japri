@@ -35,7 +35,7 @@ class PublicBooking(BaseModel):
     start_at: str
     end_at: Optional[str]
     completed_at: Optional[str]
-    status: Literal["terjadwal", "berjalan", "selesai", "dibatalkan"]
+    status: Literal["menunggu_konfirmasi", "terjadwal", "berjalan", "selesai", "dibatalkan"]
     overdue: bool
     segments: list[PublicSegment]  # jam per hari; kosong berarti pakai start_at sampai end_at
 
@@ -64,9 +64,9 @@ class DriverCard(BaseModel):
     next: Optional[PublicBooking]
     trips: Optional[list[PublicBooking]] = Field(description=(
         "Perjalanan driver hari ini (WIB): Terjadwal, Berjalan, dan Selesai yang mulai hari ini, ditambah booking "
-        "Berjalan yang mulai sebelum hari ini. Dibatalkan dan Menunggu konfirmasi tidak ikut. Urut start_at menurun "
+        "Berjalan yang mulai sebelum hari ini, ditambah Menunggu konfirmasi yang mulai hari ini. Dibatalkan tidak ikut. Urut start_at menurun "
         "lalu id menurun. Null bila rentang tidak memuat hari ini."))
-    trip_total: Optional[int] = Field(description="Jumlah item trips. Null bila trips null.")
+    trip_total: Optional[int] = Field(description="Jumlah item trips tanpa Menunggu konfirmasi. Null bila trips null.")
 
 
 class TimelineItem(BaseModel):

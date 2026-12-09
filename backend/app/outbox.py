@@ -2,14 +2,39 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from .db import connect
+from . import bookings, messages
+from .db import connect, transaction
 from .telegram import TelegramError
 from .timeutil import to_db
 
 log = logging.getLogger("japri.outbox")
 POLL_SECONDS = 2
+REMIND_MINUTES = 5
 UPDATE_KEEP_DAYS = 7
 _STALE_KINDS = ("booking_created", "booking_updated", "booking_confirm_request")
+
+
+def queue_reminders(conn, now):
+    """PRD 20 V1: pesanan yang belum dijawab driver diingatkan tiap 5 menit sampai jadwalnya lewat.
+
+    Jarak dihitung dari pesan privat terakhir ke driver, jadi ubah pesanan memulai ulang hitungan, restart tidak
+    menebus yang terlewat, dan gagal kirim tidak menumpuk. BEGIN IMMEDIATE mencegah dua proses menulis ganda.
+    """
+    cutoff = to_db(now - timedelta(minutes=REMIND_MINUTES))
+    with transaction(conn):
+        rows = conn.execute(
+            bookings._SELECT + " JOIN driver_telegram_link l ON l.driver_id = b.driver_id "
+            "WHERE b.status = 'pending' AND b.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM telegram_message m "
+            "WHERE m.booking_id = b.id AND m.driver_id = b.driver_id AND m.to_group = 0 AND m.admin_id IS NULL "
+            "AND (m.created_at > ? OR (m.status = 'pending' AND m.attempts = 0)))", (cutoff,)).fetchall()
+        for row in rows:
+            if bookings.last_end(row) <= to_db(now):
+                continue
+            conn.execute(
+                "INSERT INTO telegram_message (driver_id, booking_id, kind, to_group, chat_id, text, status, created_at) "
+                "SELECT ?, ?, 'booking_confirm_request', 0, telegram_chat_id, ?, 'pending', ? "
+                "FROM driver_telegram_link WHERE driver_id = ?",
+                (row["driver_id"], row["id"], messages.reminder_text(row), to_db(now), row["driver_id"]))
 
 
 def send_pending(conn, client, now):
@@ -31,6 +56,11 @@ def send_pending(conn, client, now):
         if msg["kind"] in _STALE_KINDS and stale:
             conn.execute("UPDATE telegram_message SET status = 'skipped' WHERE id = ?", (message_id,))
             continue
+        # Klaim sebelum kirim: proses lain yang membaca baris sama tidak mengirim ulang.
+        claim = conn.execute(
+            "UPDATE telegram_message SET attempts = 1 WHERE id = ? AND status = 'pending' AND attempts = 0", (message_id,))
+        if claim.rowcount == 0:
+            continue
         stamp = to_db(now())
         try:
             telegram_message_id = client.send_message(msg["chat_id"], msg["text"])
@@ -51,6 +81,7 @@ def send_pending(conn, client, now):
 def run_once(db_path, client, now):
     conn = connect(db_path)
     try:
+        queue_reminders(conn, now())
         sent = send_pending(conn, client, now)
         conn.execute("DELETE FROM telegram_update WHERE received_at < ?", (to_db(now() - timedelta(days=UPDATE_KEEP_DAYS)),))
         return sent
