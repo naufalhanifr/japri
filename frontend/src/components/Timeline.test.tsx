@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Timeline } from './Timeline'
 
 const setup = () => {
@@ -30,5 +30,19 @@ describe('Timeline zoom (PRD 20 V8, V10)', () => {
     expect(zoom()).toBe('1.5')
     fireEvent.touchMove(region, fingers(1000))
     expect(zoom()).toBe('2')
+  })
+})
+
+describe('Timeline geser ke jam sekarang', () => {
+  it('menggeser saat pertama tampil di semua ukuran, tidak saat data diperbarui', () => {
+    const offset = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(900)
+    const view = (nowIso: string) => <Timeline drivers={[{ id: 1, name: 'Budi', vehicle_type: 'Avanza', vehicle_plate: 'B 1' }]} items={[]} onLeaveIds={new Set()} date="2026-12-06" nowIso={nowIso} onOpen={() => {}} />
+    const { rerender } = render(view('2026-12-06T08:00:00+07:00'))
+    const region = screen.getByRole('region', { name: 'Jadwal Driver Per Jam' })
+    expect(region.scrollLeft).toBe(900)
+    region.scrollLeft = 100
+    rerender(view('2026-12-06T08:30:00+07:00'))
+    expect(region.scrollLeft).toBe(100)
+    offset.mockRestore()
   })
 })

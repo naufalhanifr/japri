@@ -30,22 +30,20 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
   const [zoom, setZoom] = useState(100)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pinch = useRef<{ gap: number; zoom: number } | null>(null)
-  const scrolled = useRef(false)
   const layout = useMemo(() => layoutTimeline(items, date, nowIso), [items, date, nowIso])
   const spanHours = layout.endHour - layout.startHour
   const rowById = new Map(layout.rows.map((r) => [r.driverId, r]))
   const style = { '--tl-hours': spanHours, '--tl-zoom': zoom / 100 } as CSSProperties
   const zoomBy = (step: number) => setZoom((z) => clampZoom(z + step))
 
-  // Di HP jadwal dibuka pada jam sekarang, sekali saja agar geseran pengguna tidak ditimpa saat data diperbarui.
+  // Jadwal dibuka pada jam sekarang. Hanya saat pertama tampil: pembaruan berkala tidak menimpa geseran pengguna.
   useEffect(() => {
     const scroll = scrollRef.current
     const now = scroll?.querySelector<HTMLElement>('.tl-now')
-    if (scrolled.current || !scroll || !now || !window.matchMedia?.('(max-width: 639px)').matches) return
-    scrolled.current = true
+    if (!scroll || !now) return
     const label = scroll.querySelector<HTMLElement>('.tl-label')?.offsetWidth ?? 0
     scroll.scrollLeft = now.offsetLeft - (scroll.clientWidth - label) / 2
-  }, [layout])
+  }, [])
 
   return (
     <section className="panel" aria-labelledby="timeline-title">
