@@ -36,6 +36,13 @@ describe('Timeline zoom (PRD 20 V8, V10)', () => {
   })
 })
 
+describe('Timeline baris kosong (PRD 23 Y1)', () => {
+  it('menyediakan keterangannya hanya untuk pembaca layar', () => {
+    render(<Timeline drivers={[{ id: 1, name: 'Budi', vehicle_type: 'Avanza', vehicle_plate: 'B 1' }]} items={[]} onLeaveIds={new Set()} date="2026-12-06" nowIso={null} onOpen={() => {}} />)
+    expect(screen.getByText('Tidak Ada Jadwal Hari Ini')).toHaveClass('visually-hidden')
+  })
+})
+
 describe('Timeline geser ke jam sekarang', () => {
   it('menggeser saat pertama tampil di semua ukuran, tidak saat data diperbarui', () => {
     const offset = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockReturnValue(900)

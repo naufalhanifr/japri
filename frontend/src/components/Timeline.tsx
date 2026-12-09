@@ -113,7 +113,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
                       </span>
                     </span>
                   )}
-                  {empty && !onLeave && <span className="tl-empty"><span className="tl-note">Tidak Ada Jadwal Hari Ini</span></span>}
+                  {empty && !onLeave && <span className="visually-hidden">Tidak Ada Jadwal Hari Ini</span>}
                   {lanes.map((lane, laneIndex) => (
                     <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
                       {lane.map((bar) => (
