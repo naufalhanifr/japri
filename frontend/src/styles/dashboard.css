@@ -451,14 +451,6 @@ button.driver-card:hover {
   pointer-events: none;
 }
 
-.tl-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  color: var(--jp-ink2);
-}
-
 .tl-leave {
   position: absolute;
   inset: var(--tl-inset);
