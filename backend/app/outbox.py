@@ -10,36 +10,49 @@ from .timeutil import to_db
 log = logging.getLogger("japri.outbox")
 POLL_SECONDS = 2
 REMIND_MINUTES = 5
+CLAIM_MINUTES = 2  # jauh di atas timeout kirim (10 detik)
+RETRY_SECONDS = 5  # bila 429 tidak menyebut retry_after
 UPDATE_KEEP_DAYS = 7
 _STALE_KINDS = ("booking_created", "booking_updated", "booking_confirm_request")
 
 
 def queue_reminders(conn, now):
-    """PRD 20 V1: pesanan yang belum dijawab driver diingatkan tiap 5 menit sampai jadwalnya lewat.
+    """PRD 20 V1: maksimal satu pengingat per driver per 5 menit, untuk pesanan menunggu yang jadwalnya terdekat.
 
-    Jarak dihitung dari pesan privat terakhir ke driver, jadi ubah pesanan memulai ulang hitungan, restart tidak
-    menebus yang terlewat, dan gagal kirim tidak menumpuk. BEGIN IMMEDIATE mencegah dua proses menulis ganda.
+    Pesan apa pun tentang pesanan itu (mis. diubah) memulai ulang hitungan, restart tidak menebus yang terlewat, dan
+    gagal kirim tidak menumpuk. BEGIN IMMEDIATE mencegah dua proses menulis ganda.
     """
-    cutoff = to_db(now - timedelta(minutes=REMIND_MINUTES))
+    stamp, cutoff = to_db(now), to_db(now - timedelta(minutes=REMIND_MINUTES))
     with transaction(conn):
-        rows = conn.execute(
-            bookings._SELECT + " JOIN driver_telegram_link l ON l.driver_id = b.driver_id "
-            "WHERE b.status = 'pending' AND b.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM telegram_message m "
-            "WHERE m.booking_id = b.id AND m.driver_id = b.driver_id AND m.to_group = 0 AND m.admin_id IS NULL "
-            "AND (m.created_at > ? OR (m.status = 'pending' AND m.attempts = 0)))", (cutoff,)).fetchall()
-        for row in rows:
-            if bookings.last_end(row) <= to_db(now):
+        waiting = {}
+        for row in conn.execute(
+                bookings._SELECT + " JOIN driver_telegram_link l ON l.driver_id = b.driver_id "
+                "WHERE b.status = 'pending' AND b.deleted_at IS NULL ORDER BY b.start_at, b.id"):
+            if bookings.last_end(row) > stamp:
+                waiting.setdefault(row["driver_id"], []).append(row)
+        for driver_id, rows in waiting.items():
+            first = rows[0]
+            recent = conn.execute(
+                "SELECT 1 FROM telegram_message WHERE driver_id = ? AND to_group = 0 AND admin_id IS NULL "
+                "AND (booking_id = ? OR text LIKE ?) AND (status = 'pending' OR COALESCE(sent_at, created_at) > ?)",
+                (driver_id, first["id"], f"<b>{messages.REMINDER_TITLE}%", cutoff)).fetchone()
+            if recent:
                 continue
             conn.execute(
                 "INSERT INTO telegram_message (driver_id, booking_id, kind, to_group, chat_id, text, status, created_at) "
                 "SELECT ?, ?, 'booking_confirm_request', 0, telegram_chat_id, ?, 'pending', ? "
                 "FROM driver_telegram_link WHERE driver_id = ?",
-                (row["driver_id"], row["id"], messages.reminder_text(row), to_db(now), row["driver_id"]))
+                (driver_id, first["id"], messages.reminder_text(first, len(rows) - 1), stamp, driver_id))
 
 
 def send_pending(conn, client, now):
-    """Kirim semua pesan `pending` berurutan menurut id (menjaga urutan per driver). Satu percobaan per pesan, tanpa coba ulang."""
+    """Kirim semua pesan `pending` berurutan menurut id (menjaga urutan per driver). Satu percobaan per pesan; hanya 429
+    yang dicoba lagi: pesan tetap `pending` dan TelegramError diteruskan supaya pemanggil menunggu."""
     sent = 0
+    # Klaim lama berarti proses mati saat kirim: lepaskan agar dikirim ulang.
+    conn.execute(
+        "UPDATE telegram_message SET attempts = 0, sent_at = NULL WHERE status = 'pending' AND attempts = 1 "
+        "AND (sent_at IS NULL OR sent_at < ?)", (to_db(now() - timedelta(minutes=CLAIM_MINUTES)),))
     rows = conn.execute("SELECT id FROM telegram_message WHERE status = 'pending' ORDER BY id").fetchall()
     for (message_id,) in rows:
         msg = conn.execute(
@@ -57,16 +70,21 @@ def send_pending(conn, client, now):
             conn.execute("UPDATE telegram_message SET status = 'skipped' WHERE id = ?", (message_id,))
             continue
         # Klaim sebelum kirim: proses lain yang membaca baris sama tidak mengirim ulang.
+        stamp = to_db(now())  # selama `pending`, sent_at adalah waktu klaim
         claim = conn.execute(
-            "UPDATE telegram_message SET attempts = 1 WHERE id = ? AND status = 'pending' AND attempts = 0", (message_id,))
+            "UPDATE telegram_message SET attempts = 1, sent_at = ? WHERE id = ? AND status = 'pending' AND attempts = 0",
+            (stamp, message_id))
         if claim.rowcount == 0:
             continue
-        stamp = to_db(now())
         try:
             telegram_message_id = client.send_message(msg["chat_id"], msg["text"])
         except TelegramError as exc:
+            if exc.code == "rate_limited":
+                conn.execute("UPDATE telegram_message SET attempts = 0, sent_at = NULL WHERE id = ?", (message_id,))
+                raise
             conn.execute(
-                "UPDATE telegram_message SET status = 'failed', attempts = 1, error_code = ?, error_detail = ? WHERE id = ?",
+                "UPDATE telegram_message SET status = 'failed', attempts = 1, sent_at = NULL, error_code = ?, error_detail = ? "
+                "WHERE id = ?",
                 (exc.code, exc.detail, message_id),
             )
             continue
@@ -91,8 +109,12 @@ def run_once(db_path, client, now):
 
 async def run_forever(db_path, client, now):
     while True:
+        wait = POLL_SECONDS
         try:
             await asyncio.to_thread(run_once, db_path, client, now)
+        except TelegramError as exc:  # hanya 429 yang sampai ke sini
+            wait = max(POLL_SECONDS, exc.retry_after or RETRY_SECONDS)
+            log.warning("Telegram membatasi kiriman, menunggu %s detik", wait)
         except Exception as exc:
             log.error("worker pesan Telegram gagal: %s", type(exc).__name__)
-        await asyncio.sleep(POLL_SECONDS)
+        await asyncio.sleep(wait)

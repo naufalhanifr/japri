@@ -47,10 +47,11 @@ def apply_menus(conn, client):
 class TelegramError(Exception):
     """`code` singkat (SA 2.8); `detail` hanya dari `description` Telegram, tanpa URL dan token."""
 
-    def __init__(self, code, detail=None):
+    def __init__(self, code, detail=None, retry_after=None):
         super().__init__(code)
         self.code = code
         self.detail = detail
+        self.retry_after = retry_after
 
 
 class TelegramClient:
@@ -79,7 +80,10 @@ class TelegramClient:
         detail = self._scrub(description) if isinstance(description, str) else None
         if resp.status_code >= 500:
             raise TelegramError("server_error", detail)
-        raise TelegramError(_CODE_BY_STATUS.get(resp.status_code, "bad_request"), detail)
+        extra = body.get("parameters") if isinstance(body, dict) else None
+        retry_after = extra.get("retry_after") if isinstance(extra, dict) else None
+        raise TelegramError(_CODE_BY_STATUS.get(resp.status_code, "bad_request"), detail,
+                            retry_after if isinstance(retry_after, int) else None)
 
     def send_message(self, chat_id, text, reply_markup=None):
         params = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "link_preview_options": {"is_disabled": True}}

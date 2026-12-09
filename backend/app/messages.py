@@ -119,9 +119,14 @@ def _booking_notice(title, booking, extra=(), ask=False, hint=None):
     return "\n".join(lines)
 
 
-def reminder_text(booking):
-    return _booking_notice("Pengingat: Menunggu Konfirmasi", booking, ask=True,
-                           hint="Balas pesan ini agar pesanan yang dijawab tepat.")
+REMINDER_TITLE = "Pengingat: Menunggu Konfirmasi"
+
+
+def reminder_text(booking, others=0):
+    hint = "Balas pesan ini agar pesanan yang dijawab tepat."
+    if others:
+        hint += f"\nMasih ada {others} pesanan lain menunggu konfirmasi."
+    return _booking_notice(REMINDER_TITLE, booking, ask=True, hint=hint)
 
 
 def _reason(booking):

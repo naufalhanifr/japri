@@ -2,9 +2,12 @@
 from datetime import timedelta
 from io import BytesIO
 
+import httpx2
+import pytest
 from openpyxl import load_workbook
 
 from app import outbox
+from app.telegram import TelegramClient, TelegramError
 from conftest import booking_body, flush, hdr, message_update, post_update
 from test_admin_bot import setup  # noqa: F401
 
@@ -59,10 +62,16 @@ def test_pengingat_berhenti_setelah_jadwal_lewat_dan_hitungan_ulang_saat_diubah(
 
 def test_pesan_yang_sudah_diklaim_proses_lain_tidak_dikirim_ulang(setup, tclient, tapp, tg, conn, clock):
     _create(setup, tclient)
-    conn.execute("UPDATE telegram_message SET attempts = 1")
+    conn.execute("UPDATE telegram_message SET attempts = 1, sent_at = '2026-11-23T03:00:00Z'")
     before = len(tg.sent)
     outbox.send_pending(conn, tapp.state.telegram, clock)
     assert len(tg.sent) == before
+    clock.advance(minutes=3)  # proses pengklaim dianggap mati: dikirim ulang sekali
+    outbox.send_pending(conn, tapp.state.telegram, clock)
+    sent = len(tg.sent)
+    assert sent > before
+    outbox.send_pending(conn, tapp.state.telegram, clock)
+    assert len(tg.sent) == sent
 
 
 def test_jam_selesai_24_00(setup, tclient, tapp, tg):
@@ -108,3 +117,48 @@ def test_riwayat_satu_baris_per_tanggal_dan_urut_kolom(setup, tclient, conn, clo
     sheet = load_workbook(BytesIO(client.get("/api/admin/history/export", params={"month": "2026-11"}).content)).active
     mine = [r for r in sheet.iter_rows(min_row=2, values_only=True) if r[8] != "Aaa"]
     assert [(r[1].day, r[2].day, str(r[4])[:5]) for r in mine] == [(23, 23, "24:00"), (24, 24, "06:08")]
+
+
+def test_satu_pengingat_per_driver_untuk_jadwal_terdekat(setup, tclient, tapp, tg, clock, conn):
+    later = _create(setup, tclient, start_time="15:00", end_time="16:00", destination="Nanti")
+    soon = _create(setup, tclient, start_time="11:00", end_time="12:00", destination="Dekat")
+    flush(tapp)
+    clock.advance(minutes=5)
+    flush(tapp)
+    flush(tapp)
+    assert len(_reminders(tg)) == 1
+    text = _reminders(tg)[0]["text"]
+    assert "Dekat" in text and "Masih ada 1 pesanan lain menunggu konfirmasi." in text
+    post_update(tclient, message_update("/oke", user=_reminders(tg)[0]["chat_id"], reply_to=_reminders(tg)[0]["message_id"]))
+    assert conn.execute("SELECT status FROM booking WHERE id = ?", (soon["id"],)).fetchone()[0] == "active"
+    flush(tapp)
+    assert len(_reminders(tg)) == 1  # menunggu siklus berikutnya
+    clock.advance(minutes=5)
+    flush(tapp)
+    assert len(_reminders(tg)) == 2 and "Nanti" in _reminders(tg)[1]["text"]
+    assert "pesanan lain" not in _reminders(tg)[1]["text"]
+    assert later["id"] != soon["id"]
+
+
+def test_429_menahan_antrean_tanpa_menghilangkan_pesan(setup, tclient, tapp, tg, conn):
+    (client, csrf), _, _ = setup
+    booking = _create(setup, tclient)
+    flush(tapp)
+    client.post(f"/api/admin/bookings/{booking['id']}/cancel", headers=hdr(csrf))
+    chat = conn.execute("SELECT chat_id FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL").fetchone()[0]
+    tg.fail[chat] = TelegramError("rate_limited", retry_after=30)
+    with pytest.raises(TelegramError):
+        flush(tapp)
+    statuses = "SELECT status FROM telegram_message WHERE kind = 'booking_cancelled' AND chat_id = ?"
+    assert conn.execute(statuses, (chat,)).fetchone()[0] == "pending"
+    tg.fail.clear()
+    flush(tapp)
+    assert conn.execute(statuses, (chat,)).fetchone()[0] == "sent"
+
+
+def test_klien_membaca_retry_after():
+    reply = {"ok": False, "description": "Too Many Requests", "parameters": {"retry_after": 17}}
+    client = TelegramClient("t", transport=httpx2.MockTransport(lambda request: httpx2.Response(429, json=reply)))
+    with pytest.raises(TelegramError) as caught:
+        client.send_message(1, "x")
+    assert (caught.value.code, caught.value.retry_after) == ("rate_limited", 17)
