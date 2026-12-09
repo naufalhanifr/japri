@@ -94,7 +94,7 @@ describe('Dashboard (S1)', () => {
     expect(screen.queryByText(/booking belum selesai/)).not.toBeInTheDocument()
     // Garis waktu memakai Sedang Jalan di legenda dan menampilkan label 24:00.
     expect(within(screen.getByRole('list', { name: 'Keterangan Warna' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Sedang Jalan', 'Terkonfirmasi', 'Selesai',
+      'Menunggu Konfirmasi', 'Sedang Jalan', 'Terkonfirmasi', 'Selesai',
     ])
     expect(screen.getByText('24:00')).toBeInTheDocument()
     // Riwayat terbaru dan pemilih tanggal sudah tidak ada.

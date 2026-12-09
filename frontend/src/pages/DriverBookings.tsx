@@ -12,9 +12,23 @@ import { StatusBadge } from '../components/StatusBadge'
 import { Truncate } from '../components/Truncate'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
-import { bookingTimeRange, listWithStatus } from '../lib/bookings'
-import { formatShortDate, todayWib, wibParts } from '../lib/date'
+import { bookingRow, listWithStatus } from '../lib/bookings'
+import { formatShortDate, todayWib } from '../lib/date'
 import { defaultWindow, HISTORY_STATUS_LABEL, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
+import type { SortState } from '../lib/sort'
+import { SortSelect, SortTh } from '../components/Sort'
+
+const COLUMNS = [
+  { key: 'date', label: 'Tanggal' },
+  { key: 'time', label: 'Jam' },
+  { key: 'requester', label: 'Pemesan' },
+  { key: 'division', label: 'Divisi' },
+  { key: 'category', label: 'Kategori Tujuan' },
+  { key: 'destination', label: 'Tujuan' },
+  { key: 'notes', label: 'Catatan' },
+  { key: 'status', label: 'Status' },
+]
+const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time', division: 'col-phone', notes: 'col-phone', status: 'col-status' }
 
 // Pesanan milik driver yang login (PRD 19 U1): hanya melihat.
 export function DriverBookings() {
@@ -31,11 +45,13 @@ function DriverBookingList() {
   const [range, setRange] = useState(() => defaultWindow(today))
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>({ key: 'date', order: 'desc' })
+  const onSort = (next: SortState) => { setSort(next); setPage(1) }
   const rangeBad = range.from > range.to
 
-  const bookings = useResource(`driver-bookings:${range.from}:${range.to}:${status}:${page}`, async (signal) => {
+  const bookings = useResource(`driver-bookings:${range.from}:${range.to}:${status}:${page}:${sort.key}:${sort.order}`, async (signal) => {
     if (rangeBad) return { items: [], page: 1, page_size: 10, total: 0 } satisfies AdminBookingsPage
-    return listWithStatus((cursor, size) => driverRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(cursor), page_size: String(size), from: range.from, to: range.to, order: 'desc' } }), status, page)
+    return listWithStatus((cursor, size) => driverRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(cursor), page_size: String(size), from: range.from, to: range.to, sort: sort.key, order: sort.order } }), status, page)
   })
   const change = (next: { from?: string; to?: string; status?: string }) => {
     setRange((r) => ({ from: next.from ?? r.from, to: next.to ?? r.to }))
@@ -69,22 +85,25 @@ function DriverBookingList() {
       {bookings.state.status === 'ready' && (bookings.state.data.items.length === 0 ? (
         <section className="panel"><p className="field__hint">Belum ada pesanan pada rentang ini.</p></section>
       ) : (
-        <section className="panel">
+        <section className="panel" aria-labelledby="results-title">
+          <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
           <div className="booking-table-wrap">
+            <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
             <table className="booking-table booking-table--driver">
               <thead>
                 <tr>
-                  <th scope="col" className="col-no">No</th><th scope="col" className="col-date">Tanggal</th><th scope="col" className="col-time">Jam</th><th scope="col">Pemesan</th><th scope="col" className="col-phone">Divisi</th><th scope="col">Kategori Tujuan</th><th scope="col">Tujuan</th><th scope="col" className="col-phone">Catatan</th><th scope="col" className="col-status">Status</th>
+                  <th scope="col" className="col-no">No</th>
+                  {COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} className={COLUMN_CLASS[column.key]} />)}
                 </tr>
               </thead>
               <tbody>
                 {bookings.state.data.items.map((booking, index) => {
-                  const date = wibParts(booking.start_at).date
+                  const row = bookingRow(booking)
                   return (
-                    <tr key={booking.id}>
+                    <tr key={row.key}>
                       <td data-label="No" className="col-no">{(page - 1) * 10 + index + 1}</td>
-                      <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>
-                      <td data-label="Jam" className="booking-table__time"><Truncate text={bookingTimeRange(booking)} /></td>
+                      <td data-label="Tanggal">{formatShortDate(row.date)} {row.date.slice(0, 4)}</td>
+                      <td data-label="Jam" className="booking-table__time"><Truncate text={row.time} /></td>
                       <td data-label="Pemesan"><Truncate text={booking.requester_name} /></td>
                       <td data-label="Divisi" className="col-phone"><Truncate text={booking.division} /></td>
                       <td data-label="Kategori Tujuan"><Truncate text={booking.category_name || '-'} /></td>

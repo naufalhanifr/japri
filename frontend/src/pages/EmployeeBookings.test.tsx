@@ -130,7 +130,7 @@ it('redirects an employee with a temporary password to change it', async () => {
 it('books on behalf of the signed-in employee without sending requester or division', async () => {
   const fetcher = stubApi()
   renderAt('/pegawai/booking')
-  expect(await screen.findByDisplayValue('Sari (100245)')).toHaveAttribute('readonly')
+  expect(await screen.findByDisplayValue('Sari (100245)')).toBeDisabled()
   expect(screen.getByDisplayValue('SDM')).toBeDisabled()
   await choose('Driver', 'Budi')
   await choose('Kategori Tujuan', 'Rapat')

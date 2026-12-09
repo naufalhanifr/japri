@@ -18,7 +18,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 import { useCategoryNames } from '../hooks/useCategoryNames'
 import { useResource } from '../hooks/useResource'
 import { useToast } from '../components/Toast'
-import { historyActions, type HistoryAction } from '../lib/bookings'
+import { historyActions, multiDateSpan, type HistoryAction } from '../lib/bookings'
 import { todayWib } from '../lib/date'
 import {
   defaultWindow,
@@ -28,6 +28,7 @@ import {
   type HistoryFilters as Filters,
   type HistoryTab,
 } from '../lib/historyQuery'
+import type { SortState } from '../lib/sort'
 
 const TABS: { id: HistoryTab; label: string }[] = [
   { id: 'booking', label: 'Pesanan' },
@@ -57,14 +58,15 @@ export function Riwayat() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [detail, setDetail] = useState<AdminBooking | null>(null)
 
+  const [sort, setSort] = useState<SortState>({ key: 'date', order: 'desc' })
   const blocked = params.rangeProblem !== null
   const schedule = useResource(
-    `riwayat:${blocked ? 'blocked' : [range.from, range.to, params.driverId, params.status, params.page].join('|')}`,
+    `riwayat:${blocked ? 'blocked' : [range.from, range.to, params.driverId, params.status, params.page, sort.key, sort.order].join('|')}`,
     async (signal) => {
       if (blocked || params.tab !== 'booking') return null
       return {
         result: await fetchAdminBookings(
-          { ...range, driverId: params.driverId, status: params.status, page: params.page, pageSize: PAGE_SIZE, order: 'desc' },
+          { ...range, driverId: params.driverId, status: params.status, page: params.page, pageSize: PAGE_SIZE, sort: sort.key, order: sort.order },
           signal,
         ),
         now: Date.now(),
@@ -168,12 +170,7 @@ export function Riwayat() {
           />
 
           <section className="panel" aria-labelledby="results-title" aria-busy={schedule.state.status === 'loading'}>
-            <div className="panel__titles">
-              <h2 id="results-title" className="panel__title">Riwayat Pesanan</h2>
-              {schedule.state.status === 'ready' && schedule.state.data && schedule.state.data.result.total > 0 && (
-                <p className="panel__meta">{schedule.state.data.result.total} pesanan · terbaru di atas</p>
-              )}
-            </div>
+            <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
 
             {blocked && <p className="panel__empty">Perbaiki tanggal di filter untuk melihat hasilnya.</p>}
             {!blocked && schedule.state.status === 'loading' && <p className="panel__empty" aria-busy="true">Memuat riwayat...</p>}
@@ -189,6 +186,8 @@ export function Riwayat() {
                 data={schedule.state.data}
                 filtered={filtered}
                 categories={categoryNames}
+                sort={sort}
+                onSort={(next) => { setSort(next); go(filters) }}
                 onReset={reset}
                 onPage={(page) => go(filters, page)}
                 actionsFor={isAdmin ? historyActions : noActions}
@@ -225,6 +224,7 @@ export function Riwayat() {
               onConfirm={() => void confirmDelete(deleting)}
               onCancel={() => setDeleting(null)}
             >
+              {multiDateSpan(deleting) && <p><strong>Seluruh perjalanan {multiDateSpan(deleting)} terhapus, bukan hanya baris satu tanggal.</strong></p>}
               <p>Riwayat ini tidak tampil lagi di daftar dan ekspor. Tidak ada pesan Telegram yang dikirim.</p>
             </ConfirmDialog>
           )}
@@ -251,6 +251,8 @@ function ResultBody({
   data,
   filtered,
   categories,
+  sort,
+  onSort,
   onReset,
   onPage,
   actionsFor,
@@ -260,6 +262,8 @@ function ResultBody({
   data: { result: AdminBookingsPage; now: number }
   filtered: boolean
   categories: Map<number, string>
+  sort: SortState
+  onSort: (sort: SortState) => void
   onReset: () => void
   onPage: (page: number) => void
   actionsFor: (booking: AdminBooking) => HistoryAction[]
@@ -289,7 +293,7 @@ function ResultBody({
   }
   return (
     <>
-      <AdminBookingTable bookings={result.items} categories={categories} history actionsFor={actionsFor} onAction={onAction} onDetail={onDetail} />
+      <AdminBookingTable bookings={result.items} categories={categories} sort={sort} onSort={onSort} actionsFor={actionsFor} onAction={onAction} onDetail={onDetail} />
       <Pagination
         page={result.page}
         pageSize={result.page_size}

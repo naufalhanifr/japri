@@ -18,9 +18,21 @@ import { StatusBadge } from '../components/StatusBadge'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { bookingActions, bookingTimeRange, listWithStatus, savedToast } from '../lib/bookings'
-import { todayWib, wibParts, formatShortDate } from '../lib/date'
+import { bookingActions, bookingRow, listWithStatus, savedToast } from '../lib/bookings'
+import { todayWib, formatShortDate } from '../lib/date'
 import { defaultWindow, HISTORY_STATUS_LABEL, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
+import type { SortState } from '../lib/sort'
+import { SortSelect, SortTh } from '../components/Sort'
+
+const COLUMNS = [
+  { key: 'date', label: 'Tanggal' },
+  { key: 'time', label: 'Jam' },
+  { key: 'driver', label: 'Driver' },
+  { key: 'category', label: 'Kategori Tujuan' },
+  { key: 'destination', label: 'Tujuan' },
+  { key: 'status', label: 'Status' },
+]
+const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time', status: 'col-status' }
 
 interface EmployeeDriver { id: number; name: string; phone: string; vehicle_type: string; vehicle_plate: string; linked: boolean }
 
@@ -87,6 +99,8 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
   const [window, setWindow] = useState(() => defaultWindow(today))
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>({ key: 'date', order: 'desc' })
+  const onSort = (next: SortState) => { setSort(next); setPage(1) }
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [detail, setDetail] = useState<AdminBooking | null>(null)
   const toast = useToast()
@@ -95,9 +109,9 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
   const requester = useMemo(() => requesterOf(employee), [employee])
   const rangeBad = window.from > window.to
 
-  const bookings = useResource(`employee-bookings:${window.from}:${window.to}:${status}:${page}`, async (signal) => {
+  const bookings = useResource(`employee-bookings:${window.from}:${window.to}:${status}:${page}:${sort.key}:${sort.order}`, async (signal) => {
     if (rangeBad) return { items: [], page: 1, page_size: 10, total: 0 } satisfies AdminBookingsPage
-    return listWithStatus((cursor, size) => employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(cursor), page_size: String(size), from: window.from, to: window.to, order: 'desc' } }), status, page)
+    return listWithStatus((cursor, size) => employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(cursor), page_size: String(size), from: window.from, to: window.to, sort: sort.key, order: sort.order } }), status, page)
   })
 
   const categoryName = (id?: number | null) => (categories.state.status === 'ready' ? categories.state.data.find((c) => c.id === id)?.name : undefined)
@@ -134,33 +148,39 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
       {bookings.state.status === 'ready' && (bookings.state.data.items.length === 0 ? (
         <section className="panel"><p className="field__hint">Belum ada pesanan pada rentang ini.</p></section>
       ) : (
-        <section className="panel">
+        <section className="panel" aria-labelledby="results-title">
+          <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
           <div className="booking-table-wrap">
+            <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
             <table className="booking-table">
               <thead>
                 <tr>
-                  <th scope="col" className="col-no">No</th><th scope="col" className="col-date">Tanggal</th><th scope="col" className="col-time">Jam</th><th scope="col">Driver</th><th scope="col">Kategori Tujuan</th><th scope="col">Tujuan</th><th scope="col" className="col-status">Status</th><th scope="col" className="col-aksi">Aksi</th>
+                  <th scope="col" className="col-no">No</th>
+                  {COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} className={COLUMN_CLASS[column.key]} />)}
+                  <th scope="col" className="col-aksi">Aksi</th>
                 </tr>
               </thead>
               <tbody>
                 {bookings.state.data.items.map((booking, index) => {
                   const actions = bookingActions(booking).filter((a) => a !== 'complete')
-                  const date = wibParts(booking.start_at).date
+                  const row = bookingRow(booking)
                   const category = categoryName(booking.category_id)
                   return (
-                    <tr key={booking.id}>
+                    <tr key={row.key}>
                       <td data-label="No" className="col-no">{index + 1}</td>
-                      <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>
-                      <td data-label="Jam" className="booking-table__time"><Truncate text={bookingTimeRange(booking)} /></td>
+                      <td data-label="Tanggal">{formatShortDate(row.date)} {row.date.slice(0, 4)}</td>
+                      <td data-label="Jam" className="booking-table__time"><Truncate text={row.time} /></td>
                       <td data-label="Driver"><Truncate text={booking.driver.name} /></td>
                       <td data-label="Kategori Tujuan"><Truncate text={booking.category_name || category || '-'} /></td>
                       <td data-label="Tujuan"><Truncate text={booking.destination} /></td>
                       <td data-label="Status"><StatusBadge kind={booking.status} label={HISTORY_STATUS_LABEL[booking.status]} /></td>
                       <td data-label="Aksi" className="col-aksi">
-                        <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`} onClick={() => setDetail(booking)} />
-                        {actions.map((action) => (
-<IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} pesanan ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
-                        ))}
+                        <span className="booking-table__actions">
+                          <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${row.label}`} onClick={() => setDetail(booking)} />
+                          {actions.map((action) => (
+                          <IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} pesanan ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
+                          ))}
+                        </span>
                       </td>
                     </tr>
                   )

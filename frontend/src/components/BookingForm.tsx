@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchEmployees, type BookingApi, type BookingSaved, type Category } from '../api/admin'
 import { fetchDashboard } from '../api/public'
@@ -41,6 +41,7 @@ import { ComboField, DateField, Field, FieldError, SelectField, type SelectOptio
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
+import { Popup } from './Popup'
 import { useResource } from '../hooks/useResource'
 import { formatClock, formatLongDate } from '../lib/date'
 
@@ -491,12 +492,12 @@ export function BookingForm({
           <>
             <div className="field-row">
               <Field label="Jam Mulai" htmlFor={fid('start_time')}>
-                <TimeField id={fid('start_time')} value={v.start_time} choices={timeChoices(START_TIMES, v.start_time)} placeholder="Ketik atau pilih jam"
+                <TimeField id={fid('start_time')} value={v.start_time} choices={timeChoices(START_TIMES, v.start_time)} placeholder="Pilih Jam"
                   invalid={Boolean(errs.start_time)} describedBy={errs.start_time ? `${fid('start_time')}-error` : undefined} onChange={put('start_time')} />
                 {err('start_time')}
               </Field>
-              <Field label="Jam Selesai (opsional)" htmlFor={fid('end_time')}>
-                <TimeField id={fid('end_time')} value={v.end_time} choices={timeChoices(END_TIMES, v.end_time)} placeholder="Sampai Selesai" open midnight
+              <Field label="Jam Selesai" htmlFor={fid('end_time')}>
+                <TimeField id={fid('end_time')} value={v.end_time} choices={timeChoices(END_TIMES, v.end_time)} placeholder="Pilih Jam" open midnight
                   invalid={Boolean(errs.end_time)} describedBy={errs.end_time ? `${fid('end_time')}-error` : undefined} onChange={put('end_time')} />
                 {err('end_time')}
               </Field>
@@ -556,7 +557,7 @@ export function BookingForm({
 
         <Field label="Pemesan" htmlFor={id('requester_employee_id')}>
           {requester ? (
-            <input {...fieldProps('requester_employee_id')} className="field__input" value={`${requester.name} (${requester.npp})`} readOnly />
+            <input {...fieldProps('requester_employee_id')} className="field__input" value={`${requester.name} (${requester.npp})`} disabled />
           ) : (
             <ComboField {...customProps('requester_employee_id')} value={values.requester_employee_id}
               options={employees.state.status === 'ready' ? employees.state.data.items.filter((item) => item.is_active).map((item) => { const div = divisions.find((d) => d.id === item.division_id)?.name ?? ''; return { value: String(item.id), label: `${item.display_name} - ${div}`, search: `${item.npp} ${div}` } }) : []}
@@ -655,7 +656,7 @@ export function BookingForm({
         {booking ? (
           <>
             <p className="field__hint">Perubahan otomatis dikirim ke driver.</p>
-            <div className="detail__actions confirm-dialog__actions">
+            <div className="detail__actions">
               <Button onClick={onCancel} disabled={saving}>Batal</Button>
               <SubmitButton saving={saving} disabled={saveDisabled}>Simpan Perubahan</SubmitButton>
             </div>
@@ -765,42 +766,9 @@ function EditDialog({
   onCancel: () => void
   children: ReactNode
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
-    return () => opener?.focus()
-  }, [opener])
-
-  const cancel = () => {
-    if (!busy) onCancel()
-  }
-
   return (
-    <dialog
-      ref={ref}
-      className="detail confirm-dialog booking-edit"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        cancel()
-      }}
-    >
-      <div className="detail__inner booking-edit__inner">
-        <div className="session-dialog__head">
-          <div>
-            <h2 id={titleId} className="detail__title">{title}</h2>
-            <p className="field__hint">{subtitle}</p>
-          </div>
-          <button type="button" className="icon-button" aria-label="Tutup" onClick={cancel} disabled={busy}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </dialog>
+    <Popup title={title} subtitle={subtitle} className="confirm-dialog booking-edit" busy={busy} onClose={onCancel}>
+      {children}
+    </Popup>
   )
 }

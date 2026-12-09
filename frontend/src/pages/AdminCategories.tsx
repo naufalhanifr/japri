@@ -13,6 +13,13 @@ import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { NO_SORT, sortRows, type SortState } from '../lib/sort'
+import { SortSelect, SortTh } from '../components/Sort'
+
+const COLUMNS = [
+  { key: 'name', label: 'Kategori Tujuan' },
+  { key: 'division', label: 'Divisi' },
+]
 
 const PAGE_SIZE = 10
 
@@ -30,6 +37,8 @@ export function AdminCategories() {
   const [query, setQuery] = useState('')
   const [division, setDivision] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>(NO_SORT)
+  const onSort = (next: SortState) => { setSort(next); setPage(1) }
   const [pending, setPending] = useState<Pending | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -41,7 +50,7 @@ export function AdminCategories() {
     const needle = query.trim().toLowerCase()
     return (loaded?.categories ?? []).filter((c) => (!division || String(c.division_id) === division) && (!needle || c.name.toLowerCase().includes(needle)))
   }, [loaded, query, division])
-  const pageItems = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageItems = sortRows(shown, sort, { name: (c) => c.name, division: (c) => divisionName(c.division_id) }).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   const close = () => { setPending(null); setDeleteError(null) }
   const saved = (message: string) => { close(); toast(message); data.reload() }
@@ -99,14 +108,16 @@ export function AdminCategories() {
               <SelectField id="category-division" labelId="category-division-label" value={division} options={[{ value: '', label: 'Semua Divisi' }, ...divisions.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua Divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
             </div>
         </FilterCard>
-        <section className="panel">
+        <section className="panel" aria-labelledby="table-title">
+          <h2 id="table-title" className="panel__title">Daftar Kategori Tujuan</h2>
           {shown.length === 0 ? (
             <p className="panel__empty">Tidak ada kategori yang cocok dengan pencarian ini.</p>
           ) : (
             <>
               <div className="booking-table-wrap">
+                <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
                 <table className="booking-table">
-                  <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Kategori Tujuan</th><th scope="col">Divisi</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
+                  <thead><tr><th scope="col" className="col-no">No</th>{COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} />)}<th scope="col" className="col-aksi">Aksi</th></tr></thead>
                   <tbody>
                     {pageItems.map((category, index) => (
                       <tr key={category.id}>

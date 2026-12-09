@@ -1,8 +1,6 @@
-import type { DriverState } from '../api/types'
 import { initials } from '../lib/format'
 
-// `state` mewarnai lingkaran seperti lencana keadaannya: Standby hijau, Cuti merah, Sedang Jalan netral.
-export function Avatar({ name, state }: { name: string; state?: DriverState | null }) {
-  const tone = state === 'standby' || state === 'cuti' ? ` avatar--${state}` : ''
-  return <span className={`avatar${tone}`} aria-hidden="true">{initials(name)}</span>
+// Avatar driver abu-abu di semua tempat (PRD 20 V11); keadaan driver dibaca dari lencananya.
+export function Avatar({ name }: { name: string }) {
+  return <span className="avatar avatar--driver" aria-hidden="true">{initials(name)}</span>
 }

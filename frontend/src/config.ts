@@ -2,8 +2,8 @@ const fromEnv = Number(import.meta.env.VITE_POLL_INTERVAL_MS)
 
 export const POLL_INTERVAL_MS = Number.isFinite(fromEnv) && fromEnv >= 1000 ? fromEnv : 30_000
 export const MAX_RANGE_DAYS = 31
-// Garis waktu Jadwal Hari Ini tetap 06.00 sampai 24.00 (ARD bagian 16, D9).
-export const TIMELINE_START_HOUR = 6
+// Garis waktu Jadwal Hari Ini tetap 01.00 sampai 24.00 (PRD 20 V3).
+export const TIMELINE_START_HOUR = 1
 export const TIMELINE_END_HOUR = 24
 export const HISTORY_MAX_RANGE_DAYS = 366
 // Daftar admin (Jadwal Hari Ini, Riwayat Booking, Pesan Telegram): 10 baris per halaman (ARD bagian 16, D6 dan D7).

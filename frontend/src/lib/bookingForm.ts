@@ -14,7 +14,7 @@ export interface BookingFormValues {
   // Tanggal selesai (R5): sama dengan tanggal mulai untuk booking satu hari. Dipakai Full day, dan Per jam bila jam selesai diisi.
   end_date: string
   start_time: string
-  // Boleh kosong: jam selesai belum diketahui (ARD bagian 14, ADR-011).
+  // Wajib dipilih (PRD 20 V4): jam, atau OPEN_END bila belum diketahui.
   end_time: string
   // Hanya dipakai bila pesanan per jam lintas hari (lihat isMultiDay). Tanggal tanpa isian memakai jam atas.
   day_slots: DaySlot[]
@@ -30,15 +30,12 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
 const halfHours = (from: number, to: number) => Array.from({ length: (to - from) / 30 + 1 }, (_, i) => clock(from + i * 30))
 
-// Daftar pilihan dipersingkat (PRD 19 U8): jam kerja per 30 menit. Jam lain tetap bisa diketik.
-export const START_TIMES = halfHours(7 * 60, 18 * 60)
-export const END_TIMES = [...halfHours(7 * 60 + 30, 18 * 60), '20:00', '22:00', '24:00']
+export const START_TIMES = halfHours(60, 23 * 60 + 30)
+export const END_TIMES = halfHours(90, 24 * 60)
 
-// Server menolak 24:00 (satu hari, jam 00:00-23:59), jadi tengah malam dikirim sebagai 23:59 dan dibaca kembali sebagai 24:00.
-// shortcut: booking yang memang selesai 23:59 tampil sebagai 24:00; BE perlu menerima 24:00 untuk menghapus ini.
-const MIDNIGHT_SENT = '23:59'
-const toServerTime = (time: string) => (time === '24:00' ? MIDNIGHT_SENT : time)
-const fromServerTime = (time: string) => (time === MIDNIGHT_SENT ? '24:00' : time)
+// Pilihan "Sampai Selesai"; '' berarti belum dipilih. Server menerimanya sebagai end_time kosong.
+export const OPEN_END = 'Sampai Selesai'
+const endClock = (time: string) => (time === OPEN_END ? '' : time)
 
 // Jam di luar daftar (diketik, atau pesanan dari Telegram, mis. 15:25) tetap tampil agar tidak hilang saat Ubah.
 export function timeChoices(grid: string[], current: string): string[] {
@@ -46,11 +43,11 @@ export function timeChoices(grid: string[], current: string): string[] {
 }
 
 // Jam yang diketik: "9", "0900", "09.00", atau "09:00" menjadi HH:MM (PRD 18 T2). "" berarti kosong; null berarti tidak valid.
-// `open` menerima "Sampai Selesai" sebagai kosong (jam selesai); `midnight` menerima 24:00 untuk jam selesai.
+// `open` menerima "Sampai Selesai" (jam selesai); `midnight` menerima 24:00 untuk jam selesai.
 export function normalizeTime(raw: string, { open = false, midnight = false } = {}): string | null {
   const text = raw.trim()
   if (!text) return ''
-  if (open && text.toLowerCase() === 'sampai selesai') return ''
+  if (open && text.toLowerCase() === OPEN_END.toLowerCase()) return OPEN_END
   // Bentuk yang dikenali saja: "9", "0900", "9:00", "09.00". "900" dan "123" ditolak, bukan ditebak.
   const m = text.match(/^(\d{1,2})$|^(\d{2})(\d{2})$|^(\d{1,2})[:.](\d{2})$/)
   if (!m) return null
@@ -62,6 +59,7 @@ export function normalizeTime(raw: string, { open = false, midnight = false } = 
 }
 
 export const INVALID_TIME = 'Jam tidak valid. Pakai format 24 jam, misalnya 09:00.'
+export const END_REQUIRED = 'Pilih jam selesai atau Sampai Selesai.'
 
 // Jam kerja Full day menurut tanggal; aturan ada di server (GET work-hours).
 export interface WorkHours { date: string; start: string; end: string }
@@ -101,7 +99,7 @@ export const slotsFor = (v: BookingFormValues): DaySlot[] =>
     v.day_slots.find((slot) => slot.date === date) ?? { date, start_time: v.start_time, end_time: v.end_time })
 
 const slotsComplete = (v: BookingFormValues) =>
-  slotsFor(v).every((slot) => slot.start_time && (!slot.end_time || slot.end_time > slot.start_time))
+  slotsFor(v).every((slot) => slot.start_time && slot.end_time && (slot.end_time === OPEN_END || slot.end_time > slot.start_time))
 
 // Teks galat dari S5. `today` dan `nowTime` (HH:MM) WIB: booking tidak boleh mulai sebelum hari ini atau sebelum jam sekarang (422 start_in_past).
 export function validateBooking(v: BookingFormValues, today: string, checkPast = true, nowTime = ''): BookingFormErrors {
@@ -119,15 +117,17 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
   if (isMultiDay(v)) {
     const slots = slotsFor(v)
     if (slots.some((slot) => !slot.start_time)) e.day_slots = 'Isi jam mulai untuk setiap hari.'
+    else if (slots.some((slot) => !slot.end_time)) e.day_slots = 'Pilih jam selesai atau Sampai Selesai untuk setiap hari.'
     else if (slots.some((slot) => normalizeTime(slot.start_time) === null || normalizeTime(slot.end_time, { open: true, midnight: true }) === null)) e.day_slots = INVALID_TIME
-    else if (slots.some((slot) => slot.end_time && slot.end_time <= slot.start_time)) e.day_slots = 'Jam selesai harus setelah jam mulai di setiap hari.'
+    else if (slots.some((slot) => endClock(slot.end_time) && slot.end_time <= slot.start_time)) e.day_slots = 'Jam selesai harus setelah jam mulai di setiap hari.'
     else if (checkPast && nowTime && v.start_date === today && slots[0].start_time < nowTime) e.day_slots = 'Jam mulai sudah lewat.'
   } else if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
     else if (normalizeTime(v.start_time) === null) e.start_time = INVALID_TIME
     else if (checkPast && nowTime && v.start_date === today && v.start_time < nowTime) e.start_time = 'Jam mulai sudah lewat.'
+    if (!v.end_time) e.end_time = END_REQUIRED
     else if (normalizeTime(v.end_time, { open: true, midnight: true }) === null) e.end_time = INVALID_TIME
-    else if (v.end_time && v.end_date === v.start_date && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
+    else if (!e.start_time && endClock(v.end_time) && v.end_date === v.start_date && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
   if (!v.destination.trim()) e.destination = 'Lokasi tujuan wajib diisi.'
   if (v.notes.length > NOTES_MAX) e.notes = 'Catatan maksimal 500 karakter.'
@@ -155,14 +155,14 @@ export function bookingPayload(v: BookingFormValues) {
       start_time: null,
       end_time: null,
       end_date: v.end_date,
-      day_slots: slotsFor(v).map((slot) => ({ date: slot.date, start_time: slot.start_time, end_time: slot.end_time ? toServerTime(slot.end_time) : null })),
+      day_slots: slotsFor(v).map((slot) => ({ date: slot.date, start_time: slot.start_time, end_time: endClock(slot.end_time) || null })),
     }
   }
   return {
     ...base,
     start_time: v.start_time,
-    end_date: v.end_time ? v.end_date : null,
-    end_time: v.end_time ? toServerTime(v.end_time) : null,
+    end_date: endClock(v.end_time) ? v.end_date : null,
+    end_time: endClock(v.end_time) || null,
   }
 }
 
@@ -170,7 +170,7 @@ export function bookingPayload(v: BookingFormValues) {
 export const scheduleComplete = (v: BookingFormValues) => {
   if (isMultiDay(v)) return Boolean(v.driver_id && v.start_date && slotsComplete(v))
   return Boolean(v.driver_id && v.start_date && (!isFullDay(v) || v.end_date)) &&
-    (isFullDay(v) || (Boolean(v.start_time) && normalizeTime(v.start_time) !== null && (!v.end_time || v.end_time > v.start_time)))
+    (isFullDay(v) || (Boolean(v.start_time) && normalizeTime(v.start_time) !== null && Boolean(v.end_time) && (v.end_time === OPEN_END || v.end_time > v.start_time)))
 }
 
 // Parameter overlap-check dari isian form. Full day dan jam selesai kosong tidak mengirim jam yang bersangkutan.
@@ -199,8 +199,8 @@ export function previewLines(v: BookingFormValues, divisionName: string, hours?:
   const when = isFullDay(v)
     ? [`${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`]
     : isMultiDay(v)
-      ? [day, ...slotsFor(v).map((slot) => `${shortDay(slot.date)} · ${slot.start_time}${slot.end_time ? `–${slot.end_time}` : ' sampai selesai'}`)]
-      : [v.end_time ? `${day} · ${v.start_time}–${v.end_time}` : `${day} · ${v.start_time} sampai selesai`]
+      ? [day, ...slotsFor(v).map((slot) => `${shortDay(slot.date)} · ${slot.start_time}${endClock(slot.end_time) ? `–${slot.end_time}` : ' sampai selesai'}`)]
+      : [endClock(v.end_time) ? `${day} · ${v.start_time}–${v.end_time}` : `${day} · ${v.start_time} sampai selesai`]
   const lines = [...when, `Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`, `Kategori Tujuan: ${categoryName}`, `Tujuan: ${v.destination.trim()}`]
   if (v.notes.trim()) lines.push(`Catatan: ${v.notes.trim()}`)
   return lines
@@ -233,6 +233,9 @@ const timePart = (iso: string) => iso.slice(11, 16)
 
 // Waktu API sudah WIB (+07:00), jadi tanggal dan jam bisa diambil langsung dari teksnya.
 export function valuesFromBooking(b: BookingSource): BookingFormValues {
+  // 00:00 sebagai waktu selesai adalah 24:00 pada tanggal sebelumnya.
+  const midnight = b.end_at !== null && timePart(b.end_at) === '00:00'
+  const endDate = b.end_at ? datePart(b.end_at) : datePart(b.start_at)
   return {
     driver_id: String(b.driver.id),
     requester_name: b.requester_name,
@@ -241,10 +244,10 @@ export function valuesFromBooking(b: BookingSource): BookingFormValues {
     division_id: String(b.division_id),
     schedule_type: b.schedule_type,
     start_date: datePart(b.start_at),
-    end_date: b.end_at ? datePart(b.end_at) : datePart(b.start_at),
+    end_date: midnight ? addDays(endDate, -1) : endDate,
     start_time: timePart(b.start_at),
-    end_time: b.end_at ? fromServerTime(timePart(b.end_at)) : '',
-    day_slots: (b.day_slots ?? []).map((slot) => ({ date: slot.date, start_time: slot.start, end_time: fromServerTime(slot.end) })),
+    end_time: midnight ? '24:00' : b.end_at ? timePart(b.end_at) : OPEN_END,
+    day_slots: (b.day_slots ?? []).map((slot) => ({ date: slot.date, start_time: slot.start, end_time: slot.end || OPEN_END })),
     destination: b.destination,
     notes: b.notes ?? '',
   }

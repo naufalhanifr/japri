@@ -53,9 +53,20 @@ export function wibParts(iso: string): { date: string; minutes: number } {
   }
 }
 
+const clockText = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+
 export function formatClock(iso: string): string {
-  const { minutes } = wibParts(iso)
-  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`
+  return clockText(wibParts(iso).minutes)
+}
+
+// Waktu selesai tepat tengah malam adalah 24:00 pada tanggal sebelumnya (PRD 20 V3).
+export function endParts(iso: string): { date: string; minutes: number } {
+  const parts = wibParts(iso)
+  return parts.minutes === 0 ? { date: addDays(parts.date, -1), minutes: 24 * 60 } : parts
+}
+
+export function formatEndClock(iso: string): string {
+  return clockText(endParts(iso).minutes)
 }
 
 export function formatHour(hour: number): string {

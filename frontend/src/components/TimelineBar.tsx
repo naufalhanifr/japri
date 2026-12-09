@@ -1,9 +1,11 @@
 import type { CSSProperties } from 'react'
 import type { TimelineBar as BarData } from '../lib/timeline'
 import { bookingTimeLabel } from '../lib/format'
-import { formatClock } from '../lib/date'
+import { formatClock, formatEndClock } from '../lib/date'
+import { Icon } from './Icon'
 
 const STATUS_TEXT = {
+  menunggu_konfirmasi: 'Menunggu Konfirmasi',
   berjalan: 'Sedang Jalan',
   terjadwal: 'Terkonfirmasi',
   selesai: 'Selesai',
@@ -20,7 +22,7 @@ export function TimelineBar({
   const { booking } = bar
   const status = booking.status
   // Pesanan per jam lintas hari: batang menampilkan jam segmennya, bukan rentang seluruh pesanan.
-  const timeLabel = bar.segment ? `${formatClock(bar.segment.start_at)} - ${formatClock(bar.segment.end_at)}` : bookingTimeLabel(booking)
+  const timeLabel = bar.segment ? `${formatClock(bar.segment.start_at)} - ${formatEndClock(bar.segment.end_at)}` : bookingTimeLabel(booking)
   const dayText = bar.dayInfo ? `Hari ke-${bar.dayInfo.day} dari ${bar.dayInfo.of}` : null
   const accessibleName = [
     `${booking.requester_name}, ${timeLabel}, Tujuan ${booking.destination}`,
@@ -48,6 +50,7 @@ export function TimelineBar({
         onClick={(event) => onOpen(booking.driver.id, event.currentTarget)}
       >
         <span className="tl-bar__title">
+          {status === 'menunggu_konfirmasi' && <Icon name="clock" size={12} />}
           <span>{booking.requester_name}</span>
         </span>
         <span className="tl-bar__meta">

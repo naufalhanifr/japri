@@ -1,7 +1,9 @@
 import type { AdminBooking } from '../api/types'
-import { ACTION_LABELS, bookingActions, bookingTimeRange, cancelNote, type BookingAction, type HistoryAction } from '../lib/bookings'
-import { formatShortDate, wibParts } from '../lib/date'
+import { ACTION_LABELS, bookingActions, bookingRow, cancelNote, type BookingAction, type HistoryAction } from '../lib/bookings'
+import { formatShortDate } from '../lib/date'
 import { HISTORY_STATUS_LABEL } from '../lib/historyQuery'
+import type { SortState } from '../lib/sort'
+import { SortSelect, SortTh } from './Sort'
 import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
 import { StatusBadge } from './StatusBadge'
@@ -10,11 +12,23 @@ import { Truncate } from './Truncate'
 const ACTION_ICONS: Record<HistoryAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check', delete: 'trash' }
 
 // Tabel booking admin untuk Jadwal Hari Ini dan Riwayat Booking: satu nilai per sel, tanpa teks bertumpuk (ARD 32 D2, D4, D6).
-// `history` menambah kolom Tanggal dan memakai istilah status Riwayat (Booking, Sedang Jalan).
+// Dipakai halaman Pesanan admin; urutan dikerjakan server.
+const COLUMNS = [
+  { key: 'date', label: 'Tanggal' },
+  { key: 'time', label: 'Jam' },
+  { key: 'driver', label: 'Driver' },
+  { key: 'requester', label: 'Pemesan' },
+  { key: 'category', label: 'Kategori Tujuan' },
+  { key: 'destination', label: 'Tujuan' },
+  { key: 'status', label: 'Status' },
+]
+const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time', status: 'col-status' }
+
 export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   bookings,
   categories,
-  history = false,
+  sort,
+  onSort,
   actionsFor = bookingActions as (booking: AdminBooking) => A[],
   onAction,
   onDetail,
@@ -22,7 +36,8 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   bookings: AdminBooking[]
   // id kategori -> nama; kosong bila belum termuat.
   categories: Map<number, string>
-  history?: boolean
+  sort: SortState
+  onSort: (sort: SortState) => void
   // Aksi per baris; Riwayat memberi aksi admin untuk baris selesai dan dibatalkan.
   actionsFor?: (booking: AdminBooking) => A[]
   onAction: (action: A, booking: AdminBooking) => void
@@ -31,17 +46,12 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
 }) {
   return (
     <div className="booking-table-wrap">
+      <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
       <table className="booking-table">
         <thead>
           <tr>
             <th scope="col" className="col-no">No</th>
-            {history && <th scope="col" className="col-date">Tanggal</th>}
-            <th scope="col" className="col-time">Jam</th>
-            <th scope="col">Driver</th>
-            <th scope="col">Pemesan</th>
-            <th scope="col">Kategori Tujuan</th>
-            <th scope="col">Tujuan</th>
-            <th scope="col" className="col-status">Status</th>
+            {COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} className={COLUMN_CLASS[column.key]} />)}
             <th scope="col" className="col-aksi">Aksi</th>
           </tr>
         </thead>
@@ -49,19 +59,19 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
           {bookings.map((booking, index) => {
             const actions = actionsFor(booking)
             const kind = booking.status
-            const date = wibParts(booking.start_at).date
+            const row = bookingRow(booking)
             const cancelled = cancelNote(booking)
             return (
-              <tr key={booking.id}>
+              <tr key={row.key}>
                 <td data-label="No" className="col-no">{index + 1}</td>
-                {history && <td data-label="Tanggal">{formatShortDate(date)} {date.slice(0, 4)}</td>}
-                <td data-label="Jam" className="booking-table__time"><Truncate text={bookingTimeRange(booking)} /></td>
+                <td data-label="Tanggal">{formatShortDate(row.date)} {row.date.slice(0, 4)}</td>
+                <td data-label="Jam" className="booking-table__time"><Truncate text={row.time} /></td>
                 <td data-label="Driver"><Truncate text={booking.driver.name} /></td>
                 <td data-label="Pemesan"><Truncate text={booking.requester_name} /></td>
                 <td data-label="Kategori Tujuan"><Truncate text={booking.category_name || (booking.category_id != null && categories.get(booking.category_id)) || '-'} /></td>
                 <td data-label="Tujuan"><Truncate text={booking.destination} /></td>
                 <td data-label="Status" title={cancelled ? [cancelled.by, cancelled.reason && `Alasan: ${cancelled.reason}`].filter(Boolean).join('. ') : undefined}>
-                  <StatusBadge kind={kind} label={history && kind in HISTORY_STATUS_LABEL ? HISTORY_STATUS_LABEL[kind as keyof typeof HISTORY_STATUS_LABEL] : undefined} />
+                  <StatusBadge kind={kind} label={kind in HISTORY_STATUS_LABEL ? HISTORY_STATUS_LABEL[kind as keyof typeof HISTORY_STATUS_LABEL] : undefined} />
                 </td>
                 <td data-label="Aksi" className="col-aksi">
                   {actions.length === 0 && !onDetail ? (
@@ -69,14 +79,14 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
                   ) : (
                     <span className="booking-table__actions">
                       {onDetail && (
-                        <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`} onClick={() => onDetail(booking)} />
+                        <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${row.label}`} onClick={() => onDetail(booking)} />
                       )}
                       {actions.map((action) => (
                         <IconButton
                           key={action}
                           icon={ACTION_ICONS[action]}
                           tone={action === 'cancel' || action === 'delete' ? 'danger' : 'default'}
-                          label={`${ACTION_LABELS[action]} pesanan ${booking.driver.name} ${bookingTimeRange(booking)}`}
+                          label={`${ACTION_LABELS[action]} pesanan ${booking.driver.name} ${row.label}`}
                           onClick={() => onAction(action, booking)}
                         />
                       ))}

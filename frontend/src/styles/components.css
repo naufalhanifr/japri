@@ -159,8 +159,7 @@
   font-weight: var(--jp-weight-bold);
 }
 
-.avatar--standby { background: var(--jp-standby-bg); color: var(--jp-standby-fg); }
-.avatar--cuti { background: var(--jp-cuti-bg); color: var(--jp-cuti-fg); }
+.avatar--driver { background: var(--jp-disabled-bg); color: var(--jp-ink); }
 
 /* Summary */
 .summary-grid {
@@ -711,9 +710,3 @@
   }
 }
 
-.session-dialog__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--jp-space-3);
-}

@@ -1,6 +1,6 @@
 import type { PublicBooking } from '../api/types'
 import { TIMELINE_END_HOUR, TIMELINE_START_HOUR } from '../config'
-import { inclusiveDays, wibParts } from './date'
+import { endParts, inclusiveDays, wibParts } from './date'
 
 export interface TimelineBar {
   booking: PublicBooking
@@ -66,7 +66,7 @@ function spansOf(b: PublicBooking, nowIso: string | null): Span[] {
 
 function clipSpan(booking: PublicBooking, span: Span, date: string, dayInfo: TimelineBar['dayInfo'], segment: TimelineBar['segment']): Clipped | null {
   const start = wibParts(span.start_at)
-  const end = span.end_at === null ? null : wibParts(span.end_at)
+  const end = span.end_at === null ? null : endParts(span.end_at)
   const endDate = end?.date ?? null
   if ((endDate !== null && endDate < date) || start.date > date) return null
   const clippedStart = start.date < date
@@ -81,7 +81,7 @@ function clipBooking(booking: PublicBooking, date: string, nowIso: string | null
   const spans = spansOf(booking, nowIso)
   const first = wibParts(spans[0].start_at).date
   const lastEnd = spans[spans.length - 1].end_at
-  const total = lastEnd === null ? 1 : inclusiveDays(first, wibParts(lastEnd).date)
+  const total = lastEnd === null ? 1 : inclusiveDays(first, endParts(lastEnd).date)
   const dayInfo = total > 1 ? { day: inclusiveDays(first, date), of: total } : null
   const segmented = Boolean(booking.segments?.length)
   return spans.flatMap((span) => {

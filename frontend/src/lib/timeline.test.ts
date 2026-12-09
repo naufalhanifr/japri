@@ -7,32 +7,32 @@ const at = (h: number, m = 0, date = DAY) => `${date}T${String(h).padStart(2, '0
 const item = (...bookings: ReturnType<typeof booking>[]) => [{ driver_id: 1, bookings }]
 
 describe('layoutTimeline', () => {
-  it('always spans 06:00-24:00 whatever the data (D9)', () => {
+  it('always spans 01:00-24:00 whatever the data (D9)', () => {
     const layout = layoutTimeline(item(booking({ id: 1, start_at: at(9), end_at: at(10) })), DAY, null)
-    expect([layout.startHour, layout.endHour]).toEqual([6, 24])
-    expect(layout.hours).toHaveLength(19)
-    expect(layout.rows[0].lanes[0][0].leftPct).toBeCloseTo(((9 - 6) / 18) * 100)
-    expect(layout.rows[0].lanes[0][0].widthPct).toBeCloseTo((1 / 18) * 100)
+    expect([layout.startHour, layout.endHour]).toEqual([1, 24])
+    expect(layout.hours).toHaveLength(24)
+    expect(layout.rows[0].lanes[0][0].leftPct).toBeCloseTo(((9 - 1) / 23) * 100)
+    expect(layout.rows[0].lanes[0][0].widthPct).toBeCloseTo((1 / 23) * 100)
   })
 
-  it('clips bookings that start before 06:00 or end after 24:00 and marks the cut', () => {
-    const early = layoutTimeline(item(booking({ id: 1, start_at: at(5), end_at: at(8) })), DAY, null).rows[0].lanes[0][0]
+  it('clips bookings that start before 01:00 or end after 24:00 and marks the cut', () => {
+    const early = layoutTimeline(item(booking({ id: 1, start_at: at(0), end_at: at(3) })), DAY, null).rows[0].lanes[0][0]
     expect(early).toMatchObject({ leftPct: 0, clippedStart: true, clippedEnd: false })
-    expect(early.widthPct).toBeCloseTo((2 / 18) * 100)
+    expect(early.widthPct).toBeCloseTo((2 / 23) * 100)
     const late = layoutTimeline(item(booking({ id: 1, start_at: at(22), end_at: at(2, 0, '2026-11-25') })), DAY, null).rows[0].lanes[0][0]
     expect(late).toMatchObject({ clippedStart: false, clippedEnd: true })
     expect(late.leftPct + late.widthPct).toBeCloseTo(100)
   })
 
   it('omits a booking entirely outside the window', () => {
-    const layout = layoutTimeline(item(booking({ id: 1, start_at: at(1), end_at: at(5) })), DAY, null)
+    const layout = layoutTimeline(item(booking({ id: 1, start_at: at(0, 10), end_at: at(0, 50) })), DAY, null)
     expect(layout.rows[0].lanes).toHaveLength(0)
   })
 
   it('runs an open-ended booking from its start to the right edge with an open end', () => {
     const open = layoutTimeline(item(booking({ id: 1, start_at: at(13), end_at: null })), DAY, null).rows[0].lanes[0][0]
     expect(open).toMatchObject({ clippedStart: false, clippedEnd: true, dayInfo: null })
-    expect(open.leftPct).toBeCloseTo(((13 - 6) / 18) * 100)
+    expect(open.leftPct).toBeCloseTo(((13 - 1) / 23) * 100)
     expect(open.leftPct + open.widthPct).toBeCloseTo(100)
     expect(layoutTimeline(item(booking({ id: 1, start_at: at(13), end_at: null })), '2026-11-23', null).rows[0].lanes).toHaveLength(0)
   })
@@ -66,25 +66,35 @@ describe('layoutTimeline', () => {
 
   it('places the now-line only on the selected date and inside the window', () => {
     const data = item(booking({ id: 1, start_at: at(9), end_at: at(10) }))
-    expect(layoutTimeline(data, DAY, at(15))?.nowPct).toBeCloseTo(50)
-    expect(layoutTimeline(data, DAY, at(5, 30)).nowPct).toBeNull()
+    expect(layoutTimeline(data, DAY, at(12, 30))?.nowPct).toBeCloseTo(50)
+    expect(layoutTimeline(data, DAY, at(0, 30)).nowPct).toBeNull()
     expect(layoutTimeline(data, DAY, at(15, 0, '2026-11-25')).nowPct).toBeNull()
     expect(layoutTimeline(data, DAY, null).nowPct).toBeNull()
   })
 
   it('berhenti di selesai sebenarnya, lebih awal atau lewat jadwal (R6)', () => {
     const early = layoutTimeline(item(booking({ id: 1, status: 'selesai', start_at: at(9), end_at: at(11), completed_at: at(10) })), DAY, null).rows[0].lanes[0][0]
-    expect(early.leftPct + early.widthPct).toBeCloseTo(((10 - 6) / 18) * 100)
+    expect(early.leftPct + early.widthPct).toBeCloseTo(((10 - 1) / 23) * 100)
     const late = layoutTimeline(item(booking({ id: 1, status: 'selesai', start_at: at(9), end_at: at(11), completed_at: at(12) })), DAY, null).rows[0].lanes[0][0]
-    expect(late.leftPct + late.widthPct).toBeCloseTo(((12 - 6) / 18) * 100)
+    expect(late.leftPct + late.widthPct).toBeCloseTo(((12 - 1) / 23) * 100)
   })
 
   it('memanjang sampai sekarang bila berjalan dan lewat jadwal, tetapi tidak sebelum jadwal', () => {
     const now = at(12, 30)
     const overrun = layoutTimeline(item(booking({ id: 1, status: 'berjalan', overdue: true, start_at: at(9), end_at: at(11) })), DAY, now).rows[0].lanes[0][0]
-    expect(overrun.leftPct + overrun.widthPct).toBeCloseTo(((12.5 - 6) / 18) * 100)
+    expect(overrun.leftPct + overrun.widthPct).toBeCloseTo(((12.5 - 1) / 23) * 100)
     const onTime = layoutTimeline(item(booking({ id: 1, status: 'berjalan', start_at: at(9), end_at: at(11) })), DAY, now).rows[0].lanes[0][0]
-    expect(onTime.leftPct + onTime.widthPct).toBeCloseTo(((11 - 6) / 18) * 100)
+    expect(onTime.leftPct + onTime.widthPct).toBeCloseTo(((11 - 1) / 23) * 100)
+  })
+})
+
+describe('selesai tengah malam (PRD 20 V3)', () => {
+  it('00:00 hari berikutnya berakhir di 24:00 hari ini, tanpa hari kedua', () => {
+    const data = item(booking({ id: 1, start_at: at(22), end_at: at(0, 0, '2026-11-25') }))
+    const bar = layoutTimeline(data, DAY, null).rows[0].lanes[0][0]
+    expect(bar).toMatchObject({ clippedEnd: false, dayInfo: null })
+    expect(bar.leftPct + bar.widthPct).toBeCloseTo(100)
+    expect(layoutTimeline(data, '2026-11-25', null).rows[0].lanes).toHaveLength(0)
   })
 })
 

@@ -22,7 +22,7 @@ export function DriverCard({ card, today, onOpen }: Props) {
         onClick={(event) => onOpen(card, event.currentTarget)}
       >
         <span className="driver-card__head">
-          <Avatar name={driver.name} state={card.state} />
+          <Avatar name={driver.name} />
           <span className="driver-card__who">
             <span className="driver-card__name">{driver.name}</span>
             <span className="driver-card__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</span>

@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef } from 'react'
 import type { DriverCardData, PublicBooking } from '../api/types'
 import { formatLongDate, wibParts } from '../lib/date'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
-import { Icon } from './Icon'
 import { StatusBadge } from './StatusBadge'
 import { TripCard } from './TripCard'
+import { Popup } from './Popup'
 
 interface Props {
   card: DriverCardData
@@ -19,62 +18,37 @@ interface Props {
 export function DriverDetailDialog({ card, onClose, chatHref }: Props) {
   const { driver, state } = card
   const trips = card.trips ?? []
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    // showModal() memindahkan fokus ke tombol tutup, tanpa ring bila dibuka dengan mouse (:focus-visible).
-    if (dialog && !dialog.open) dialog.showModal()
-  }, [])
-
   return (
-    <dialog
-      ref={dialogRef}
-      className="detail"
-      aria-labelledby={titleId}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) dialogRef.current?.close()
-      }}
-    >
-      <div className="detail__inner">
-        <div className="detail__top">
-          <h2 id={titleId} className="detail__title">Detail Driver</h2>
-          <button type="button" className="icon-button" aria-label="Tutup detail" onClick={() => dialogRef.current?.close()}>
-            <Icon name="close" size={16} />
-          </button>
+    <Popup title="Detail Driver" closeLabel="Tutup detail" backdropCloses onClose={onClose}>
+      <div className="detail__who">
+        <Avatar name={driver.name} />
+        <div className="detail__who-text">
+          <p className="detail__name">{driver.name}</p>
+          <p className="detail__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</p>
         </div>
-        <div className="detail__who">
-          <Avatar name={driver.name} state={state} />
-          <div className="detail__who-text">
-            <p className="detail__name">{driver.name}</p>
-            <p className="detail__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</p>
-          </div>
-          {state && <StatusBadge kind={state} />}
-        </div>
-
-        <div className="detail__content">
-          {trips.length === 0 ? (
-            <div className="detail__message">
-              <p className="detail__message-title">Tidak Ada Perjalanan Hari Ini</p>
-              <p>
-                {state === 'cuti'
-                  ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
-                  : 'Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.'}
-              </p>
-            </div>
-          ) : (
-            <TripGroups trips={trips} />
-          )}
-        </div>
-
-        <div className="detail__actions">
-          <Button variant="secondary" onClick={() => dialogRef.current?.close()}>Tutup</Button>
-          {chatHref && <a className="btn btn--primary" href={chatHref} target="_blank" rel="noopener noreferrer">Chat Driver</a>}
-        </div>
+        {state && <StatusBadge kind={state} />}
       </div>
-    </dialog>
+
+      <div className="detail__content">
+        {trips.length === 0 ? (
+          <div className="detail__message">
+            <p className="detail__message-title">Tidak Ada Perjalanan Hari Ini</p>
+            <p>
+              {state === 'cuti'
+                ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
+                : 'Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.'}
+            </p>
+          </div>
+        ) : (
+          <TripGroups trips={trips} />
+        )}
+      </div>
+
+      <div className="detail__actions">
+        <Button variant="secondary" onClick={onClose}>Tutup</Button>
+        {chatHref && <a className="btn btn--primary" href={chatHref} target="_blank" rel="noopener noreferrer">Chat Driver</a>}
+      </div>
+    </Popup>
   )
 }
 
@@ -91,7 +65,8 @@ function TripGroups({ trips }: { trips: PublicBooking[] }) {
         <section key={date} className="detail__group">
           <div className="detail__group-head">
             <h3 className="detail__group-title">{formatLongDate(date)}</h3>
-            <p>{items.length} perjalanan</p>
+            {/* Sama dengan trip_total: pesanan menunggu belum dihitung (PRD 20 V1). */}
+            <p>{items.filter((trip) => trip.status !== 'menunggu_konfirmasi').length} perjalanan</p>
           </div>
           <ul className="detail__list">
             {items.map((trip) => <TripCard key={trip.id} trip={trip} />)}

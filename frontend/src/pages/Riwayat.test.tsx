@@ -90,7 +90,7 @@ describe('Riwayat Booking', () => {
         ]),
     })
     renderAt()
-    expect(await screen.findByText('4 pesanan · terbaru di atas')).toBeInTheDocument()
+    expect(await screen.findByText('Menampilkan 1-4 dari 4 pesanan')).toBeInTheDocument()
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['No', 'Tanggal', 'Jam', 'Driver', 'Pemesan', 'Kategori Tujuan', 'Tujuan', 'Status', 'Aksi'])
     const rows = screen.getAllByRole('row').slice(1)
     expect(within(rows[0]).getByText('Terkonfirmasi')).toBeInTheDocument()
@@ -156,6 +156,29 @@ describe('Riwayat Booking', () => {
     await waitFor(() => expect(bookingCalls(calls).length).toBeGreaterThan(before))
   })
 
+  it('sorts on the server from the column header (PRD 20 V7)', async () => {
+    const calls = stubApi({ bookings: () => page([adminBooking(1)]) })
+    renderAt()
+    expect(await screen.findByRole('columnheader', { name: 'Tanggal' })).toHaveAttribute('aria-sort', 'descending')
+    await userEvent.click(screen.getByRole('button', { name: 'Driver' }))
+    expect(await screen.findByRole('columnheader', { name: 'Driver' })).toHaveAttribute('aria-sort', 'ascending')
+    const query = bookingCalls(calls).at(-1)!.searchParams
+    expect([query.get('sort'), query.get('order'), query.get('page')]).toEqual(['driver', 'asc', '1'])
+  })
+
+  it('shows one row per date and warns that delete removes the whole trip (PRD 20 V5)', async () => {
+    const trip = { status: 'selesai' as const, start_at: '2026-11-23T22:00:00+07:00', end_at: '2026-11-24T10:00:00+07:00' }
+    stubApi({ bookings: () => page([
+      adminBooking(1, { ...trip, row_date: '2026-11-24', row_start_at: '2026-11-24T00:00:00+07:00', row_end_at: '2026-11-24T10:00:00+07:00' }),
+      adminBooking(1, { ...trip, row_date: '2026-11-23', row_start_at: '2026-11-23T22:00:00+07:00', row_end_at: '2026-11-24T00:00:00+07:00' }),
+    ]) })
+    renderAt()
+    expect(await screen.findByText('22:00 - 24:00')).toBeInTheDocument()
+    expect(screen.getByText('00:00 - 10:00')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus pesanan Budi Santoso 22:00 - 24:00 23 Nov' }))
+    expect(screen.getByText('Seluruh perjalanan 23 Nov – 24 Nov terhapus, bukan hanya baris satu tanggal.')).toBeInTheDocument()
+  })
+
   it('does not call the API for a bad range and says why', async () => {
     const calls = stubApi()
     renderAt('/riwayat?from=2026-11-20&to=2026-11-18')
@@ -169,7 +192,7 @@ describe('Riwayat Booking', () => {
     renderAt()
     expect(await screen.findByText('Riwayat Belum Bisa Dimuat')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Coba Lagi' }))
-    expect(await screen.findByText('1 pesanan · terbaru di atas')).toBeInTheDocument()
+    expect(await screen.findByText('Menampilkan 1-1 dari 1 pesanan')).toBeInTheDocument()
   })
 })
 
