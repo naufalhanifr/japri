@@ -13,7 +13,7 @@ const ZOOM_MAX = 200
 const ZOOM_STEP = 20
 const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom))
 const fingerGap = ({ touches }: TouchEvent) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
-const LEGEND = ['menunggu_konfirmasi', 'berjalan', 'terjadwal', 'selesai'] as const
+const LEGEND = ['menunggu_konfirmasi', 'terjadwal', 'berjalan', 'selesai'] as const
 
 interface Props {
   drivers: PublicDriver[]
@@ -46,19 +46,20 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
   }, [])
 
   return (
-    <section className="panel" aria-labelledby="timeline-title">
-      <div className="panel__head">
+    <section className="panel tl-panel" aria-labelledby="timeline-title">
+      <div className="tl-head">
         <h2 id="timeline-title" className="panel__title">Jadwal Hari Ini</h2>
-        <ul className="legend" aria-label="Keterangan Warna">
-          {LEGEND.map((kind) => (
-            <li key={kind}><StatusBadge kind={kind} /></li>
-          ))}
-        </ul>
+        <div className="tl-zoom">
+          <button type="button" className="tl-zoom__btn" aria-label="Perkecil jadwal" disabled={zoom <= ZOOM_MIN} onClick={() => zoomBy(-ZOOM_STEP)}>−</button>
+          <output className="tl-zoom__value" aria-label="Zoom jadwal">{zoom}%</output>
+          <button type="button" className="tl-zoom__btn" aria-label="Perbesar jadwal" disabled={zoom >= ZOOM_MAX} onClick={() => zoomBy(ZOOM_STEP)}>+</button>
+        </div>
       </div>
-      <div className="tl-zoom">
-        <button type="button" className="tl-zoom__btn" aria-label="Perkecil jadwal" disabled={zoom <= ZOOM_MIN} onClick={() => zoomBy(-ZOOM_STEP)}>−</button>
-        <button type="button" className="tl-zoom__btn" aria-label="Perbesar jadwal" disabled={zoom >= ZOOM_MAX} onClick={() => zoomBy(ZOOM_STEP)}>+</button>
-      </div>
+      <ul className="legend" aria-label="Keterangan Warna">
+        {LEGEND.map((kind) => (
+          <li key={kind}><StatusBadge kind={kind} /></li>
+        ))}
+      </ul>
       <div
         ref={scrollRef}
         className="tl-scroll"
