@@ -11,7 +11,7 @@ from ..deps import client_ip, get_conn, get_notifier, get_now, get_settings, req
 from ..drivers import chat_url
 from ..errors import AppError
 from ..timeutil import wib_date
-from .bookings import BatchItems, DaySlots, Destination, Notes
+from .bookings import BatchItems, DaySlots, Destination, EndTime, Notes, SortKey
 from .drivers import grab_contact_body, grab_contact_redirect
 
 employee_router = APIRouter(prefix="/api/employee")
@@ -64,7 +64,7 @@ class EmployeeBookingIn(BaseModel):
     start_date: date
     end_date: Optional[date] = None
     start_time: Optional[time] = None
-    end_time: Optional[time] = None
+    end_time: EndTime = None
     day_slots: DaySlots = None
 
 
@@ -79,7 +79,7 @@ class EmployeeBookingPatch(BaseModel):
     start_date: date = None
     end_date: Optional[date] = None
     start_time: time = None
-    end_time: Optional[time] = None
+    end_time: EndTime = None
     day_slots: DaySlots = None
 
 
@@ -195,6 +195,7 @@ def get_work_hours(date_: date = Query(alias="date"), session=Depends(require_em
 def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optional[date] = None,
                   page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
                   order: Literal["asc", "desc"] = "asc",
+                  sort: SortKey = "date",
                   conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_employee_ready)):
     if (from_ is None) != (to is None):
         raise AppError(422, "validation_error", "Isi from dan to sekaligus.")
@@ -202,7 +203,8 @@ def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optiona
     bookings.check_date(from_ or day, "from")
     bookings.check_date(to or day, "to")
     result = bookings.list_page(conn, now, from_ or day, to or day, None, None, page, page_size,
-                                newest_first=order == "desc", owner_employee_id=session.admin.id)
+                                newest_first=order == "desc", owner_employee_id=session.admin.id,
+                                sort=sort)
     result["items"] = [_booking_view(item) for item in result["items"]]
     return result
 

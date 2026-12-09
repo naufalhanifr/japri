@@ -33,10 +33,7 @@ export function TelegramLog({ page, onPage }: { page: number; onPage: (page: num
 
   return (
     <section className="panel" aria-labelledby="log-title">
-      <div className="panel__titles">
-        <h2 id="log-title" className="panel__title">Pesan Telegram</h2>
-        <p className="panel__meta">Terbaru di atas · {PAGE_SIZE} pesan per halaman</p>
-      </div>
+      <h2 id="log-title" className="panel__title">Pesan Telegram</h2>
 
       {result.state.status === 'loading' && <p className="panel__empty" aria-busy="true">Memuat pesan...</p>}
       {result.state.status === 'error' && (

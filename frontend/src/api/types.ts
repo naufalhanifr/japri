@@ -5,7 +5,8 @@ export interface PublicDriver {
   vehicle_plate: string
 }
 
-export type BookingStatus = 'terjadwal' | 'berjalan' | 'selesai' | 'dibatalkan'
+// Halaman publik juga memuat pesanan menunggu konfirmasi (PRD 20 V1).
+export type BookingStatus = 'menunggu_konfirmasi' | 'terjadwal' | 'berjalan' | 'selesai' | 'dibatalkan'
 export type DriverState = 'sedang_jalan' | 'standby' | 'cuti'
 
 export interface PublicBooking {
@@ -113,7 +114,7 @@ export interface AdminDriversData {
   summary: { running: number; standby: number; on_leave: number }
 }
 
-export type AdminBookingStatus = BookingStatus | 'menunggu_konfirmasi'
+export type AdminBookingStatus = BookingStatus
 
 export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   requester_employee_id?: number | null
@@ -136,6 +137,10 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   telegram: { status: string; error_code: string | null } | null
   // Jam per hari (PRD 17 S4); null untuk pesanan satu hari dan pesanan lama.
   day_slots?: { date: string; start: string; end: string }[] | null
+  // Daftar pesanan memberi satu baris per tanggal (PRD 20 V5); start_at dan end_at tetap milik pesanan asli.
+  row_date?: string
+  row_start_at?: string
+  row_end_at?: string | null
 }
 
 export interface AdminBookingsPage {

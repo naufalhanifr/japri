@@ -4,7 +4,7 @@ export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
   | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
-  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders'
+  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders' | 'sort'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -68,6 +68,7 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <path d="M5 3v4M11 9v4" {...LINE} strokeWidth={1.4} />
     </>
   ),
+  sort: <path d="M5 6l3-3 3 3M5 10l3 3 3-3" {...LINE} strokeWidth={1.4} />,
   chevron: <path d="M4 6l4 4 4-4" {...LINE} strokeWidth={1.6} />,
   dashboard: (
     <>

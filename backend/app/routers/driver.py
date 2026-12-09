@@ -11,6 +11,7 @@ from ..audit import Actor
 from ..deps import get_conn, get_now, get_settings, require_driver, require_driver_ready
 from ..errors import AppError
 from ..timeutil import wib_date
+from .bookings import SortKey
 
 driver_router = APIRouter(prefix="/api/driver")
 
@@ -18,6 +19,7 @@ driver_router = APIRouter(prefix="/api/driver")
 _BOOKING_FIELDS = ("id", "requester_name", "division", "destination", "category_name", "notes", "schedule_type",
                    "day_slots", "start_at", "end_at", "status", "status_label", "ack_at", "completed_at",
                    "cancelled_at", "cancelled_by", "cancel_reason")
+_ROW_FIELDS = ("row_date", "row_start_at", "row_end_at")  # hanya di daftar (PRD 20 V5)
 
 
 class PasswordIn(BaseModel):
@@ -62,6 +64,7 @@ def logout(response: Response, conn=Depends(get_conn), settings=Depends(get_sett
 def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optional[date] = None,
                   page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
                   order: Literal["asc", "desc"] = "asc",
+                  sort: SortKey = "date",
                   conn=Depends(get_conn), now=Depends(get_now), session=Depends(require_driver_ready)):
     if (from_ is None) != (to is None):
         raise AppError(422, "validation_error", "Isi from dan to sekaligus.")
@@ -69,8 +72,8 @@ def list_bookings(from_: Optional[date] = Query(None, alias="from"), to: Optiona
     bookings.check_date(from_ or day, "from")
     bookings.check_date(to or day, "to")
     result = bookings.list_page(conn, now, from_ or day, to or day, session.driver.id, None, page, page_size,
-                                newest_first=order == "desc")
-    result["items"] = [_booking_view(item) for item in result["items"]]
+                                newest_first=order == "desc", sort=sort)
+    result["items"] = [{**_booking_view(item), **{k: item[k] for k in _ROW_FIELDS}} for item in result["items"]]
     return result
 
 

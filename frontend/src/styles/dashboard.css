@@ -273,15 +273,9 @@ button.driver-card:hover {
 /* Timeline */
 .tl-zoom {
   display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: var(--jp-space-2);
   margin-bottom: var(--jp-space-2);
-}
-
-.tl-zoom__label {
-  margin-right: auto;
-  color: var(--jp-ink2);
-  font-size: var(--jp-font-caption);
 }
 
 .tl-zoom__btn {
@@ -305,14 +299,11 @@ button.driver-card:hover {
   cursor: not-allowed;
 }
 
-.tl-zoom__value {
-  min-width: 44px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 .tl-scroll {
+  container-type: inline-size;
   overflow-x: auto;
+  /* Cubit ditangani Timeline.tsx, bukan zoom halaman browser. */
+  touch-action: pan-x pan-y;
   border: 1px solid var(--jp-line);
   border-radius: var(--jp-radius-control);
 }
@@ -320,7 +311,7 @@ button.driver-card:hover {
 .tl {
   --tl-inset: 4px;
   --tl-label-w: 132px;
-  --tl-hour-w: 68px;
+  --tl-hour-w: 136px;
   /* Ruang di kanan garis 24:00 agar labelnya yang berpusat di garis tidak terpotong. */
   --tl-gutter: 24px;
   min-width: calc(var(--tl-label-w) + var(--tl-hours) * var(--tl-hour-w) * var(--tl-zoom, 1) + var(--tl-gutter));
@@ -329,7 +320,7 @@ button.driver-card:hover {
 @media (min-width: 1024px) {
   .tl {
     --tl-label-w: 180px;
-    --tl-hour-w: 64px;
+    --tl-hour-w: 128px;
   }
 }
 
@@ -436,7 +427,6 @@ button.driver-card:hover {
   inset: 0;
   display: flex;
   align-items: center;
-  padding-left: var(--jp-space-3);
   color: var(--jp-ink2);
 }
 
@@ -445,12 +435,22 @@ button.driver-card:hover {
   inset: var(--tl-inset);
   display: flex;
   align-items: center;
-  gap: var(--jp-space-2);
-  padding: 0 var(--jp-space-3);
   background: var(--jp-cuti-bg);
   color: var(--jp-cuti-fg);
   border-radius: var(--jp-radius-small);
   font-weight: var(--jp-weight-medium);
+}
+
+/* Keterangan ikut geseran: menempel tepat di kanan kolom nama driver. */
+.tl-note {
+  position: sticky;
+  left: calc(var(--tl-label-w) + var(--jp-space-3));
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+  margin-left: var(--jp-space-3);
+  /* Di ponsel, teks turun baris agar tidak masuk ke bawah kolom nama saat digeser sampai ujung. */
+  max-width: calc(100cqw - var(--tl-label-w) - var(--tl-gutter) - var(--tl-inset));
 }
 
 .tl-lane {
@@ -507,6 +507,8 @@ button.driver-card:hover {
 }
 
 .tl-bar--berjalan { background: var(--jp-running-bg); color: var(--jp-running-fg); }
+/* Menunggu: bingkai putus-putus dan ikon jam, tidak hanya warna (PRD 20 V1). */
+.tl-bar--menunggu_konfirmasi { background: var(--jp-card); color: var(--jp-pending-fg); border: 1px dashed var(--jp-pending-fg); }
 /* Terkonfirmasi: bingkai biru, isi putih (PRD 19 U9). */
 .tl-bar--terjadwal { background: var(--jp-card); color: var(--jp-running-fg); box-shadow: inset 0 0 0 1px var(--jp-running-fg); }
 .tl-bar--selesai { background: var(--jp-done-bg); color: var(--jp-done-fg); }
@@ -564,6 +566,13 @@ button.driver-card:hover {
   width: 100%;
   min-height: 0;
   padding: var(--jp-space-5);
+  overflow-y: auto;
+}
+
+.popup__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jp-space-3);
 }
 
 .detail__top {
@@ -703,8 +712,9 @@ button.driver-card:hover {
     border-radius: var(--jp-radius-card) var(--jp-radius-card) 0 0;
   }
 
+  /* Bertumpuk dengan tombol utama (terakhir di DOM) paling atas. */
   .detail__actions {
-    flex-direction: column;
+    flex-direction: column-reverse;
   }
 
   .detail__actions .btn {

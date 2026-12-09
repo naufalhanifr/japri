@@ -93,7 +93,8 @@ def _day_slots(raw):
         start_v, end_v = pair.split("|")
         start = from_db(start_v).astimezone(WIB)
         end = from_db(end_v).astimezone(WIB) if end_v else None
-        out.append({"date": start.date().isoformat(), "start": f"{start:%H:%M}", "end": f"{end:%H:%M}" if end else None})
+        clock = None if end is None else "24:00" if end.time() == time(0) else f"{end:%H:%M}"
+        out.append({"date": start.date().isoformat(), "start": f"{start:%H:%M}", "end": clock})
     return out
 
 
@@ -154,6 +155,22 @@ def _invalid(reason, message, field):
     return AppError(422, "validation_error", message, [{"field": field, "reason": reason}])
 
 
+def _at(day, clock):
+    """`time.max` mewakili 24:00 (PRD 20 V3): 00:00 WIB esok harinya."""
+    if clock == time.max:
+        return datetime.combine(day + timedelta(days=1), time(0), tzinfo=WIB)
+    return datetime.combine(day, clock.replace(second=0, microsecond=0), tzinfo=WIB)
+
+
+def _end_parts(end):
+    """Kebalikan `_at`: (tanggal, jam) selesai; 00:00 dibaca sebagai 24:00 hari sebelumnya."""
+    if end is None:
+        return None, None
+    if end.time() == time(0):
+        return end.date() - timedelta(days=1), time.max
+    return end.date(), end.time()
+
+
 def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
     """Tanggal dan jam WIB dari admin menjadi (start, end) UTC. `end` None berarti jam selesai belum diketahui.
 
@@ -177,7 +194,7 @@ def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
     if end_date is None:
         return to_db(start), None
     check_date(end_date, "end_date")
-    end = datetime.combine(end_date, end_time.replace(second=0, microsecond=0), tzinfo=WIB)
+    end = _at(end_date, end_time)
     if end <= start:
         raise _bad_request("invalid_range", "Waktu selesai harus setelah waktu mulai.", "end_time")
     return to_db(start), to_db(end)
@@ -214,7 +231,7 @@ def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam"
     segments = []
     for day, first, last in windows:
         seg_start = datetime.combine(day, first.replace(second=0, microsecond=0), tzinfo=WIB)
-        seg_end = datetime.combine(day, last.replace(second=0, microsecond=0), tzinfo=WIB) if last else None
+        seg_end = _at(day, last) if last else None
         if seg_end is not None and seg_end <= seg_start:
             raise _bad_request("invalid_range", "Jam selesai harus setelah jam mulai pada setiap hari.", "day_slots")
         segments.append((to_db(seg_start), to_db(seg_end) if seg_end else None))  # hari tanpa jam selesai: None (PRD 18 T3)
@@ -342,6 +359,12 @@ def _span_end(start_at, end_at):
     return to_db(datetime.combine(day, time(0), tzinfo=WIB))
 
 
+def last_end(row):
+    """Akhir jadwal untuk pesanan yang belum dijawab: segmen terakhir, Sampai Selesai berarti 24:00 WIB."""
+    segs = segments_list(row["segs"])
+    return _span_end(*(segs[-1] if segs else (row["start_at"], row["end_at"])))
+
+
 def overlapping(conn, driver_id, start_at, end_at, exclude_id=None, segments=None):
     """Pesanan lintas hari hanya bentrok pada jam hari yang sama (segmen), bukan pada seluruh rentang. Jam selesai
     kosong memblokir sampai 24:00 WIB, dua arah (PRD 19 U11)."""
@@ -409,15 +432,56 @@ def get(conn, now, booking_id):
     return view(_get_visible(conn, booking_id), now)
 
 
+def day_pieces(row, now):
+    """Perjalanan dipotong per tanggal WIB (PRD 20 V5): daftar (mulai, selesai|None). Data di database tidak diubah.
+
+    Selesai berhenti di completed_at; yang masih berjalan lewat jadwal atau tanpa jam selesai memanjang sampai sekarang.
+    """
+    def wib(value):
+        return from_db(value).astimezone(WIB) if value else None
+
+    if row["segs"]:
+        return [(wib(s), wib(e)) for s, e in segments_list(row["segs"])]
+    start, end = wib(row["start_at"]), wib(row["end_at"])
+    if row["status"] == "completed":
+        end = wib(row["completed_at"]) or end
+    open_end = row["status"] == "active" and row["start_at"] <= to_db(now) and (end is None or end <= now)
+    limit = now.astimezone(WIB) if open_end else end
+    pieces = []
+    while limit is not None:
+        midnight = datetime.combine(start.date() + timedelta(days=1), time(0), tzinfo=WIB)
+        if limit <= midnight:
+            break
+        pieces.append((start, midnight))
+        start = midnight
+    pieces.append((start, None if open_end else end))
+    return pieces
+
+
+# Kolom yang bisa diurutkan (PRD 20 V7). Kunci menerima (baris, mulai potongan).
+SORT_KEYS = {
+    "date": lambda row, start, now: start,
+    "time": lambda row, start, now: start.time(),
+    "driver": lambda row, start, now: row["driver_name"].casefold(),
+    "requester": lambda row, start, now: row["requester_name"].casefold(),
+    "division": lambda row, start, now: row["division_name"].casefold(),
+    "category": lambda row, start, now: (row["category_name"] or "").casefold(),
+    "destination": lambda row, start, now: row["destination"].casefold(),
+    "notes": lambda row, start, now: (row["notes"] or "").casefold(),
+    "status": lambda row, start, now: STATUS_LABELS[derive(row, now)[0]],
+}
+
+
 def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size, newest_first=False,
-              owner_employee_id=None):
+              owner_employee_id=None, sort="date"):
+    """Satu item per tanggal perjalanan; `id` tetap id pesanan. `total` menghitung item."""
     if day_to < day_from:
         raise _bad_request("invalid_range", "Tanggal akhir tidak boleh sebelum tanggal awal.", "to")
     if (day_to - day_from).days >= 366:
         raise _bad_request("range_too_long", "Rentang tanggal maksimal 366 hari.", "to")
     range_start, _ = wib_day_range_utc(day_from)
     _, range_end = wib_day_range_utc(day_to)
-    where = ["b.deleted_at IS NULL", "b.start_at < :range_end", EFFECTIVE_END + " > :range_start"]
+    where = ["b.deleted_at IS NULL", "b.start_at < :range_end", ACTUAL_END + " > :range_start"]
     params = {"now": to_db(now), "range_start": to_db(range_start), "range_end": to_db(range_end)}
     if driver_id is not None:
         where.append("b.driver_id = :driver_id")
@@ -427,14 +491,19 @@ def list_page(conn, now, day_from, day_to, driver_id, statuses, page, page_size,
         params["owner_employee_id"] = owner_employee_id
     if statuses:
         where.append("(" + " OR ".join(_STATUS_SQL[s] for s in statuses) + ")")
-    where_sql = " WHERE " + " AND ".join(where)
-    total = conn.execute("SELECT COUNT(*) FROM booking b" + where_sql, params).fetchone()[0]
-    rows = conn.execute(
-        _SELECT + where_sql + (" ORDER BY b.start_at DESC, b.id DESC" if newest_first else " ORDER BY b.start_at, b.id")
-        + " LIMIT :limit OFFSET :offset",
-        {**params, "limit": page_size, "offset": (page - 1) * page_size},
-    ).fetchall()
-    return {"items": [view(r, now) for r in rows], "page": page, "page_size": page_size, "total": total}
+    # shortcut: potong dan urutkan di Python atas semua pesanan dalam rentang (maks 366 hari); pindah ke SQL bila lambat.
+    rows = conn.execute(_SELECT + " WHERE " + " AND ".join(where), params).fetchall()
+    pieces = [(row, start, end) for row in rows for start, end in day_pieces(row, now)
+              if day_from <= start.date() <= day_to]
+    pieces.sort(key=lambda p: (p[1], p[0]["id"]), reverse=newest_first)
+    if sort != "date":
+        pieces.sort(key=lambda p: SORT_KEYS[sort](p[0], p[1], now), reverse=newest_first)
+    items = [
+        {**view(row, now), "row_date": start.date().isoformat(), "row_start_at": start.isoformat(),
+         "row_end_at": end.isoformat() if end else None}
+        for row, start, end in pieces[(page - 1) * page_size:page * page_size]
+    ]
+    return {"items": items, "page": page, "page_size": page_size, "total": len(pieces)}
 
 
 def reject_multi_day(segments):
@@ -565,13 +634,14 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             full = after["schedule_type"] == "full_day"
             # Full day: jam tidak pernah berasal dari booking lama, hanya dari jam kerja. Jam dari klien ditolak schedule().
             start_date = changes.get("start_date", cur_start.date())
-            end_date = changes.get("end_date", cur_end.date() if cur_end else None)
+            cur_end_date, cur_end_time = _end_parts(cur_end)
+            end_date = changes.get("end_date", cur_end_date)
             if end_date is not None and end_date != start_date:
                 # Lintas hari: jam hanya dari yang dikirim (per hari atau jam kerja), tidak diwarisi dari booking lama.
                 start_time, end_time = changes.get("start_time"), changes.get("end_time")
             else:
                 start_time = changes.get("start_time", None if full else cur_start.time())
-                end_time = changes.get("end_time", None if full else (cur_end.time() if cur_end else None))
+                end_time = changes.get("end_time", None if full else cur_end_time)
             after["start_at"], after["end_at"], segments_new = schedule(
                 start_date, start_time, end_date, end_time, after["schedule_type"], changes.get("day_slots"))
         old_segments = segments_of(conn, booking_id)
@@ -763,9 +833,10 @@ def _schedule_unchanged(changes, cur_start, cur_end, before_type, after_type):
     Untuk lintas hari, jam tingkat atas yang null berarti tidak dikirim, bukan dihapus."""
     if after_type != before_type or "day_slots" in changes:
         return False
-    multi = cur_end is not None and cur_end.date() != cur_start.date()
-    current = {"start_date": cur_start.date(), "end_date": cur_end.date() if cur_end else None,
-               "start_time": cur_start.time(), "end_time": cur_end.time() if cur_end else None}
+    end_date, end_time = _end_parts(cur_end)
+    multi = end_date is not None and end_date != cur_start.date()
+    current = {"start_date": cur_start.date(), "end_date": end_date,
+               "start_time": cur_start.time(), "end_time": end_time}
     for key, value in changes.items():
         if key not in current:
             continue

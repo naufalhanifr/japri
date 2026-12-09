@@ -3,7 +3,7 @@ import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, type Hi
 import { ApiError } from '../api/client'
 import type { AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, emptyBooking, END_TIMES, isMultiDay, slotsFor, START_TIMES, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, emptyBooking, END_TIMES, isMultiDay, OPEN_END, slotsFor, START_TIMES, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 import { DaySlotFields } from './DaySlotFields'
@@ -43,8 +43,8 @@ export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
     const found: Errors = validateBooking(values, today, false)
     // Riwayat selesai wajib punya jam selesai di tiap hari; dibatalkan boleh kosong (PRD 18 T3).
     const finished = values.status === 'selesai'
-    if (finished && values.schedule_type === 'per_jam' && !isMultiDay(values) && !values.end_time && !found.end_time) found.end_time = 'Isi jam selesai.'
-    if (finished && isMultiDay(values) && !found.day_slots && slotsFor(values).some((slot) => !slot.end_time)) found.day_slots = 'Isi jam selesai untuk setiap hari.'
+    if (finished && values.schedule_type === 'per_jam' && !isMultiDay(values) && values.end_time === OPEN_END) found.end_time = 'Isi jam selesai.'
+    if (finished && isMultiDay(values) && !found.day_slots && slotsFor(values).some((slot) => slot.end_time === OPEN_END)) found.day_slots = 'Isi jam selesai untuk setiap hari.'
     if (values.end_date > today) found.end_date = 'Riwayat hanya untuk perjalanan yang sudah lewat.'
     if (values.cancel_reason.length > 200) found.cancel_reason = 'Alasan maksimal 200 karakter.'
     setErrors(found)
@@ -147,12 +147,12 @@ export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
       ) : values.schedule_type === 'per_jam' ? (
         <div className="field-row">
           <Field label="Jam Mulai" htmlFor={id('start_time')}>
-            <TimeField id={id('start_time')} value={values.start_time} choices={START_TIMES} placeholder="Ketik atau pilih jam"
+            <TimeField id={id('start_time')} value={values.start_time} choices={START_TIMES} placeholder="Pilih Jam"
               invalid={Boolean(errors.start_time)} describedBy={errors.start_time ? `${id('start_time')}-error` : undefined} onChange={(v) => set('start_time', v)} />
             {err('start_time')}
           </Field>
           <Field label="Jam Selesai" htmlFor={id('end_time')}>
-            <TimeField id={id('end_time')} value={values.end_time} choices={END_TIMES} placeholder="Sampai Selesai" open midnight
+            <TimeField id={id('end_time')} value={values.end_time} choices={END_TIMES} placeholder="Pilih Jam" open midnight
               invalid={Boolean(errors.end_time)} describedBy={errors.end_time ? `${id('end_time')}-error` : undefined} onChange={(v) => set('end_time', v)} />
             {err('end_time')}
           </Field>

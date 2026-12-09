@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 import json
 import threading
 
@@ -5,6 +6,7 @@ import pytest
 
 from app import bookings
 from app.audit import Actor
+from app.bookings import list_page
 from app.db import connect
 from conftest import booking_body, hdr, link_driver, make_booking, make_driver
 
@@ -361,12 +363,14 @@ def test_open_ended_booking_blocks_until_midnight(session, driver, division_id):
     assert make_booking(session, driver["id"], division_id, start_time="11:00", end_time="12:00")
 
 
-def test_open_ended_booking_appears_on_later_days_until_closed(session, driver, division_id):
+def test_open_ended_running_booking_has_one_row_per_date_until_closed(session, conn, clock, driver, division_id):
     client, csrf = session
     b = make_booking(session, driver["id"], division_id, end_date=None, **{**RUNNING, "end_time": None})["booking"]
-    for day in ("2026-11-23", "2026-11-24", "2026-12-30"):
-        ids = [i["id"] for i in client.get("/api/admin/bookings", params={"date": day}).json()["items"]]
-        assert b["id"] in ids, day
+    later = clock.value + timedelta(days=2)  # masih berjalan dua hari kemudian (PRD 20 V5)
+    rows = list_page(conn, later, date(2026, 11, 23), date(2026, 12, 30), None, None, 1, 20)["items"]
+    assert [(i["id"], i["row_date"]) for i in rows] == [(b["id"], f"2026-11-{d}") for d in (23, 24, 25)]
+    assert rows[-1]["row_end_at"] is None
+    assert client.get("/api/admin/bookings", params={"date": "2026-12-30"}).json()["total"] == 0
     assert client.get("/api/admin/bookings", params={"date": "2026-11-22"}).json()["total"] == 0
     client.post(f"/api/admin/bookings/{b['id']}/complete", headers=hdr(csrf))
     assert client.get("/api/admin/bookings", params={"date": "2026-11-23"}).json()["total"] == 1

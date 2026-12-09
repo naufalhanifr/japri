@@ -31,9 +31,9 @@ def month_workbook(conn, now, first_day, driver_id=None):
     for row in rows:
         done = from_db(row["completed_at"]).astimezone(WIB) if row["completed_at"] else None
         status = bookings.STATUS_LABELS[bookings.derive(row, now)[0]]
-        for start, end, actual in _day_rows(row, done, first_day, last_day):
-            sheet.append([_text(row["driver_name"]), start.date(), end.date() if end else None, start.time(),
-                          actual.time() if actual else None, _text(row["requester_name"]), _text(row["division_name"]),
+        for start, end, actual in _day_rows(row, now, done, first_day, last_day):
+            sheet.append([_text(row["driver_name"]), start.date(), _end_date(start, end), start.time(),
+                          _end_clock(start, actual), _text(row["requester_name"]), _text(row["division_name"]),
                           _text(row["category_name"]), _text(row["destination"]), _text(row["notes"]), status])
             _format_row(sheet)
     for index, width in enumerate((20, 14, 15, 11, 18, 20, 16, 18, 30, 30, 12)):
@@ -43,23 +43,35 @@ def month_workbook(conn, now, first_day, driver_id=None):
     return output.getvalue()
 
 
-def _day_rows(row, done, first_day, last_day):
-    """(mulai, selesai, selesai aktual) per baris. Satu rentang lama tetap satu baris; jam per hari satu baris per hari
-    dalam bulan ini. Selesai aktual hanya untuk pesanan selesai: hari terakhir memakai waktu selesai, hari lain jam hari itu."""
-    segs = bookings.segments_list(row["segs"])
-    if not segs:
-        start = from_db(row["start_at"]).astimezone(WIB)
-        end = done or (from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None)
-        return [(start, end, done)]
+def _day_rows(row, now, done, first_day, last_day):
+    """(mulai, selesai, selesai aktual) per tanggal dalam bulan ini (PRD 20 V5). Selesai aktual hanya untuk pesanan
+    selesai; pada jam per hari, hari terakhir memakai waktu selesai dan hari lain jam hari itu."""
+    pieces = bookings.day_pieces(row, now)
     out = []
-    for index, (s, e) in enumerate(segs):
-        start = from_db(s).astimezone(WIB)
+    for index, (start, end) in enumerate(pieces):
         if not first_day <= start.date() <= last_day:
             continue
-        end = from_db(e).astimezone(WIB) if e else None
-        actual = (done if index == len(segs) - 1 else end) if done else None
+        actual = None
+        if done:
+            actual = done if row["segs"] and index == len(pieces) - 1 else end
         out.append((start, end, actual))
     return out
+
+
+def _is_midnight(start, end):
+    return end.date() == start.date() + timedelta(days=1) and (end.hour, end.minute) == (0, 0)
+
+
+def _end_date(start, end):
+    if end is None:
+        return None
+    return start.date() if _is_midnight(start, end) else end.date()
+
+
+def _end_clock(start, actual):
+    if actual is None:
+        return None
+    return "24:00" if _is_midnight(start, actual) else actual.time()
 
 
 def _format_row(sheet):

@@ -68,7 +68,7 @@ async function choose(label: string, option: string, container?: HTMLElement) {
   await userEvent.click(await screen.findByRole('option', { name: new RegExp(`^${option}`) }))
 }
 
-// Jam diketik lalu keluar dari isian (PRD 18 T2). "" mengosongkan jam selesai (Sampai Selesai).
+// Jam diketik lalu keluar dari isian (PRD 18 T2). "" mengosongkan isian.
 async function typeTime(label: string, value: string, container?: HTMLElement) {
   const input = (container ? within(container) : screen).getByLabelText(label)
   await userEvent.clear(input)
@@ -166,7 +166,7 @@ describe('Form booking (S5)', () => {
     await pickRequester('Sari')
     await choose('Kategori Tujuan', 'Rapat')
     await typeTime('Jam Mulai', '13:00')
-    await typeTime('Jam Selesai (opsional)', '16:00')
+    await typeTime('Jam Selesai', '16:00')
     await typeLocation('Bandara Soekarno-Hatta')
   }
   const bogor = adminBooking(7, { destination: 'Kantor Wilayah Bogor', start_at: '2026-11-24T12:30:00+07:00', end_at: '2026-11-24T14:00:00+07:00' })
@@ -214,7 +214,7 @@ describe('Form booking (S5)', () => {
     const calls = stubApi({ drivers: [budi], overlap: [bogor] })
     renderAt()
     await fillForm()
-    await typeTime('Jam Selesai (opsional)', '')
+    await typeTime('Jam Selesai', 'Sampai Selesai')
     expect(await screen.findByText('Driver sudah punya pesanan pada waktu ini.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
     await expectClashPopup()
@@ -240,6 +240,7 @@ describe('Form booking (S5)', () => {
     await pickRequester('Sari')
     await choose('Kategori Tujuan', 'Rapat')
     await typeTime('Jam Mulai', '13:00')
+    await typeTime('Jam Selesai', '16:00')
     await typeLocation('Bandara Halim')
     await userEvent.click(screen.getByRole('button', { name: 'Tanggal Selesai' }))
     await userEvent.click(screen.getByRole('button', { name: 'Senin, 7 Desember 2026' }))
@@ -248,6 +249,7 @@ describe('Form booking (S5)', () => {
     await choose('Driver', 'Budi Santoso', days[1])
     await choose('Kategori Tujuan', 'Rapat', days[1])
     await typeTime('Jam Mulai', '14:00', days[1])
+    await typeTime('Jam Selesai', 'Sampai Selesai', days[1])
     await typeLocation('Bandara Soetta', days[1])
     expect(screen.getAllByRole('radio', { name: 'Full Day' })).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: 'Simpan 2 Pesanan' }))
@@ -317,7 +319,7 @@ describe('Form booking (S5)', () => {
     // Ganti jam: banner hilang dan simpan aktif lagi bila jam baru tidak bentrok.
     found = []
     await typeTime('Jam Mulai', '16:00')
-    await typeTime('Jam Selesai (opsional)', '17:00')
+    await typeTime('Jam Selesai', '17:00')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' })).toBeEnabled())
     expect(screen.queryByText('Pesanan Belum Tersimpan')).not.toBeInTheDocument()
   })
@@ -329,7 +331,7 @@ describe('Form booking (S5)', () => {
     await pickRequester('Sari')
     await choose('Kategori Tujuan', 'Rapat')
     await typeTime('Jam Mulai', '13:00')
-    await typeTime('Jam Selesai (opsional)', '16:00')
+    await typeTime('Jam Selesai', '16:00')
     await typeLocation('Bandara Halim')
     await userEvent.click(screen.getByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
     expect(await screen.findByText('Pesanan belum tersimpan, coba lagi. Isian Anda tetap ada.')).toBeInTheDocument()
@@ -493,14 +495,14 @@ describe('Ubah pesanan dan bentrok (S6)', () => {
     renderList()
     await userEvent.click(await screen.findByRole('button', { name: /^Ubah pesanan Budi Santoso/ }))
     const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
-    await typeTime('Jam Selesai (opsional)', '17:30', dialog)
+    await typeTime('Jam Selesai', '17:30', dialog)
     expect(await within(dialog).findByText('Driver sudah punya pesanan pada waktu ini.')).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
     await expectClashPopup()
     expect(screen.getByRole('dialog', { name: 'Ubah Pesanan' })).toBeInTheDocument()
 
     found = []
-    await typeTime('Jam Selesai (opsional)', '17:00', dialog)
+    await typeTime('Jam Selesai', '17:00', dialog)
     await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Simpan Perubahan' })).toBeEnabled())
     found = [other]
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))

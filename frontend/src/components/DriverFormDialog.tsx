@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { createAdminDriver, updateAdminDriver } from '../api/admin'
 import { ApiError } from '../api/client'
 import type { AdminDriver } from '../api/types'
@@ -16,6 +16,7 @@ import { Button } from './Button'
 import { Icon } from './Icon'
 import { PASSWORD_MIN } from './PasswordChangeForm'
 import { PasswordField } from './PasswordField'
+import { Popup } from './Popup'
 import { NPP_PATTERN } from '../lib/loginForm'
 
 const EMPTY: DriverFormValues = { name: '', command_alias: '', phone: '', vehicle_type: '', vehicle_plate: '' }
@@ -34,10 +35,7 @@ export function DriverFormDialog({
   onCancel: () => void
 }) {
   const editing = driver !== null
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
   const idBase = useId()
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
   const [values, setValues] = useState<DriverFormValues>(() =>
     driver
       ? { name: driver.name, command_alias: driver.command_alias, phone: '', vehicle_type: driver.vehicle_type, vehicle_plate: driver.vehicle_plate }
@@ -53,12 +51,6 @@ export function DriverFormDialog({
   const hasLogin = driver?.has_login === true
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
-    return () => opener?.focus()
-  }, [opener])
 
   const id = (field: keyof DriverFormValues) => `${idBase}-${field}`
   const takenAliases = drivers.map((d) => d.command_alias)
@@ -76,10 +68,6 @@ export function DriverFormDialog({
   const focusFirst = (found: DriverFormErrors) => {
     const first = FIELD_ORDER.find((field) => found[field])
     if (first) document.getElementById(id(first))?.focus()
-  }
-
-  const cancel = () => {
-    if (!saving) onCancel()
   }
 
   const submit = async (event: FormEvent) => {
@@ -136,23 +124,8 @@ export function DriverFormDialog({
     [errors[field] ? `${id(field)}-error` : hint ? `${id(field)}-hint` : null].filter(Boolean).join(' ') || undefined
 
   return (
-    <dialog
-      ref={ref}
-      className="detail confirm-dialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        cancel()
-      }}
-    >
-      <form className="detail__inner driver-form" onSubmit={submit} noValidate>
-        <div className="session-dialog__head">
-          <h2 id={titleId} className="detail__title">{editing ? 'Ubah Driver' : 'Tambah Driver'}</h2>
-          <button type="button" className="icon-button" aria-label="Tutup" onClick={cancel} disabled={saving}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-
+    <Popup title={editing ? 'Ubah Driver' : 'Tambah Driver'} className="confirm-dialog" busy={saving} onClose={onCancel}>
+      <form className="popup__form driver-form" onSubmit={submit} noValidate>
         {failed && (
           <Banner tone="danger" title={editing ? 'Perubahan Belum Tersimpan' : 'Driver Belum Tersimpan'}>
             {editing ? 'Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.' : 'Driver belum tersimpan, coba lagi. Isian Anda tetap ada.'}
@@ -300,8 +273,8 @@ export function DriverFormDialog({
           <p className="field__hint">Mengubah data tidak memutus tautan Telegram. Perubahan masuk catatan audit dengan nama admin.</p>
         )}
 
-        <div className="detail__actions confirm-dialog__actions">
-          <Button onClick={cancel} disabled={saving}>Batal</Button>
+        <div className="detail__actions">
+          <Button onClick={onCancel} disabled={saving}>Batal</Button>
           <Button type="submit" variant="primary" disabled={saving} aria-busy={saving}>
             {saving ? (
               <>
@@ -316,7 +289,7 @@ export function DriverFormDialog({
           </Button>
         </div>
       </form>
-    </dialog>
+    </Popup>
   )
 }
 

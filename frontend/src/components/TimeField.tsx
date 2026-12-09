@@ -1,4 +1,4 @@
-import { normalizeTime } from '../lib/bookingForm'
+import { normalizeTime, OPEN_END } from '../lib/bookingForm'
 import { ComboField } from './Fields'
 
 // Dropdown jam yang juga bisa diketik (PRD 19 U8). Ketikan dirapikan ke HH:MM saat keluar dari isian;
@@ -8,7 +8,7 @@ export function TimeField({ id, value, choices, placeholder, open = false, midni
   value: string
   choices: string[]
   placeholder: string
-  // Jam selesai: kosong atau "Sampai Selesai" berarti belum diketahui; 24:00 boleh.
+  // Jam selesai: tambah pilihan "Sampai Selesai"; 24:00 boleh.
   open?: boolean
   midnight?: boolean
   invalid?: boolean
@@ -23,7 +23,7 @@ export function TimeField({ id, value, choices, placeholder, open = false, midni
       placeholder={placeholder}
       invalid={invalid}
       describedBy={describedBy}
-      options={[...(open ? [{ value: '', label: 'Sampai Selesai' }] : []), ...choices.map((t) => ({ value: t, label: t }))]}
+      options={[...(open ? [{ value: OPEN_END, label: OPEN_END }] : []), ...choices.map((t) => ({ value: t, label: t }))]}
       onChange={onChange}
       onFreeText={(text) => onChange(normalizeTime(text, { open, midnight }) ?? text.trim())}
     />

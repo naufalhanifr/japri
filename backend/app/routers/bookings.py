@@ -25,6 +25,9 @@ Notes = Annotated[
     Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]], BeforeValidator(_blank_to_none)
 ]
 ScheduleType = Literal["per_jam", "full_day"]
+# "24:00" hanya sah sebagai jam selesai (PRD 20 V3); diteruskan sebagai time.max.
+EndTime = Annotated[Optional[time], BeforeValidator(lambda v: time.max if v == "24:00" else v)]
+SortKey = Literal[tuple(bookings.SORT_KEYS)]
 CancelReason = Annotated[
     Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]], BeforeValidator(_blank_to_none)
 ]
@@ -35,7 +38,7 @@ class DaySlot(BaseModel):
     model_config = ConfigDict(extra="forbid")
     date: date
     start_time: time
-    end_time: Optional[time] = None  # kosong: hari itu belum ada jam selesai, tidak memblokir (PRD 18 T3)
+    end_time: EndTime = None  # kosong: hari itu belum ada jam selesai, tidak memblokir (PRD 18 T3)
 
 
 DaySlots = Annotated[Optional[list[DaySlot]], Field(default=None, max_length=366)]
@@ -55,7 +58,7 @@ class BookingIn(BaseModel):
     start_date: date
     end_date: Optional[date] = None
     start_time: Optional[time] = None
-    end_time: Optional[time] = None
+    end_time: EndTime = None
     day_slots: DaySlots = None
 
 
@@ -70,7 +73,7 @@ class BatchItem(BaseModel):
     notes: Notes = None
     schedule_type: ScheduleType
     start_time: Optional[time] = None
-    end_time: Optional[time] = None
+    end_time: EndTime = None
 
 
 BatchItems = Annotated[list[BatchItem], Field(min_length=1, max_length=31)]
@@ -100,7 +103,7 @@ class BookingPatch(BaseModel):
     start_date: date = None
     end_date: Optional[date] = None
     start_time: time = None
-    end_time: Optional[time] = None
+    end_time: EndTime = None
     day_slots: DaySlots = None
 
 
@@ -210,6 +213,7 @@ def list_bookings(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     order: Literal["asc", "desc"] = "asc",
+    sort: SortKey = "date",
     conn=Depends(get_conn),
     now=Depends(get_now),
 ):
@@ -224,7 +228,7 @@ def list_bookings(
         day_from = day_to = wib_date(now)
     else:
         raise AppError(422, "validation_error", "Isi from dan to sekaligus.")
-    return bookings.list_page(conn, now, day_from, day_to, driver_id, status, page, page_size, order == "desc")
+    return bookings.list_page(conn, now, day_from, day_to, driver_id, status, page, page_size, order == "desc", sort=sort)
 
 
 @router.get("/bookings/overlap-check")
@@ -233,7 +237,7 @@ def overlap_check(
     start_date: date,
     end_date: Optional[date] = None,
     start_time: Optional[time] = None,
-    end_time: Optional[time] = None,
+    end_time: EndTime = None,
     schedule_type: ScheduleType = "per_jam",
     exclude_booking_id: Optional[int] = None,
     conn=Depends(get_conn),

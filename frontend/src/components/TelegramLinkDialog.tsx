@@ -6,8 +6,8 @@ import { linkValidHours } from '../lib/drivers'
 import { Avatar } from './Avatar'
 import { Banner } from './Banner'
 import { Button } from './Button'
-import { Icon } from './Icon'
 import { StatusBadge } from './StatusBadge'
+import { Popup } from './Popup'
 
 type Step =
   | { kind: 'confirm' }
@@ -18,9 +18,6 @@ type Step =
 
 // S10. Driver yang sudah terhubung lewat konfirmasi Hubungkan ulang dulu; yang belum langsung dibuatkan tautan.
 export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const titleId = useId()
-  const [opener] = useState(() => (document.activeElement instanceof HTMLElement ? document.activeElement : null))
   const relink = driver.telegram.linked
   const [step, setStep] = useState<Step>({ kind: relink ? 'confirm' : 'creating' })
   const started = useRef(false)
@@ -35,12 +32,6 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
       setStep({ kind: error instanceof ApiError && error.code === 'driver_inactive' ? 'inactive' : 'failed' })
     }
   }
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
-    return () => opener?.focus()
-  }, [opener])
 
   useEffect(() => {
     // Sekali saja: StrictMode menjalankan efek dua kali, dan tiap POST menghanguskan kode sebelumnya.
@@ -60,33 +51,15 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
     }
   }
 
-  const close = () => {
-    if (step.kind !== 'creating') onClose()
-  }
-
   return (
-    <dialog
-      ref={ref}
-      className="detail confirm-dialog"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        close()
-      }}
+    <Popup
+      title={step.kind === 'confirm' ? 'Hubungkan Ulang Telegram' : 'Tautan Telegram'}
+      subtitle={step.kind !== 'confirm' && `Driver: ${driver.name} · ${relink ? 'Terhubung' : 'Belum terhubung'}`}
+      className="confirm-dialog"
+      busy={step.kind === 'creating'}
+      onClose={onClose}
     >
-      <div className="detail__inner telegram-link">
-        <div className="session-dialog__head">
-          <div>
-            <h2 id={titleId} className="detail__title">{step.kind === 'confirm' ? 'Hubungkan Ulang Telegram' : 'Tautan Telegram'}</h2>
-            {step.kind !== 'confirm' && (
-              <p className="field__hint">Driver: {driver.name} · {relink ? 'Terhubung' : 'Belum terhubung'}</p>
-            )}
-          </div>
-          <button type="button" className="icon-button" aria-label="Tutup" onClick={close} disabled={step.kind === 'creating'}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-
+      <div className="popup__form telegram-link">
         {step.kind === 'confirm' && (
           <>
             <div className="telegram-link__driver">
@@ -98,7 +71,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
               Hubungkan ulang dipakai bila driver berganti akun Telegram. Setelah driver memakai tautan baru, akun Telegram
               yang lama diputus. Notifikasi pesanan berikutnya hanya ke akun baru.
             </p>
-            <div className="detail__actions confirm-dialog__actions">
+            <div className="detail__actions">
               <Button onClick={onClose} autoFocus>Batal</Button>
               <Button variant="primary" onClick={() => void create()}>Buat Tautan Hubungkan Ulang</Button>
             </div>
@@ -106,7 +79,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
         )}
 
         {step.kind === 'creating' && (
-          <div className="detail__actions confirm-dialog__actions">
+          <div className="detail__actions">
             <Button disabled>Batal</Button>
             <Button variant="primary" disabled aria-busy>
               <span className="spinner" aria-hidden="true" />
@@ -118,7 +91,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
         {step.kind === 'failed' && (
           <>
             <Banner tone="danger" title="Tautan Belum Bisa Dibuat">Tautan belum bisa dibuat. Coba lagi.</Banner>
-            <div className="detail__actions confirm-dialog__actions">
+            <div className="detail__actions">
               <Button onClick={onClose}>Tutup</Button>
               <Button variant="primary" onClick={() => void create()} autoFocus>Coba Lagi</Button>
             </div>
@@ -128,7 +101,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
         {step.kind === 'inactive' && (
           <>
             <Banner tone="danger" title="Tautan Belum Bisa Dibuat">Driver ini sudah dinonaktifkan, jadi tautan tidak bisa dibuat.</Banner>
-            <div className="detail__actions confirm-dialog__actions">
+            <div className="detail__actions">
               <Button onClick={onClose} autoFocus>Tutup</Button>
             </div>
           </>
@@ -138,7 +111,7 @@ export function TelegramLinkDialog({ driver, onClose }: { driver: AdminDriver; o
           <ReadyLink link={step.link} hours={step.hours} copied={step.copied} onCopy={copy} onRenew={() => void create()} onDone={onClose} />
         )}
       </div>
-    </dialog>
+    </Popup>
   )
 }
 
@@ -207,7 +180,7 @@ function ReadyLink({
         </div>
       )}
 
-      <div className="detail__actions confirm-dialog__actions">
+      <div className="detail__actions">
         <Button onClick={onRenew}>Buat Tautan Baru</Button>
         <Button variant="primary" onClick={onDone} autoFocus>Selesai</Button>
       </div>

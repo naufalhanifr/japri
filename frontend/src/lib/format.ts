@@ -1,5 +1,5 @@
 import type { PublicBooking } from '../api/types'
-import { formatClock, formatShortDate, wibParts } from './date'
+import { endParts, formatClock, formatEndClock, formatShortDate, wibParts } from './date'
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -15,10 +15,10 @@ export function bookingTimeLabel(booking: Pick<PublicBooking, 'start_at' | 'end_
     const clock = `${formatClock(booking.start_at)} - ${OPEN_END_PUBLIC}`
     return withDate ? `${formatShortDate(start.date)} ${clock}` : clock
   }
-  const end = wibParts(booking.end_at)
+  const end = endParts(booking.end_at)
   if (start.date === end.date) {
-    const clock = `${formatClock(booking.start_at)} - ${formatClock(booking.end_at)}`
+    const clock = `${formatClock(booking.start_at)} - ${formatEndClock(booking.end_at)}`
     return withDate ? `${formatShortDate(start.date)} ${clock}` : clock
   }
-  return `${formatShortDate(start.date)} ${formatClock(booking.start_at)} - ${formatShortDate(end.date)} ${formatClock(booking.end_at)}`
+  return `${formatShortDate(start.date)} ${formatClock(booking.start_at)} - ${formatShortDate(end.date)} ${formatEndClock(booking.end_at)}`
 }

@@ -17,6 +17,16 @@ import { PASSWORD_MIN } from '../components/PasswordChangeForm'
 import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
+import { NO_SORT, sortRows, type SortState } from '../lib/sort'
+import { SortSelect, SortTh } from '../components/Sort'
+
+const COLUMNS = [
+  { key: 'name', label: 'Nama' },
+  { key: 'email', label: 'Email' },
+  { key: 'role', label: 'Peran' },
+  { key: 'status', label: 'Status' },
+]
+const COLUMN_CLASS: Record<string, string> = { status: 'col-status' }
 
 type Pending =
   | { kind: 'create' }
@@ -34,6 +44,8 @@ export function AdminAdmins() {
   const data = useResource('admins', fetchAdmins)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>(NO_SORT)
+  const onSort = (next: SortState) => { setSort(next); setPage(1) }
   const [pending, setPending] = useState<Pending | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -69,7 +81,7 @@ export function AdminAdmins() {
   const needle = query.trim().toLowerCase()
   const matches = (items ?? []).filter((item) => `${item.display_name} ${item.email}`.toLowerCase().includes(needle))
   const current = Math.min(page, Math.max(1, Math.ceil(matches.length / PAGE_SIZE)))
-  const pageItems = matches.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+  const pageItems = sortRows(matches, sort, { name: (a) => a.display_name, email: (a) => a.email, role: roleLabel, status: (a) => (a.is_active ? 'Aktif' : 'Nonaktif') }).slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
 
   return (
     <main id="main" className="page" tabIndex={-1}>
@@ -98,17 +110,14 @@ export function AdminAdmins() {
             <input id="admin-search" className="field__input" type="search" placeholder="Cari Admin" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
           </div>
         </FilterCard>
-        <section className="panel">
+        <section className="panel" aria-labelledby="table-title">
+          <h2 id="table-title" className="panel__title">Daftar Admin</h2>
           <div className="booking-table-wrap">
+            <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
             <table className="booking-table">
               <thead>
                 <tr>
-                  <th scope="col" className="col-no">No</th>
-                  <th scope="col">Nama</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Peran</th>
-                  <th scope="col" className="col-status">Status</th>
-                  <th scope="col" className="col-aksi">Aksi</th>
+                  <th scope="col" className="col-no">No</th>{COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} className={COLUMN_CLASS[column.key]} />)}<th scope="col" className="col-aksi">Aksi</th>
                 </tr>
               </thead>
               <tbody>

@@ -61,6 +61,8 @@ export interface AdminBookingsQuery {
   page: number
   pageSize: number
   order: 'asc' | 'desc'
+  // Kunci kolom API §18; tanpa nilai server mengurutkan menurut tanggal.
+  sort?: string
 }
 
 export function fetchAdminBookings(query: AdminBookingsQuery, signal?: AbortSignal): Promise<AdminBookingsPage> {
@@ -71,6 +73,7 @@ export function fetchAdminBookings(query: AdminBookingsQuery, signal?: AbortSign
   }
   if (query.driverId) params.driver_id = String(query.driverId)
   if (query.status) params.status = query.status
+  if (query.sort) params.sort = query.sort
   return sessionRequest('/api/admin/bookings', { params, signal })
 }
 

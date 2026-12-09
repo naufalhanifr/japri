@@ -110,16 +110,17 @@ def test_dashboard_tanpa_login_memuat_ringkasan_dan_kartu(client, world):
 def test_timeline_satu_hari_per_driver_aktif(client, world):
     items = {i["driver_id"]: i["bookings"] for i in get(client, "/dashboard").json()["timeline"]["items"]}
     assert set(items) == {world.andi, world.budi, world.citra}
-    assert ids(items[world.andi]) == [world.andi_done, world.andi_next]
+    assert ids(items[world.andi]) == [world.andi_done, world.andi_pending, world.andi_next]
     assert ids(items[world.budi]) == [world.budi_early, world.budi_late]
-    assert [b["status"] for b in items[world.andi]] == ["selesai", "terjadwal"]
+    assert [b["status"] for b in items[world.andi]] == ["selesai", "menunggu_konfirmasi", "terjadwal"]
     assert items[world.budi][1]["notes"] == "Catatan terbuka"
 
 
-def test_booking_menunggu_konfirmasi_tidak_muncul_di_endpoint_publik_mana_pun(client, world):
+def test_booking_menunggu_konfirmasi_hanya_muncul_di_dashboard(client, world):
+    """PRD 20 V1: tampil di Jadwal Hari Ini; endpoint lain dan status kartu tetap."""
+    andi = card(get(client, "/dashboard").json(), world.andi)
+    assert andi["open_bookings_count"] == 1 and andi["current"] is None and andi["state"] == "standby"
     for url, params in (
-        ("/dashboard", {}),
-        ("/dashboard", {"from": "2026-11-01", "to": "2026-11-30"}),
         ("/schedule", {"from": "2026-11-01", "to": "2026-11-30"}),
         (f"/drivers/{world.andi}/open-bookings", {}),
         ("/history", {}),
@@ -479,14 +480,14 @@ def test_riwayat_booking_tanpa_jam_selesai_berakhir_saat_ditutup(client, conn, a
 def test_kartu_driver_memuat_perjalanan_hari_ini_terbaru_di_atas(client, world):
     body = get(client, "/dashboard").json()
     andi, budi, citra = card(body, world.andi), card(body, world.budi), card(body, world.citra)
-    # Terjadwal 14:00 di atas Selesai 08:00. Menunggu konfirmasi dan Dibatalkan tidak ikut.
-    assert ids(andi["trips"]) == [world.andi_next, world.andi_done] and andi["trip_total"] == 2
-    assert [t["status"] for t in andi["trips"]] == ["terjadwal", "selesai"]
+    # Terjadwal 14:00, Menunggu konfirmasi 11:00, Selesai 08:00. Dibatalkan tidak ikut; pending tidak dihitung.
+    assert ids(andi["trips"]) == [world.andi_next, world.andi_pending, world.andi_done] and andi["trip_total"] == 2
+    assert [t["status"] for t in andi["trips"]] == ["terjadwal", "menunggu_konfirmasi", "selesai"]
     assert ids(budi["trips"]) == [world.budi_late, world.budi_early] and budi["trip_total"] == 2  # besok tidak ikut
     assert [t["status"] for t in budi["trips"]] == ["berjalan", "berjalan"] and budi["trips"][1]["overdue"] is True
     assert ids(citra["trips"]) == [world.citra_run] and citra["trip_total"] == 1
     assert all(world.dedi != c["driver"]["id"] for c in body["drivers"])  # driver nonaktif tidak punya kartu
-    assert PENDING_DEST not in str(body["drivers"]) and CANCELLED_DEST not in str(body["drivers"])
+    assert CANCELLED_DEST not in str(body["drivers"])
     # Field lama tidak berubah.
     assert andi["open_bookings_count"] == 1 and andi["next"]["id"] == world.andi_next and andi["current"] is None
     assert budi["running_count"] == 2 and budi["state"] == "sedang_jalan"
@@ -560,7 +561,8 @@ def test_total_trips_sama_dengan_jumlah_perjalanan_di_semua_kartu_hari_ini(clien
     add_booking(conn, admin_id, division_id, eka, "2026-11-23 16:00", "2026-11-23 17:00")
     for params in ({}, {"date": "2026-11-23"}, {"from": "2026-11-23", "to": "2026-11-23"}):
         body = get(client, "/dashboard", **params).json()
-        assert body["summary"]["total_trips"] == sum(c["trip_total"] for c in body["drivers"]) == sum(len(c["trips"]) for c in body["drivers"])
+        assert body["summary"]["total_trips"] == sum(c["trip_total"] for c in body["drivers"]) == sum(
+            t["status"] != "menunggu_konfirmasi" for c in body["drivers"] for t in c["trips"])
     assert get(client, "/dashboard").json()["summary"]["total_trips"] == 7
 
 

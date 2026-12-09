@@ -221,22 +221,7 @@
   color: var(--jp-ink2);
 }
 
-.confirm-dialog__actions {
-  gap: var(--jp-space-2);
-  margin-top: var(--jp-space-1);
-}
-
-@media (max-width: 639px) {
-  .confirm-dialog__actions {
-    flex-direction: column-reverse;
-  }
-}
-
 /* S9 Form driver */
-.driver-form {
-  overflow-y: auto;
-}
-
 .field__hint {
   color: var(--jp-ink2);
   font-size: var(--jp-font-caption);
@@ -650,10 +635,6 @@
   }
 }
 
-.booking-edit__inner {
-  overflow-y: auto;
-}
-
 /* S7 ringkasan booking di dialog */
 .booking-summary {
   padding: var(--jp-space-3);
@@ -1002,3 +983,12 @@
 /* Satu kotak centang dengan label; tinggi cukup untuk sentuhan. */
 .check-row { display: flex; align-items: center; gap: var(--jp-space-2); min-height: var(--jp-size-control-mobile); cursor: pointer; }
 .check-row input { width: 18px; height: 18px; accent-color: var(--jp-ink); }
+
+/* Kepala kolom yang bisa diurutkan (PRD 20 V7). */
+.sort-th { display: inline-flex; align-items: center; gap: var(--jp-space-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sort-th.is-asc, .sort-th.is-desc { color: var(--jp-ink); font-weight: var(--jp-weight-medium); }
+.sort-th.is-asc .icon { transform: rotate(180deg); }
+
+@media (min-width: 640px) {
+  .sort-select { display: none; }
+}

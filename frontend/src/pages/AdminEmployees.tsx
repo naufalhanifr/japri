@@ -15,6 +15,16 @@ import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { NO_SORT, sortRows, type SortState } from '../lib/sort'
+import { SortSelect, SortTh } from '../components/Sort'
+
+const COLUMNS = [
+  { key: 'npp', label: 'NPP' },
+  { key: 'name', label: 'Nama' },
+  { key: 'division', label: 'Divisi' },
+  { key: 'password', label: 'Password' },
+]
+const COLUMN_CLASS: Record<string, string> = { password: 'col-status' }
 
 const PAGE_SIZE = 10
 
@@ -29,6 +39,8 @@ export function AdminEmployees() {
   const [query, setQuery] = useState('')
   const [division, setDivision] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>(NO_SORT)
+  const onSort = (next: SortState) => { setSort(next); setPage(1) }
   const [pending, setPending] = useState<Pending | null>(null)
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -42,7 +54,7 @@ export function AdminEmployees() {
     const needle = query.trim().toLowerCase()
     return all.filter((e) => (!division || String(e.division_id) === division) && (!needle || e.display_name.toLowerCase().includes(needle) || e.npp.toLowerCase().includes(needle)))
   }, [all, query, division])
-  const pageItems = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const pageItems = sortRows(shown, sort, { npp: (e) => e.npp, name: (e) => e.display_name, division: (e) => divisionName(e.division_id), password: (e) => (e.must_change_password ? 'Sementara' : 'Sudah diganti') }).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   const close = () => { setPending(null); setDeleteError(null) }
   const saved = (message: string) => { close(); toast(message); employees.reload() }
@@ -103,15 +115,17 @@ export function AdminEmployees() {
               <SelectField id="employee-division" labelId="employee-division-label" value={division} options={[{ value: '', label: 'Semua Divisi' }, ...divisionList.map((d) => ({ value: String(d.id), label: d.name }))]} placeholder="Semua Divisi" onChange={(v) => { setDivision(v); setPage(1) }} />
             </div>
         </FilterCard>
-        <section className="panel">
+        <section className="panel" aria-labelledby="table-title">
+          <h2 id="table-title" className="panel__title">Daftar Pegawai</h2>
           {shown.length === 0 ? (
             <p className="panel__empty">Tidak ada pegawai yang cocok dengan pencarian ini.</p>
           ) : (
             <>
               <div className="booking-table-wrap">
+                <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
                 <table className="booking-table">
                   <thead>
-                    <tr><th scope="col" className="col-no">No</th><th scope="col">NPP</th><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col" className="col-status">Password</th><th scope="col" className="col-aksi">Aksi</th></tr>
+                    <tr><th scope="col" className="col-no">No</th>{COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} className={COLUMN_CLASS[column.key]} />)}<th scope="col" className="col-aksi">Aksi</th></tr>
                   </thead>
                   <tbody>
                     {pageItems.map((employee, index) => (

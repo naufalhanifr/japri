@@ -14,6 +14,14 @@ import { IconButton } from '../components/IconButton'
 import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
+import { NO_SORT, sortRows, type SortState } from '../lib/sort'
+import { SortSelect, SortTh } from '../components/Sort'
+
+const COLUMNS = [
+  { key: 'name', label: 'Divisi' },
+  { key: 'employees', label: 'Pegawai Aktif' },
+]
+const COLUMN_CLASS: Record<string, string> = { employees: 'col-num' }
 
 type Pending = { kind: 'create' } | { kind: 'edit' | 'delete' | 'blocked'; division: Division }
 
@@ -24,6 +32,8 @@ export function AdminDivisions() {
   const data = useResource('divisions-all', fetchDivisionList)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [sort, setSort] = useState<SortState>(NO_SORT)
+  const onSort = (next: SortState) => { setSort(next); setPage(1) }
   const [pending, setPending] = useState<Pending | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -49,7 +59,7 @@ export function AdminDivisions() {
   const needle = query.trim().toLowerCase()
   const shown = (items ?? []).filter((item) => item.name.toLowerCase().includes(needle))
   const current = Math.min(page, Math.max(1, Math.ceil(shown.length / PAGE_SIZE)))
-  const pageItems = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
+  const pageItems = sortRows(shown, sort, { name: (d) => d.name, employees: (d) => d.employee_count }).slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
 
   return (
     <main id="main" className="page" tabIndex={-1}>
@@ -87,10 +97,12 @@ export function AdminDivisions() {
             <input id="division-search" className="field__input" type="search" placeholder="Cari Divisi" value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} />
           </div>
         </FilterCard>
-        <section className="panel">
+        <section className="panel" aria-labelledby="table-title">
+          <h2 id="table-title" className="panel__title">Daftar Divisi</h2>
           <div className="booking-table-wrap">
+            <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
             <table className="booking-table">
-              <thead><tr><th scope="col" className="col-no">No</th><th scope="col">Divisi</th><th scope="col" className="col-num">Pegawai Aktif</th><th scope="col" className="col-aksi">Aksi</th></tr></thead>
+              <thead><tr><th scope="col" className="col-no">No</th>{COLUMNS.map((column) => <SortTh key={column.key} column={column} sort={sort} onSort={onSort} className={COLUMN_CLASS[column.key]} />)}<th scope="col" className="col-aksi">Aksi</th></tr></thead>
               <tbody>
                 {pageItems.map((division, index) => (
                   <tr key={division.id}>

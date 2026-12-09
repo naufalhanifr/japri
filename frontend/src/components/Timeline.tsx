@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react'
 import type { PublicBooking, PublicDriver } from '../api/types'
 import { formatClock, formatHour } from '../lib/date'
 import { layoutTimeline } from '../lib/timeline'
@@ -8,8 +8,12 @@ import { StatusBadge } from './StatusBadge'
 import { TimelineBar } from './TimelineBar'
 
 const LANE_HEIGHT = 44
-const ZOOM_STEPS = [100, 150, 200] as const // ARD 37 H10: langkah 50%, maksimum 200%
-const LEGEND = ['berjalan', 'terjadwal', 'selesai'] as const
+const ZOOM_MIN = 20
+const ZOOM_MAX = 200
+const ZOOM_STEP = 20
+const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom))
+const fingerGap = ({ touches }: TouchEvent) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+const LEGEND = ['menunggu_konfirmasi', 'berjalan', 'terjadwal', 'selesai'] as const
 
 interface Props {
   drivers: PublicDriver[]
@@ -23,12 +27,23 @@ interface Props {
 }
 
 export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: Props) {
-  const [zoom, setZoom] = useState<number>(ZOOM_STEPS[0])
+  const [zoom, setZoom] = useState(100)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const pinch = useRef<{ gap: number; zoom: number } | null>(null)
   const layout = useMemo(() => layoutTimeline(items, date, nowIso), [items, date, nowIso])
   const spanHours = layout.endHour - layout.startHour
   const rowById = new Map(layout.rows.map((r) => [r.driverId, r]))
   const style = { '--tl-hours': spanHours, '--tl-zoom': zoom / 100 } as CSSProperties
-  const zoomBy = (step: 1 | -1) => setZoom((z) => ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, Math.max(0, ZOOM_STEPS.indexOf(z as (typeof ZOOM_STEPS)[number]) + step))])
+  const zoomBy = (step: number) => setZoom((z) => clampZoom(z + step))
+
+  // Jadwal dibuka pada jam sekarang. Hanya saat pertama tampil: pembaruan berkala tidak menimpa geseran pengguna.
+  useEffect(() => {
+    const scroll = scrollRef.current
+    const now = scroll?.querySelector<HTMLElement>('.tl-now')
+    if (!scroll || !now) return
+    const label = scroll.querySelector<HTMLElement>('.tl-label')?.offsetWidth ?? 0
+    scroll.scrollLeft = now.offsetLeft - (scroll.clientWidth - label) / 2
+  }, [])
 
   return (
     <section className="panel" aria-labelledby="timeline-title">
@@ -40,14 +55,25 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
           ))}
         </ul>
       </div>
-      <p className="panel__hint">Geser ke samping untuk melihat seluruh jam</p>
-      <div className="tl-zoom" role="group" aria-label="Perbesar jadwal (maks 200%)">
-        <span className="tl-zoom__label" aria-hidden="true">Perbesar jadwal (maks 200%)</span>
-        <button type="button" className="tl-zoom__btn" aria-label="Perkecil jadwal" disabled={zoom === ZOOM_STEPS[0]} onClick={() => zoomBy(-1)}>−</button>
-        <output className="tl-zoom__value" aria-live="polite">{zoom}%</output>
-        <button type="button" className="tl-zoom__btn" aria-label="Perbesar jadwal" disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]} onClick={() => zoomBy(1)}>+</button>
+      <div className="tl-zoom">
+        <button type="button" className="tl-zoom__btn" aria-label="Perkecil jadwal" disabled={zoom <= ZOOM_MIN} onClick={() => zoomBy(-ZOOM_STEP)}>−</button>
+        <button type="button" className="tl-zoom__btn" aria-label="Perbesar jadwal" disabled={zoom >= ZOOM_MAX} onClick={() => zoomBy(ZOOM_STEP)}>+</button>
       </div>
-      <div className="tl-scroll" role="region" aria-label="Jadwal Driver Per Jam" tabIndex={0}>
+      <div
+        ref={scrollRef}
+        className="tl-scroll"
+        role="region"
+        aria-label="Jadwal Driver Per Jam"
+        tabIndex={0}
+        onTouchStart={(event) => {
+          if (event.touches.length === 2) pinch.current = { gap: fingerGap(event), zoom }
+        }}
+        onTouchMove={(event) => {
+          const start = pinch.current
+          if (start && event.touches.length === 2) setZoom(clampZoom(Math.round((start.zoom * fingerGap(event)) / start.gap)))
+        }}
+        onTouchEnd={() => { pinch.current = null }}
+      >
         <div className="tl" style={style}>
           <div className="tl-row tl-row--axis">
             <div className="tl-label" />
@@ -78,11 +104,13 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
                 <div className="tl-track" style={{ height }}>
                   {onLeave && (
                     <span className="tl-leave">
-                      <Icon name="calendar-x" size={16} />
-                      Cuti. Tidak bisa dipesan.
+                      <span className="tl-note">
+                        <Icon name="calendar-x" size={16} />
+                        Cuti. Tidak bisa dipesan.
+                      </span>
                     </span>
                   )}
-                  {empty && !onLeave && <span className="tl-empty">Tidak Ada Jadwal Hari Ini</span>}
+                  {empty && !onLeave && <span className="tl-empty"><span className="tl-note">Tidak Ada Jadwal Hari Ini</span></span>}
                   {lanes.map((lane, laneIndex) => (
                     <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
                       {lane.map((bar) => (

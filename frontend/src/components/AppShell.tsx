@@ -212,7 +212,7 @@ function ProfileMenu() {
         aria-label={`Menu profil ${name}`}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="avatar" aria-hidden="true">{initials(name)}</span>
+        <span className={`avatar${role === 'Driver' ? ' avatar--driver' : ''}`} aria-hidden="true">{initials(name)}</span>
       </button>
       {open && (
         <div id={panelId} className="profile__menu">

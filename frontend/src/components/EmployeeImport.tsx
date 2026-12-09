@@ -62,10 +62,10 @@ export function EmployeeImport({ onImported, onClose }: { onImported: (created: 
           {tooBig && <p className="form-error">Ukuran file maksimal 2 MB.</p>}
         </Field>
         <div className="detail__actions">
+          <Button onClick={onClose} disabled={busy}>Tutup</Button>
           <Button type="submit" variant="primary" disabled={busy || !file || tooBig} aria-busy={busy}>
             {busy ? <><span className="spinner" aria-hidden="true" />Mengimpor...</> : 'Impor Pegawai'}
           </Button>
-          <Button onClick={onClose} disabled={busy}>Tutup</Button>
         </div>
       </form>
     </section>

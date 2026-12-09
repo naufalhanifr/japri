@@ -2,7 +2,7 @@ import { END_TIMES, START_TIMES, shortDay, timeChoices, type DaySlot } from '../
 import { Field, FieldError } from './Fields'
 import { TimeField } from './TimeField'
 
-// Jam per hari untuk pesanan per jam lintas hari (PRD 17 S4): satu baris per tanggal. Jam selesai boleh kosong (PRD 18 T3).
+// Jam per hari untuk pesanan per jam lintas hari (PRD 17 S4): satu baris per tanggal. Jam selesai wajib dipilih (PRD 20 V4).
 export function DaySlotFields({ idBase, slots, error, onChange }: {
   idBase: string
   slots: DaySlot[]
@@ -19,11 +19,11 @@ export function DaySlotFields({ idBase, slots, error, onChange }: {
         return (
           <div className="field-row" key={slot.date}>
             <Field label={`Mulai ${day}`} htmlFor={start}>
-              <TimeField id={start} value={slot.start_time} choices={timeChoices(START_TIMES, slot.start_time)} placeholder="Ketik atau pilih jam"
+              <TimeField id={start} value={slot.start_time} choices={timeChoices(START_TIMES, slot.start_time)} placeholder="Pilih Jam"
                 invalid={Boolean(error)} onChange={(v) => onChange(slot.date, 'start_time', v)} />
             </Field>
             <Field label={`Selesai ${day}`} htmlFor={end}>
-              <TimeField id={end} value={slot.end_time} choices={timeChoices(END_TIMES, slot.end_time)} placeholder="Sampai Selesai" open midnight
+              <TimeField id={end} value={slot.end_time} choices={timeChoices(END_TIMES, slot.end_time)} placeholder="Pilih Jam" open midnight
                 invalid={Boolean(error)} onChange={(v) => onChange(slot.date, 'end_time', v)} />
             </Field>
           </div>

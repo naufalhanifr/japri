@@ -1,6 +1,6 @@
 import type { AdminBooking, AdminBookingsPage, TelegramMessage } from '../api/types'
 import { PAGE_SIZE } from '../config'
-import { inclusiveDays, wibParts } from './date'
+import { endParts, formatShortDate, inclusiveDays, wibParts } from './date'
 import { bookingTimeLabel } from './format'
 
 export type BookingAction = 'edit' | 'cancel' | 'complete'
@@ -46,6 +46,19 @@ export function bookingTimeRange(booking: AdminBooking): string {
   return bookingTimeLabel(booking)
 }
 
+const isMultiDate = (b: AdminBooking) => b.end_at !== null && endParts(b.end_at).date !== wibParts(b.start_at).date
+
+// Satu baris daftar adalah satu tanggal (PRD 20 V5). `label` membedakan baris perjalanan lintas tanggal untuk pembaca layar.
+export function bookingRow(b: AdminBooking) {
+  const date = b.row_date ?? wibParts(b.start_at).date
+  const time = bookingTimeLabel(b.row_start_at ? { start_at: b.row_start_at, end_at: b.row_end_at ?? null } : b)
+  return { key: `${b.id}:${date}`, date, time, label: isMultiDate(b) ? `${time} ${formatShortDate(date)}` : time }
+}
+
+// "23 Nov – 25 Nov" bila perjalanan mencakup beberapa tanggal, selain itu null.
+export const multiDateSpan = (b: AdminBooking) =>
+  isMultiDate(b) ? `${formatShortDate(wibParts(b.start_at).date)} – ${formatShortDate(endParts(b.end_at!).date)}` : null
+
 // Keterangan kecil di bawah lencana status (S5).
 export function bookingStatusNote(booking: AdminBooking, now: number, today: string): string | null {
   if (booking.status === 'menunggu_konfirmasi') {
@@ -53,7 +66,7 @@ export function bookingStatusNote(booking: AdminBooking, now: number, today: str
   }
   if (booking.end_at === null) return null
   const start = wibParts(booking.start_at).date
-  const end = wibParts(booking.end_at).date
+  const end = endParts(booking.end_at).date
   if (booking.status === 'berjalan' && start !== end) {
     return `Hari ke-${inclusiveDays(start, today)} dari ${inclusiveDays(start, end)}`
   }

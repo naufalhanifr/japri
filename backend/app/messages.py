@@ -1,5 +1,6 @@
 """Teks pesan bot (user flow T1 sampai T6, TG1 sampai TG5). Semua teks HTML dengan nilai pengguna di-escape."""
 
+from datetime import timedelta
 from html import escape
 
 from .timeutil import WIB, from_db
@@ -64,15 +65,24 @@ FORMAT_HINT = (
 )
 
 
+def _clock(end):
+    return "24:00" if (end.hour, end.minute) == (0, 0) else f"{end:%H:%M}"
+
+
+def _last(end):
+    """Selesai 00:00 berarti 24:00 hari sebelumnya (PRD 20 V3)."""
+    return end - timedelta(minutes=1) if (end.hour, end.minute) == (0, 0) else end
+
+
 def when(booking):
     start = from_db(booking["start_at"]).astimezone(WIB)
     end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
     full = booking["schedule_type"] == "full_day"
     if end is None:
         return f"{_DAYS[start.weekday()]}, {start.day} {_MONTHS[start.month - 1]} · {start:%H:%M} sampai selesai"
-    if start.date() == end.date():
+    if start.date() == _last(end).date():
         label = f"{_DAYS[start.weekday()]}, {start.day} {_MONTHS[start.month - 1]}"
-        hours = f"{start:%H:%M}–{end:%H:%M}"
+        hours = f"{start:%H:%M}–{_clock(end)}"
         return f"{label} · Full day ({hours})" if full else f"{label} · {hours}"
     def one(dt):
         return f"{_DAYS[dt.weekday()][:3]} {dt.day} {_MONTHS[dt.month - 1]} {dt:%H:%M}"
@@ -80,16 +90,16 @@ def when(booking):
     return f"Full day · {span}" if full else span
 
 
-def _booking_notice(title, booking, extra=(), ask=False):
+def _booking_notice(title, booking, extra=(), ask=False, hint=None):
     """Format pesan pesanan (ARD 27 K4). `extra`: baris tambahan seperti Alasan, sebelum garis kedua."""
     start = from_db(booking["start_at"]).astimezone(WIB)
     end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
-    hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
+    hours = f"{start:%H:%M} - {_clock(end)}" if end else f"{start:%H:%M} - selesai"
     role = "pegawai" if booking["creator_role"] == "employee" else "admin"
     def day(dt):
         return f"{_DAYS[dt.weekday()]}, {dt.day} {_MONTHS_LONG[dt.month - 1]} {dt.year}"
 
-    days = day(start) if end is None or end.date() == start.date() else f"{day(start)} sampai {day(end)}"
+    days = day(start) if end is None or _last(end).date() == start.date() else f"{day(start)} sampai {day(end)}"
     lines = [
         f"<b>{title}</b>",
         "---",
@@ -105,8 +115,18 @@ def _booking_notice(title, booking, extra=(), ask=False):
         f"Pembuat: {escape(booking['admin_name'] or 'Admin')} ({role})",
     ]
     if ask:
-        lines += ["", ASK_OKE]
+        lines += ["", ASK_OKE] + ([hint] if hint else [])
     return "\n".join(lines)
+
+
+REMINDER_TITLE = "Pengingat: Menunggu Konfirmasi"
+
+
+def reminder_text(booking, others=0):
+    hint = "Balas pesan ini agar pesanan yang dijawab tepat."
+    if others:
+        hint += f"\nMasih ada {others} pesanan lain menunggu konfirmasi."
+    return _booking_notice(REMINDER_TITLE, booking, ask=True, hint=hint)
 
 
 def _reason(booking):
@@ -134,9 +154,9 @@ def private_text(kind, booking, changed=()):
 def _slot(start_at, end_at, schedule_type):
     start = from_db(start_at).astimezone(WIB)
     end = from_db(end_at).astimezone(WIB) if end_at else None
-    hours = f"{start:%H:%M} - {end:%H:%M}" if end else f"{start:%H:%M} - selesai"
+    hours = f"{start:%H:%M} - {_clock(end)}" if end else f"{start:%H:%M} - selesai"
     text = f"{start.day} {_MONTHS[start.month - 1]} {start.year} {hours}"
-    if end and end.date() != start.date():
+    if end and _last(end).date() != start.date():
         text = (f"{start.day} {_MONTHS[start.month - 1]} {start.year} {start:%H:%M} - "
                 f"{end.day} {_MONTHS[end.month - 1]} {end.year} {end:%H:%M}")
     return text
@@ -222,5 +242,5 @@ def button_label(booking):
     end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
     if end is None:
         return f"{start:%H:%M} sampai selesai · {booking['destination']} · {booking['requester_name']}"[:60]
-    day = "" if start.date() == end.date() else f"{start.day} {_MONTHS[start.month - 1]} "
-    return f"{day}{start:%H:%M}–{end:%H:%M} · {booking['destination']} · {booking['requester_name']}"[:60]
+    day = "" if start.date() == _last(end).date() else f"{start.day} {_MONTHS[start.month - 1]} "
+    return f"{day}{start:%H:%M}–{_clock(end)} · {booking['destination']} · {booking['requester_name']}"[:60]
