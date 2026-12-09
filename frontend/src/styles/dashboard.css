@@ -300,6 +300,7 @@ button.driver-card:hover {
 }
 
 .tl-scroll {
+  container-type: inline-size;
   overflow-x: auto;
   /* Cubit ditangani Timeline.tsx, bukan zoom halaman browser. */
   touch-action: pan-x pan-y;
@@ -426,7 +427,6 @@ button.driver-card:hover {
   inset: 0;
   display: flex;
   align-items: center;
-  padding-left: var(--jp-space-3);
   color: var(--jp-ink2);
 }
 
@@ -435,12 +435,22 @@ button.driver-card:hover {
   inset: var(--tl-inset);
   display: flex;
   align-items: center;
-  gap: var(--jp-space-2);
-  padding: 0 var(--jp-space-3);
   background: var(--jp-cuti-bg);
   color: var(--jp-cuti-fg);
   border-radius: var(--jp-radius-small);
   font-weight: var(--jp-weight-medium);
+}
+
+/* Keterangan ikut geseran: menempel tepat di kanan kolom nama driver. */
+.tl-note {
+  position: sticky;
+  left: calc(var(--tl-label-w) + var(--jp-space-3));
+  display: flex;
+  align-items: center;
+  gap: var(--jp-space-2);
+  margin-left: var(--jp-space-3);
+  /* Di ponsel, teks turun baris agar tidak masuk ke bawah kolom nama saat digeser sampai ujung. */
+  max-width: calc(100cqw - var(--tl-label-w) - var(--tl-gutter) - var(--tl-inset));
 }
 
 .tl-lane {
