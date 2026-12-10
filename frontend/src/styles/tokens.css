@@ -3,8 +3,9 @@
   --jp-page: var(--background);
   --jp-card: var(--card);
   --jp-ink: var(--foreground);
-  --jp-ink2: var(--muted-foreground);
-  --jp-ink3: var(--muted-foreground);
+  /* Teks sekunder mengikuti Figma (#666666, JAPRI-183); garis dan disabled tetap dari muted-foreground. */
+  --jp-ink2: #666666;
+  --jp-ink3: #666666;
   --jp-brand: var(--primary);
   --jp-brand-hover: color-mix(in oklch, var(--primary) 80%, var(--background));
   --jp-brand-tint: var(--accent);

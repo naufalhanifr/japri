@@ -6,7 +6,7 @@ import { booking, card } from '../test-fixtures'
 import { DriverDetailDialog } from './DriverDetailDialog'
 
 const renderDialog = (overrides: Partial<DriverCardData> = {}, onClose = vi.fn()) =>
-  render(<DriverDetailDialog card={card(1, overrides)} onClose={onClose} />)
+  render(<DriverDetailDialog card={card(1, overrides)} standbyText="Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan." onClose={onClose} />)
 
 describe('DriverDetailDialog', () => {
   it('lists today trips newest first, grouped by day, with the requester as the trip title', () => {

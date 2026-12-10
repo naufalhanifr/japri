@@ -22,6 +22,12 @@ export function Dashboard() {
   const { state: auth } = useAuth()
   // Chat Driver membuka pengalihan server di tab baru; hanya untuk admin atau pegawai yang sudah mengganti sandi.
   const chatBase = auth.status === 'admin' ? '/api/admin/drivers' : auth.status === 'employee' && !auth.employee.must_change_password ? '/api/employee/drivers' : null
+  // Teks Standby menurut peran (dok 09, JAPRI-185); driver tidak memesan, jadi kartunya tanpa kalimat.
+  const booker = auth.status === 'admin' || auth.status === 'employee'
+  const standbyCard = booker ? 'Bisa dipesan lewat menu Pesan Driver.' : auth.status === 'driver' ? undefined : 'Hubungi Alvin lewat telegram atau Login untuk memesan.'
+  const standbyDetail = booker
+    ? 'Driver bisa dipesan lewat menu Pesan Driver.'
+    : auth.status === 'driver' ? 'Driver bisa dipesan.' : 'Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.'
   const [opened, setOpened] = useState<{ driverId: number; trigger: HTMLElement | null } | null>(null)
 
   const data = state.status === 'ready' ? state.data : null
@@ -82,10 +88,10 @@ export function Dashboard() {
         </section>
       )}
 
-      {data && today && <DashboardBody data={data} today={today} onOpen={openDriver} />}
+      {data && today && <DashboardBody data={data} today={today} standbyText={standbyCard} onOpen={openDriver} />}
 
       {data && today && opened && openedCard && (
-        <DriverDetailDialog key={opened.driverId} card={openedCard} chatHref={chatBase ? `${chatBase}/${openedCard.driver.id}/chat` : undefined} onClose={closeDriver} />
+        <DriverDetailDialog key={opened.driverId} card={openedCard} standbyText={standbyDetail} chatHref={chatBase ? `${chatBase}/${openedCard.driver.id}/chat` : undefined} onClose={closeDriver} />
       )}
     </main>
   )
@@ -94,10 +100,12 @@ export function Dashboard() {
 function DashboardBody({
   data,
   today,
+  standbyText,
   onOpen,
 }: {
   data: DashboardData
   today: string
+  standbyText?: string
   onOpen: (driverId: number, trigger: HTMLElement) => void
 }) {
   const drivers = useMemo(() => data.drivers.map((c) => c.driver), [data.drivers])
@@ -126,7 +134,7 @@ function DashboardBody({
         ) : (
           <ul className="driver-grid">
             {data.drivers.map((card) => (
-              <DriverCard key={card.driver.id} card={card} today={today} onOpen={openCard} />
+              <DriverCard key={card.driver.id} card={card} today={today} standbyText={standbyText} onOpen={openCard} />
             ))}
           </ul>
         )}

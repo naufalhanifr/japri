@@ -11,7 +11,7 @@ import { useToast } from './Toast'
 
 type Code = { code: string; deep_link: string; expires_at: string }
 
-// Profil Admin: tautkan akun Telegram untuk /booking dan salinan notifikasi (S20).
+// Profil Admin: tautkan akun Telegram untuk /pesan dan salinan notifikasi (S20).
 export function TelegramCard() {
   const toast = useToast()
   const status = useResource('admin-telegram', (signal) => fetchAdminTelegram(signal))
@@ -63,7 +63,7 @@ export function TelegramCard() {
 
       {telegram.linked ? (
         <>
-          <p className="field__hint">Kirim /booking ke bot di chat pribadi untuk membuka form pesanan lewat tautan sekali pakai.</p>
+          <p className="field__hint">Kirim /pesan ke bot di chat pribadi untuk membuka form pesanan lewat tautan sekali pakai.</p>
           <div className="telegram-card__actions">
             <Button className="btn--danger-line" disabled={busy} onClick={() => setConfirmUnlink(true)}>Putuskan Tautan</Button>
           </div>
@@ -104,7 +104,7 @@ export function TelegramCard() {
           onConfirm={() => void unlink()}
           onCancel={() => setConfirmUnlink(false)}
         >
-          Notifikasi dan perintah /booking dari Telegram ini berhenti sampai Anda menautkan lagi.
+          Notifikasi dan perintah /pesan dari Telegram ini berhenti sampai Anda menautkan lagi.
         </ConfirmDialog>
       )}
     </div>

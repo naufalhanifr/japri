@@ -6,7 +6,7 @@ import type { AdminBooking, AdminBookingsPage, EmployeeProfile } from '../api/ty
 import { useAuth } from '../auth/AuthContext'
 import { BookingActionDialogs, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingDetailDialog } from '../components/BookingDetailDialog'
-import { BookingForm, type BookingDriver, type SelfRequester } from '../components/BookingForm'
+import { BookingForm, NoActiveDriver, type BookingDriver, type SelfRequester } from '../components/BookingForm'
 import { Banner } from '../components/Banner'
 import { IconButton } from '../components/IconButton'
 import { Button } from '../components/Button'
@@ -77,6 +77,9 @@ function EmployeeBooking({ employee }: { employee: EmployeeProfile }) {
         <Banner tone="danger" title="Form Belum Bisa Dimuat" action={<Button onClick={() => { drivers.reload(); divisions.reload() }}>Coba Lagi</Button>}>
           Daftar driver atau divisi belum bisa dimuat.
         </Banner>
+      ) : drivers.state.status === 'ready' && drivers.state.data.items.length === 0 ? (
+        // Server hanya mengirim driver aktif (termasuk Cuti dan belum tertaut), jadi daftar kosong berarti tidak ada driver aktif.
+        <NoActiveDriver employee />
       ) : drivers.state.status === 'ready' && divisions.state.status === 'ready' ? (
         <BookingForm
           drivers={bookingDrivers(drivers.state.data.items)}

@@ -30,6 +30,23 @@
   color: var(--jp-ink);
 }
 
+/* Tampilan kosong form Pesan Driver (Figma 257:315): ikon garis abu tanpa latar, isi maks 300 px, jarak judul panel 16. */
+.booking-form > .state-panel--flat {
+  margin-top: var(--jp-space-1);
+  padding: var(--jp-space-6);
+}
+
+.booking-form .state-panel__icon {
+  width: 48px;
+  height: 48px;
+  background: none;
+  color: var(--jp-ink2);
+}
+
+.booking-form .state-panel__body {
+  max-width: 300px;
+}
+
 .state-panel__icon--danger {
   background: var(--jp-danger-tint);
   color: var(--jp-danger);
@@ -749,10 +766,6 @@
   background: none;
 }
 
-/* Filter Riwayat: Driver dan Status berbentuk sama dengan tombol tanggal. */
-.btn.field__trigger {
-  font-weight: var(--jp-weight-medium);
-}
 
 
 .select-field__option.is-disabled {
@@ -763,7 +776,7 @@
 /* Tab Riwayat: Booking dan Pesan Telegram. */
 .tabs {
   display: flex;
-  gap: var(--jp-space-1);
+  gap: var(--jp-space-6);
   border-bottom: 1px solid var(--jp-line);
 }
 
@@ -783,12 +796,27 @@
 .tabs__tab[aria-selected="true"] {
   border-bottom-color: var(--jp-ink);
   color: var(--jp-ink);
+  font-weight: var(--jp-weight-bold);
+}
+
+/* Desktop mengikuti Figma: 20 px teks + padding 10 + garis aktif 2 + garis bawah 1. */
+@media (min-width: 640px) {
+  .tabs__tab {
+    min-height: 43px;
+  }
 }
 
 .tabs__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--jp-space-4);
+  gap: var(--jp-space-6);
+}
+
+/* HP: kartu filter ke daftar 16 px seperti Figma 376. */
+@media (max-width: 639px) {
+  .tabs__panel {
+    gap: var(--jp-space-4);
+  }
 }
 
 /* Paginasi bernomor. */
