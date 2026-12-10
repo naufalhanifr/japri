@@ -766,10 +766,6 @@
   background: none;
 }
 
-/* Filter Riwayat: Driver dan Status berbentuk sama dengan tombol tanggal. */
-.btn.field__trigger {
-  font-weight: var(--jp-weight-medium);
-}
 
 
 .select-field__option.is-disabled {
@@ -780,7 +776,7 @@
 /* Tab Riwayat: Booking dan Pesan Telegram. */
 .tabs {
   display: flex;
-  gap: var(--jp-space-1);
+  gap: var(--jp-space-6);
   border-bottom: 1px solid var(--jp-line);
 }
 
@@ -800,12 +796,20 @@
 .tabs__tab[aria-selected="true"] {
   border-bottom-color: var(--jp-ink);
   color: var(--jp-ink);
+  font-weight: var(--jp-weight-bold);
+}
+
+/* Desktop mengikuti Figma: 20 px teks + padding 10 + garis aktif 2 + garis bawah 1. */
+@media (min-width: 640px) {
+  .tabs__tab {
+    min-height: 43px;
+  }
 }
 
 .tabs__panel {
   display: flex;
   flex-direction: column;
-  gap: var(--jp-space-4);
+  gap: var(--jp-space-6);
 }
 
 /* Paginasi bernomor. */

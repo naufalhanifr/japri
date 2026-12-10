@@ -22,8 +22,8 @@ interface Props {
   onRetryDrivers: () => void
 }
 
-// Driver dan Status memakai bentuk yang sama dengan tombol tanggal (btn secondary, tinggi sama).
-const TRIGGER = 'btn btn--secondary btn--block field__trigger'
+// Driver, Tanggal, dan Status memakai kotak isian yang sama dengan filter lain (Figma _Input base, ikon di kanan).
+const TRIGGER = 'field__input field__trigger'
 
 function driverOptions(drivers: Props['drivers'], selected: number | null): SelectOption[] {
   const options: SelectOption[] = [{ value: '', label: 'Semua Driver' }]
@@ -63,12 +63,12 @@ export function HistoryFilters({ filters, range, drivers, today, rangeProblem, o
           <div className="picker filters__date">
             <DateRangePopover
               align="left"
-              triggerClassName="btn btn--secondary btn--block field__trigger"
+              triggerClassName={TRIGGER}
               triggerProps={{ 'aria-labelledby': 'filter-date-label filter-date', id: 'filter-date' }}
               trigger={
                 <>
-                  <Icon name="calendar" size={18} />
-                  {dateFilterLabel(range.from, range.to)}
+                  <span>{dateFilterLabel(range.from, range.to)}</span>
+                  <Icon name="calendar" size={16} />
                 </>
               }
               value={{ start: range.from, end: range.to }}

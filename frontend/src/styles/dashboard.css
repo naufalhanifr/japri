@@ -768,8 +768,19 @@ button.driver-card:hover {
 .filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--jp-space-4);
+  gap: var(--jp-space-4) var(--jp-space-3);
   align-items: start;
+}
+
+/* Figma "Pilihan dan tanggal": label ke kotak 6 px, kotak 40 px di desktop. */
+.filters .field {
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .filters .field__input {
+    min-height: var(--jp-size-control);
+  }
 }
 
 @media (min-width: 640px) {
@@ -832,7 +843,7 @@ button.driver-card:hover {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--jp-space-4) var(--jp-space-10, 40px);
+  gap: var(--jp-space-4) var(--jp-space-8);
 }
 
 .filter-card > .filters {
