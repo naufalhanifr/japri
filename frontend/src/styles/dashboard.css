@@ -28,7 +28,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--jp-space-3);
+  gap: var(--jp-space-4);
 }
 
 .section__titles {
