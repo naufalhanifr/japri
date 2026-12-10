@@ -782,6 +782,11 @@ button.driver-card:hover {
   .filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  /* Rentang tanggal Riwayat (kolom kedua) tidak boleh terpotong; Driver dan Status yang menyempit (JAPRI-185). */
+  .filters:has(.filters__date) {
+    grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr) minmax(0, 1fr);
+  }
 }
 
 .filters__date {
