@@ -28,7 +28,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--jp-space-4);
+  gap: var(--jp-space-3);
 }
 
 .section__titles {
@@ -68,17 +68,11 @@
   }
 }
 
+/* Figma memakai H24 di semua ukuran layar. */
 .page__title {
-  font-size: 20px;
-  line-height: 28px;
+  font-size: var(--jp-font-title);
+  line-height: var(--jp-font-line-title);
   font-weight: var(--jp-weight-bold);
-}
-
-@media (min-width: 640px) {
-  .page__title {
-    font-size: var(--jp-font-title);
-    line-height: var(--jp-font-line-title);
-  }
 }
 
 .panel__title {
@@ -159,12 +153,14 @@
   gap: var(--jp-space-3);
 }
 
+/* Figma: jarak 12 di HP, 16 mulai tablet. */
 @media (min-width: 640px) {
-  .driver-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .driver-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--jp-space-4); }
+  .section { gap: var(--jp-space-4); }
 }
 
 @media (min-width: 1024px) {
-  .driver-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--jp-space-4); }
+  .driver-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .driver-card-item {
@@ -792,12 +788,14 @@ button.driver-card:hover {
 @media (min-width: 640px) {
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--jp-space-4);
   }
 }
 
 @media (min-width: 1024px) {
   .filters {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--jp-space-3);
   }
 
   /* Rentang tanggal Riwayat (kolom kedua) tidak boleh terpotong; Driver dan Status yang menyempit (JAPRI-185). */

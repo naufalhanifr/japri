@@ -168,10 +168,15 @@
   gap: var(--jp-space-3);
 }
 
+@media (min-width: 640px) {
+  .summary-grid {
+    gap: var(--jp-space-4);
+  }
+}
+
 @media (min-width: 1024px) {
   .summary-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--jp-space-4);
   }
 }
 
