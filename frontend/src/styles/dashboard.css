@@ -733,13 +733,15 @@ button.driver-card:hover {
     border-radius: var(--jp-radius-card) var(--jp-radius-card) 0 0;
   }
 
-  /* Bertumpuk dengan tombol utama (terakhir di DOM) paling atas. */
+  /* Tetap berdampingan dengan tombol ukuran S (DS 05: 40/13/12); wrap-reverse menaruh Primer (terakhir di DOM) di atas bila tidak muat (JAPRI-188). */
   .detail__actions {
-    flex-direction: column-reverse;
+    flex-wrap: wrap-reverse;
   }
 
   .detail__actions .btn {
-    width: 100%;
+    min-height: var(--jp-size-control);
+    padding: 0 var(--jp-space-3);
+    font-size: 13px;
   }
 }
 
