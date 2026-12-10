@@ -723,15 +723,22 @@ export function BookingForm({
   )
 }
 
-export function NoActiveDriver() {
+// Pegawai tidak bisa mengelola driver, jadi tanpa tombol dan diarahkan ke admin (JAPRI-191).
+export function NoActiveDriver({ employee = false }: { employee?: boolean }) {
   return (
     <section className="panel booking-form" aria-labelledby="no-driver-title">
       <h2 className="panel__title">Pesanan Baru</h2>
       <div className="state-panel state-panel--center state-panel--flat">
         <span className="state-panel__icon"><Icon name="car" size={20} /></span>
         <h3 id="no-driver-title" className="state-panel__title">Belum Ada Driver Aktif</h3>
-        <p className="state-panel__body">Tambahkan atau aktifkan driver dulu sebelum membuat pesanan.</p>
-        <Link className="btn btn--primary" to="/admin/driver">Ke Kelola Driver</Link>
+        {employee ? (
+          <p className="state-panel__body">Belum ada driver yang bisa dipesan. Hubungi admin bila perlu kendaraan.</p>
+        ) : (
+          <>
+            <p className="state-panel__body">Tambahkan atau aktifkan driver dulu sebelum membuat pesanan.</p>
+            <Link className="btn btn--primary" to="/admin/driver">Ke Kelola Driver</Link>
+          </>
+        )}
       </div>
     </section>
   )

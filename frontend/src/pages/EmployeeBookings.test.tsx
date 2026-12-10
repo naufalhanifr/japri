@@ -70,6 +70,16 @@ it('shows a driver without Telegram as disabled', async () => {
   expect(screen.getByRole('option', { name: /^Budi/ })).not.toHaveAttribute('aria-disabled', 'true')
 })
 
+it('shows the empty state without a button when there is no active driver', async () => {
+  stubApi((url) => (url.pathname === '/api/employee/drivers' ? json({ items: [] }) : null))
+  renderAt('/pegawai/booking')
+  expect(await screen.findByRole('heading', { name: 'Belum Ada Driver Aktif' })).toBeInTheDocument()
+  expect(screen.getByText('Belum ada driver yang bisa dipesan. Hubungi admin bila perlu kendaraan.')).toBeInTheDocument()
+  expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Driver' })).not.toBeInTheDocument()
+})
+
 it('creates a new category from the typed name and selects it', async () => {
   const fetcher = stubApi()
   renderAt('/pegawai/booking')
