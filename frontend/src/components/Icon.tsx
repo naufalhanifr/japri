@@ -4,7 +4,7 @@ export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
   | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
-  | 'dashboard' | 'users' | 'tag' | 'clock' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders' | 'sort'
+  | 'dashboard' | 'users' | 'tag' | 'clock' | 'history' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders' | 'sort'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -72,7 +72,7 @@ const GLYPHS: Record<IconName, ReactNode> = {
   chevron: <path d="M4 6l4 4 4-4" {...LINE} strokeWidth={1.6} />,
   dashboard: (
     <>
-      <path d="M2.5 2.5h4.5v5H2.5zM9 2.5h4.5v3H9zM2.5 9.5H7v4H2.5zM9 7.5h4.5v6H9z" {...LINE} strokeWidth={1.4} />
+      <path d="M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z" {...LINE} strokeWidth={1.5} strokeLinejoin="round" />
     </>
   ),
   users: (
@@ -91,6 +91,13 @@ const GLYPHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="8" cy="8" r="5.6" {...LINE} strokeWidth={1.5} />
       <path d="M8 4.6V8l2.3 1.5" {...LINE} strokeWidth={1.5} />
+    </>
+  ),
+  // Menu Pesanan (Figma Sidebar): lingkaran terpotong seperempat dengan jarum jam.
+  history: (
+    <>
+      <path d="M13.5 8A5.5 5.5 0 1 1 7.93 2.5L8 8z" {...LINE} strokeWidth={1.5} />
+      <path d="M8 4.8v3.5l2.2 1.3" {...LINE} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
     </>
   ),
   user: (

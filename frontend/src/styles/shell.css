@@ -102,7 +102,7 @@
 .sidebar__link {
   display: flex;
   align-items: center;
-  gap: var(--jp-space-3);
+  gap: 10px;
   min-height: var(--jp-size-control-mobile);
   padding: 0 var(--jp-space-3);
   border-radius: var(--jp-radius-control);
@@ -154,6 +154,11 @@
 }
 
 @media (min-width: 1024px) {
+  /* Sidebar tetap di desktop: item 40 px seperti Figma; laci ponsel tetap 44 px untuk sentuh. */
+  .sidebar__link {
+    min-height: var(--jp-size-control);
+  }
+
   .shell__col {
     margin-left: var(--jp-size-sidebar);
   }
