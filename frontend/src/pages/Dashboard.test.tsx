@@ -6,7 +6,7 @@ import { ToastProvider } from '../components/Toast'
 import { booking, card, dashboard, driver } from '../test-fixtures'
 import { Dashboard } from './Dashboard'
 
-let authState: { status: string; admin?: { display_name: string } } = { status: 'anonymous' }
+let authState: { status: string; admin?: { display_name: string }; employee?: { must_change_password: boolean } } = { status: 'anonymous' }
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ state: authState }) }))
 
 function stubApi(handler: (url: string) => Response | Promise<Response>) {
@@ -104,6 +104,27 @@ describe('Dashboard (S1)', () => {
     expect(String(api.mock.calls[0][0])).toBe('/api/public/dashboard')
   })
 
+
+  it('words the Standby hint by role: visitors contact Alvin, signed-in users use Pesan Driver, drivers get no card line', async () => {
+    const user = userEvent.setup()
+    stubApi(() => json(dashboard({ drivers: [card(1)] })))
+    const guest = renderAt()
+    expect(await screen.findByText('Hubungi Alvin lewat telegram atau Login untuk memesan.')).toBeInTheDocument()
+    guest.unmount()
+
+    authState = { status: 'employee', employee: { must_change_password: false } }
+    const employee = renderAt()
+    await user.click(await screen.findByRole('button', { name: /Bisa dipesan lewat menu Pesan Driver\./ }))
+    expect(await screen.findByText('Driver bisa dipesan lewat menu Pesan Driver.')).toBeInTheDocument()
+    expect(screen.queryByText(/Hubungi Alvin/)).not.toBeInTheDocument()
+    employee.unmount()
+
+    authState = { status: 'driver' }
+    renderAt()
+    await user.click(await screen.findByRole('button', { name: /Driver 1/ }))
+    expect(await screen.findByText('Driver bisa dipesan.')).toBeInTheDocument()
+    expect(screen.queryByText(/lewat menu Pesan Driver|Hubungi Alvin/)).not.toBeInTheDocument()
+  })
 
   it('shows the error panel on first-load failure and recovers via Coba lagi', async () => {
     const user = userEvent.setup()

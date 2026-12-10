@@ -7,11 +7,12 @@ import { StatusBadge } from './StatusBadge'
 interface Props {
   card: DriverCardData
   today: string
+  standbyText?: string
   onOpen: (card: DriverCardData, trigger: HTMLElement) => void
 }
 
 // Kartu dibagi garis pemisah: identitas driver, keadaan dan pesanan, lalu jadwal berikutnya dan jumlah perjalanan hari ini.
-export function DriverCard({ card, today, onOpen }: Props) {
+export function DriverCard({ card, today, standbyText, onOpen }: Props) {
   const { driver, next } = card
   return (
     <li className="driver-card-item">
@@ -28,7 +29,7 @@ export function DriverCard({ card, today, onOpen }: Props) {
             <span className="driver-card__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</span>
           </span>
         </span>
-        <LiveBody card={card} />
+        <LiveBody card={card} standbyText={standbyText} />
         <span className="driver-card__foot">
           {card.state === 'cuti' ? (
             <span className="driver-card__line driver-card__line--muted">Tidak bisa dipesan selama Cuti</span>
@@ -48,7 +49,7 @@ export function DriverCard({ card, today, onOpen }: Props) {
   )
 }
 
-function LiveBody({ card }: { card: DriverCardData }) {
+function LiveBody({ card, standbyText }: { card: DriverCardData; standbyText?: string }) {
   const { state, current, running_count } = card
   const more = (running_count ?? 0) - 1
   return (
@@ -72,9 +73,7 @@ function LiveBody({ card }: { card: DriverCardData }) {
           {more > 0 && <span className="driver-card__line">+{more} pesanan berjalan lainnya</span>}
         </span>
       )}
-      {state === 'standby' && (
-        <span className="driver-card__line">Hubungi Alvin lewat telegram atau Login untuk memesan.</span>
-      )}
+      {state === 'standby' && standbyText && <span className="driver-card__line">{standbyText}</span>}
       {state === 'cuti' && <span className="driver-card__line">Sedang Cuti</span>}
     </span>
   )

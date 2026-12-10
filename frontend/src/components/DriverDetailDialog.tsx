@@ -9,13 +9,14 @@ import { Popup } from './Popup'
 interface Props {
   card: DriverCardData
   onClose: () => void
+  standbyText: string
   // Alamat pengalihan Chat Driver; hanya ada bila login. Nomor tidak pernah sampai ke browser.
   chatHref?: string
 }
 
 // Detail Driver, juga dipakai untuk klik batang di Jadwal Hari Ini (ARD bagian 17, butir 22).
 // Isinya dari `trips` kartu, jadi tidak ada permintaan sendiri dan tidak hilang sampai hari berganti.
-export function DriverDetailDialog({ card, onClose, chatHref }: Props) {
+export function DriverDetailDialog({ card, onClose, standbyText, chatHref }: Props) {
   const { driver, state } = card
   const trips = card.trips ?? []
   return (
@@ -36,7 +37,7 @@ export function DriverDetailDialog({ card, onClose, chatHref }: Props) {
             <p>
               {state === 'cuti'
                 ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
-                : 'Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.'}
+                : standbyText}
             </p>
           </div>
         ) : (
