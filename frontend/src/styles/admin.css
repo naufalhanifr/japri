@@ -812,6 +812,13 @@
   gap: var(--jp-space-6);
 }
 
+/* HP: kartu filter ke daftar 16 px seperti Figma 376. */
+@media (max-width: 639px) {
+  .tabs__panel {
+    gap: var(--jp-space-4);
+  }
+}
+
 /* Paginasi bernomor. */
 .pager__buttons {
   flex-wrap: wrap;

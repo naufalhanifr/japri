@@ -733,12 +733,18 @@ button.driver-card:hover {
     border-radius: var(--jp-radius-card) var(--jp-radius-card) 0 0;
   }
 
-  /* Tetap berdampingan dengan tombol ukuran S (DS 05: 40/13/12); wrap-reverse menaruh Primer (terakhir di DOM) di atas bila tidak muat (JAPRI-188). */
-  .detail__actions {
+  /* Grup tombol dialog dan halaman (dua tombol atau lebih; tombol tunggal halaman tetap) tetap berdampingan dengan tombol ukuran S (DS 05: 40/13/12); wrap-reverse menaruh Primer (terakhir di DOM) di atas bila tidak muat (JAPRI-188). */
+  .detail__actions,
+  .page__actions,
+  .filter-card__actions,
+  .telegram-card__actions {
     flex-wrap: wrap-reverse;
   }
 
-  .detail__actions .btn {
+  .detail__actions .btn,
+  .page__actions:has(> :nth-child(2)) .btn,
+  .filter-card__actions:has(> :nth-child(2)) .btn,
+  .telegram-card__actions:has(> :nth-child(2)) .btn {
     min-height: var(--jp-size-control);
     padding: 0 var(--jp-space-3);
     font-size: 13px;
@@ -768,7 +774,7 @@ button.driver-card:hover {
 .filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--jp-space-4) var(--jp-space-3);
+  gap: var(--jp-space-3);
   align-items: start;
 }
 
@@ -843,7 +849,7 @@ button.driver-card:hover {
   flex-direction: row;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--jp-space-4) var(--jp-space-8);
+  gap: var(--jp-space-3) var(--jp-space-8);
 }
 
 .filter-card > .filters {
