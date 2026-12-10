@@ -729,7 +729,7 @@ export function NoActiveDriver({ employee = false }: { employee?: boolean }) {
     <section className="panel booking-form" aria-labelledby="no-driver-title">
       <h2 className="panel__title">Pesanan Baru</h2>
       <div className="state-panel state-panel--center state-panel--flat">
-        <span className="state-panel__icon"><Icon name="car" size={20} /></span>
+        <span className="state-panel__icon"><Icon name="car" size={24} /></span>
         <h3 id="no-driver-title" className="state-panel__title">Belum Ada Driver Aktif</h3>
         {employee ? (
           <p className="state-panel__body">Belum ada driver yang bisa dipesan. Hubungi admin bila perlu kendaraan.</p>

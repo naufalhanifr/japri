@@ -30,6 +30,23 @@
   color: var(--jp-ink);
 }
 
+/* Tampilan kosong form Pesan Driver (Figma 257:315): ikon garis abu tanpa latar, isi maks 300 px, jarak judul panel 16. */
+.booking-form > .state-panel--flat {
+  margin-top: var(--jp-space-1);
+  padding: var(--jp-space-6);
+}
+
+.booking-form .state-panel__icon {
+  width: 48px;
+  height: 48px;
+  background: none;
+  color: var(--jp-ink2);
+}
+
+.booking-form .state-panel__body {
+  max-width: 300px;
+}
+
 .state-panel__icon--danger {
   background: var(--jp-danger-tint);
   color: var(--jp-danger);
