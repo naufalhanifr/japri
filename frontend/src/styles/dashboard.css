@@ -774,15 +774,9 @@ button.driver-card:hover {
   align-items: start;
 }
 
-/* Figma "Pilihan dan tanggal": label ke kotak 6 px, kotak 40 px di desktop. */
+/* Figma "Pilihan dan tanggal": label ke kotak 6 px. */
 .filters .field {
   gap: 6px;
-}
-
-@media (min-width: 640px) {
-  .filters .field__input {
-    min-height: var(--jp-size-control);
-  }
 }
 
 @media (min-width: 640px) {

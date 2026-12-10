@@ -5,7 +5,8 @@
   justify-content: center;
   gap: var(--jp-space-2);
   min-height: var(--jp-size-control-mobile);
-  padding: 0 var(--jp-space-4);
+  /* Garis tepi 1 px dihitung ke dalam padding 16 px, seperti stroke dalam di Figma. */
+  padding: 0 calc(var(--jp-space-4) - 1px);
   border: 1px solid transparent;
   border-radius: var(--jp-radius-control);
   font-weight: var(--jp-weight-medium);
@@ -374,6 +375,13 @@
   border: 1px solid var(--jp-line-strong);
   border-radius: var(--jp-radius-control);
   background: var(--jp-card);
+}
+
+/* Figma "Pilihan dan tanggal": kotak 40 px di desktop, 44 px di HP. */
+@media (min-width: 640px) {
+  .field__input {
+    min-height: var(--jp-size-control);
+  }
 }
 
 /* Isian yang tidak bisa diubah (PRD 18 T1): abu-abu dan tidak ada kursor teks. */
