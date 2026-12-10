@@ -56,7 +56,7 @@ class OutboxNotifier:
         everyone = (to_group and kind in _GROUP_KINDS) or (row["creator_role"] == "employee" and (
             (to_group and kind in _EMPLOYEE_KINDS) or copy_admins))
         if everyone:
-            self._copy_to_admins(conn, kind, text, driver_id, booking_id, now)
+            self._copy_to_admins(conn, kind, text, driver_id, booking_id, now, creator=row["created_by_admin_id"])
         elif to_group and kind in _CREATOR_KINDS and row["creator_role"] == "admin":
             self._copy_to_admins(conn, kind, text, driver_id, booking_id, now, only=row["created_by_admin_id"])
         return {"status": status, "error_code": error_code}
@@ -75,11 +75,13 @@ class OutboxNotifier:
         return messages.change_lines(previous, row, names)
 
     @staticmethod
-    def _copy_to_admins(conn, kind, text, driver_id, booking_id, now, only=None):
-        """Tanpa penerima tidak ada baris dan booking tetap berhasil; kegagalan kirim tampil di daftar pesan."""
+    def _copy_to_admins(conn, kind, text, driver_id, booking_id, now, only=None, creator=None):
+        """Tanpa penerima tidak ada baris dan booking tetap berhasil; kegagalan kirim tampil di daftar pesan.
+        Siaran R2 melewati admin yang mematikan notifikasi (PRD 25), kecuali admin pemesan booking itu."""
         recipients = conn.execute(
             "SELECT id, telegram_chat_id FROM admin WHERE (? IS NULL OR id = ?) AND role = 'admin' AND is_active = 1 "
-            "AND telegram_chat_id IS NOT NULL ORDER BY id", (only, only)).fetchall()
+            "AND telegram_chat_id IS NOT NULL AND (? IS NOT NULL OR notify_employee_bookings = 1 OR id IS ?) ORDER BY id",
+            (only, only, only, creator)).fetchall()
         for admin in recipients:
             conn.execute(
                 "INSERT INTO telegram_message (driver_id, booking_id, kind, to_group, chat_id, text, status, created_at, "
