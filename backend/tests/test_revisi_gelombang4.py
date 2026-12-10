@@ -247,7 +247,7 @@ def test_migrasi_0020_hanya_menambah_dan_turun_dijaga(tmp_path):
     conn = connect(str(tmp_path / "m.db"))
     migrate.up(conn, target=19)
     conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('a@example.test', 'h', 'A', 'x')")
-    assert migrate.up(conn) == [20] and migrate.down(conn) == [20] and migrate.up(conn) == [20]
+    assert migrate.up(conn, target=20) == [20] and migrate.down(conn) == [20] and migrate.up(conn, target=20) == [20]
     conn.execute("UPDATE admin SET contact_telegram = 'alvin_grab'")
     with pytest.raises(Exception, match="down_ditolak_link_telegram"):
         migrate.down(conn)

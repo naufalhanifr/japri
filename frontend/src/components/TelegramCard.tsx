@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { ApiError } from '../api/client'
-import { createTelegramLinkCode, fetchAdminTelegram, unlinkAdminTelegram } from '../api/account'
+import { createTelegramLinkCode, fetchAdminTelegram, unlinkAdminTelegram, updateAdminTelegramNotify } from '../api/account'
 import { useResource } from '../hooks/useResource'
 import { formatClock, formatLongDate, wibParts } from '../lib/date'
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { StatusBadge } from './StatusBadge'
+import { Switch } from './Switch'
 import { useToast } from './Toast'
 
 type Code = { code: string; deep_link: string; expires_at: string }
@@ -20,6 +21,9 @@ export function TelegramCard() {
   const [error, setError] = useState<string | null>(null)
   const [confirmUnlink, setConfirmUnlink] = useState(false)
   const [now] = useState(() => Date.now())
+  const [notify, setNotify] = useState<boolean | null>(null)
+  const [saving, setSaving] = useState<boolean | null>(null)
+  const [notifyFailed, setNotifyFailed] = useState<boolean | null>(null)
 
   const run = async (task: () => Promise<unknown>, failed: string) => {
     setBusy(true)
@@ -40,8 +44,21 @@ export function TelegramCard() {
     if (await run(unlinkAdminTelegram, 'Tautan belum bisa diputuskan. Coba lagi.')) {
       setConfirmUnlink(false)
       setCode(null)
+      setNotify(null)
       status.reload()
       toast('Tautan Telegram Diputuskan')
+    }
+  }
+
+  const saveNotify = async (next: boolean) => {
+    setSaving(next)
+    setNotifyFailed(null)
+    try {
+      setNotify((await updateAdminTelegramNotify(next)).notify_employee_bookings)
+    } catch {
+      setNotifyFailed(next)
+    } finally {
+      setSaving(null)
     }
   }
 
@@ -56,6 +73,11 @@ export function TelegramCard() {
   return (
     <div className="telegram-card">
       {error && <Banner tone="danger" title="Belum Berhasil">{error}</Banner>}
+      {notifyFailed !== null && (
+        <Banner tone="danger" title="Belum Berhasil" action={<Button onClick={() => void saveNotify(notifyFailed)}>Coba Lagi</Button>}>
+          Pengaturan notifikasi belum bisa disimpan. Coba lagi.
+        </Banner>
+      )}
       <div className="telegram-card__row">
         <p>Status</p>
         <StatusBadge kind={telegram.linked ? 'terhubung' : 'belum_terhubung'} />
@@ -64,6 +86,13 @@ export function TelegramCard() {
       {telegram.linked ? (
         <>
           <p className="field__hint">Kirim /booking ke bot di chat pribadi untuk membuka form pesanan lewat tautan sekali pakai.</p>
+          <div className="telegram-card__row">
+            <div>
+              <p id="telegram-notify-label" className="field__label">Terima Notifikasi Pesanan</p>
+              <p className="field__hint" aria-live="polite">{saving !== null ? 'Menyimpan...' : 'Saat mati, Anda tidak menerima notifikasi pesanan pegawai dan aksi driver. Perintah bot tetap bisa dipakai.'}</p>
+            </div>
+            <Switch checked={saving ?? notify ?? telegram.notify_employee_bookings} disabled={saving !== null} labelId="telegram-notify-label" onChange={(next) => void saveNotify(next)} />
+          </div>
           <div className="telegram-card__actions">
             <Button className="btn--danger-line" disabled={busy} onClick={() => setConfirmUnlink(true)}>Putuskan Tautan</Button>
           </div>

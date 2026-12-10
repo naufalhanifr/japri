@@ -33,6 +33,7 @@ export async function changePassword(role: 'admin' | 'employee' | 'driver', curr
 export interface AdminTelegram {
   linked: boolean
   linked_at: string | null
+  notify_employee_bookings: boolean
   bot_username: string | null
 }
 
@@ -41,5 +42,9 @@ export const fetchAdminTelegram = (signal?: AbortSignal) => sessionRequest<Admin
 // Kode berlaku 1 jam dan sekali pakai; kode lama hangus.
 export const createTelegramLinkCode = () =>
   sessionRequest<{ code: string; deep_link: string; expires_at: string }>('/api/admin/telegram/link-code', { method: 'POST' })
+
+// Saklar notifikasi pesanan pegawai dan aksi driver ke chat pribadi admin (PRD 25).
+export const updateAdminTelegramNotify = (notify: boolean) =>
+  sessionRequest<AdminTelegram>('/api/admin/telegram/settings', { method: 'PATCH', body: { notify_employee_bookings: notify } })
 
 export const unlinkAdminTelegram = () => sessionRequest<void>('/api/admin/telegram/link', { method: 'DELETE' })

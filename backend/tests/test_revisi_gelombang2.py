@@ -130,8 +130,8 @@ def test_migration_0017_up_down_up_and_guard(tmp_path):
     assert migrate.down(conn) == [17]
     assert "booking_segment" not in [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
     assert "is_superadmin" not in [r[1] for r in conn.execute("PRAGMA table_info(admin)")]
-    assert migrate.up(conn) == [17, 18, 19, 20]
-    assert migrate.current_version(conn) == 20
+    assert migrate.up(conn) == [17, 18, 19, 20, 21]
+    assert migrate.current_version(conn) == 21
 
 
 def test_migration_0018_menolak_turun_saat_jam_selesai_kosong_tersimpan(tmp_path):

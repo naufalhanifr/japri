@@ -43,7 +43,7 @@ def bot(tclient, text, user=ADMIN_CHAT):
 def test_link_code_flow_status_unlink_and_audit(tsession, tclient, tg, conn):
     client, csrf = tsession
     assert client.get("/api/admin/telegram").json() == {
-        "linked": False, "linked_at": None, "notify_employee_bookings": False, "bot_username": BOT_USERNAME}
+        "linked": False, "linked_at": None, "notify_employee_bookings": True, "bot_username": BOT_USERNAME}
     assert client.post("/api/admin/telegram/link-code").status_code == 403
     code = client.post("/api/admin/telegram/link-code", headers=hdr(csrf)).json()
     assert code["deep_link"] == f"https://t.me/{BOT_USERNAME}?start={code['code']}"
@@ -53,8 +53,8 @@ def test_link_code_flow_status_unlink_and_audit(tsession, tclient, tg, conn):
     assert client.get("/api/admin/telegram").json()["linked"] is True
     bot(tclient, f"/start {code['code']}", user=7002)  # kode sekali pakai
     assert "tidak berlaku" in tg.to(7002)[-1]["text"]
-    on = client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"notify_employee_bookings": True})
-    assert on.json()["notify_employee_bookings"] is True
+    off = client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"notify_employee_bookings": False})
+    assert off.json()["notify_employee_bookings"] is False
     assert client.patch("/api/admin/telegram/settings", headers=hdr(csrf), json={"x": 1}).status_code == 422
     assert client.delete("/api/admin/telegram/link", headers=hdr(csrf)).status_code == 204
     assert client.get("/api/admin/telegram").json()["linked"] is False
@@ -349,6 +349,39 @@ def test_employee_booking_events_are_copied_to_every_linked_admin(setup, tclient
     assert "Maya (pegawai)" in tg.to(DRIVER_CHAT)[-1]["text"]
 
 
+def test_muted_admin_skips_r2_but_keeps_own_booking_messages_and_commands(setup, tclient, tapp, tg, conn):
+    (client, csrf), driver, division_id = setup
+    link_admin(conn)
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at, telegram_user_id, telegram_chat_id) "
+                 "VALUES ('b@example.test', 'h', 'Admin Dua', 'x', 8002, 8002)")
+    patch = lambda value: client.patch("/api/admin/telegram/settings", headers=hdr(csrf),
+                                       json={"notify_employee_bookings": value})
+    assert patch(False).json()["notify_employee_bookings"] is False
+    assert patch(False).status_code == 200  # nilai sama: tanpa audit baru
+    audits = [tuple(r) for r in conn.execute(
+        "SELECT action, before_json, after_json FROM audit_log WHERE entity_type = 'account' AND entity_id = 1")]
+    assert len(audits) == 1 and audits[0][0] == "update" and '"notify_employee_bookings": false' in audits[0][2]
+    own = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(driver["id"], division_id))
+    assert own.status_code == 201
+    bot(tclient, "/oke", user=DRIVER_CHAT)
+    flush(tapp)
+    # Admin pemesan tetap menerima pesan pesanannya sendiri, termasuk aksi driver atasnya.
+    assert [(m["chat_id"], m["kind"]) for m in messages_to_admin(conn)] == [
+        (ADMIN_CHAT, "booking_created"), (ADMIN_CHAT, "booking_confirmed"), (8002, "booking_confirmed")]
+    conn.execute("DELETE FROM telegram_message WHERE admin_id IS NOT NULL")
+    maya, token = _ready_employee(client, csrf, division_id)
+    body = booking_body(driver["id"], division_id, start_time="17:00", end_time="18:00")
+    for field in ("requester_name", "division_id", "requester_employee_id"):
+        body.pop(field)
+    assert maya.post("/api/employee/bookings", headers=token, json=body).status_code == 201
+    flush(tapp)
+    assert [m["chat_id"] for m in messages_to_admin(conn)] == [8002]  # pesanan pegawai hanya ke admin yang menyala
+    bot(tclient, "/pesan")
+    assert "/admin/telegram-login/" in str(tg.to(ADMIN_CHAT)[-1])
+    patch(True)
+    assert len(conn.execute("SELECT 1 FROM audit_log WHERE entity_type = 'account' AND entity_id = 1").fetchall()) == 2
+
+
 def test_group_created_booking_names_the_creating_admin(setup, tclient, tapp, tg, conn):
     from conftest import ADMIN_TG, group_update
 
@@ -373,7 +406,7 @@ def test_admin_telegram_migration_up_down_up_on_synthetic_db(tmp_path):
     assert migrate.down(conn) == [15]
     assert [tuple(r) for r in conn.execute("SELECT id, email FROM admin")] == before
     assert "admin_id" not in [r[1] for r in conn.execute("PRAGMA table_info(telegram_message)")]
-    assert migrate.up(conn) == [15, 16, 17, 18, 19, 20]
+    assert migrate.up(conn) == [15, 16, 17, 18, 19, 20, 21]
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
@@ -411,3 +444,17 @@ def test_every_change_gets_its_own_berubah_line_and_goes_to_group_and_admin_copy
     after = {**before, "division_id": 2, "driver_name": "D", "division_name": "Baru", "category_name": None}
     assert messages.change_lines(before, after, {"driver": "D", "division": "Lama", "category": None}) == [
         "Berubah: Divisi dari Lama jadi Baru"]
+
+
+def test_migration_0021_turns_notifications_on_for_existing_admins_and_guards_down(tmp_path):
+    conn = connect(str(tmp_path / "n.db"))
+    migrate.up(conn, target=20)
+    conn.execute("INSERT INTO admin (email, password_hash, display_name, created_at) VALUES ('a@example.test', 'h', 'A', 'x')")
+    assert conn.execute("SELECT notify_employee_bookings FROM admin").fetchone()[0] == 0
+    assert migrate.up(conn) == [21]
+    assert conn.execute("SELECT notify_employee_bookings FROM admin").fetchone()[0] == 1
+    conn.execute("UPDATE admin SET notify_employee_bookings = 0")
+    with pytest.raises(Exception, match="down_ditolak_notifikasi_admin_dimatikan"):
+        migrate.down(conn)
+    conn.execute("UPDATE admin SET notify_employee_bookings = 1")
+    assert migrate.down(conn) == [21] and migrate.up(conn) == [21]
