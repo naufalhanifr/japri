@@ -3,6 +3,7 @@ import pytest
 
 from app import bookings, messages
 from app.audit import Actor
+from app.telegram import TelegramError
 from app.errors import AppError
 from app.notifier import NullNotifier
 from conftest import DRIVER_CHAT, booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
@@ -163,3 +164,32 @@ def test_tolak_dan_cancel_tanpa_balasan_mengabaikan_pesanan_lewat(setup, tclient
     assert tg.sent[-1]["text"] == messages.TOLAK_NONE and _status(conn, booking) == "pending"
     post_update(tclient, message_update("/cancel tidak bisa"))
     assert tg.sent[-1]["text"] == messages.CANCEL_NONE and _status(conn, booking) == "pending"
+
+
+@pytest.mark.parametrize("code", ["network", "server_error"])
+def test_outbox_mengulang_galat_sementara_maksimal_3_kali(setup, tapp, tg, clock, conn, code):
+    from conftest import DRIVER_CHAT, flush
+    _confirmed(setup)
+    tg.fail[DRIVER_CHAT] = TelegramError(code)
+    for expected in (1, 2):
+        flush(tapp)
+        row = conn.execute("SELECT status, attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
+        assert (row["status"], row["attempts"]) == ("pending", expected)
+        flush(tapp)  # masih dalam jeda: tidak dicoba lagi
+        assert conn.execute("SELECT attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()[0] == expected
+        clock.advance(seconds=61)
+    flush(tapp)
+    row = conn.execute("SELECT status, attempts, error_code, sent_at FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
+    assert (row["status"], row["attempts"], row["error_code"], row["sent_at"]) == ("failed", 3, code, None)
+
+
+def test_outbox_berhasil_pada_percobaan_ulang(setup, tapp, tg, clock, conn):
+    from conftest import DRIVER_CHAT, flush
+    _confirmed(setup)
+    tg.fail[DRIVER_CHAT] = TelegramError("network")
+    flush(tapp)
+    tg.fail.clear()
+    clock.advance(seconds=61)
+    flush(tapp)
+    row = conn.execute("SELECT status, attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
+    assert (row["status"], row["attempts"]) == ("sent", 2)
