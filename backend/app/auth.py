@@ -400,12 +400,13 @@ def set_superadmin(conn, email, value=True):
             raise ValueError("Akun admin tidak ditemukan.")
 
 
-def _blocked_seconds(conn, column, value, now, settings):
+def _blocked_seconds(conn, identifier, ip, now, settings):
+    """Kunci per pasangan (identifier, IP): akun lain dari IP yang sama tidak ikut terkunci (JAPRI-202)."""
     since = to_db(now - timedelta(minutes=settings.login_window_minutes))
     rows = conn.execute(
-        f"SELECT attempted_at FROM login_attempt WHERE {column} = ? AND success = 0 AND attempted_at > ? "
+        "SELECT attempted_at FROM login_attempt WHERE email_norm = ? AND ip = ? AND success = 0 AND attempted_at > ? "
         "ORDER BY attempted_at DESC LIMIT ?",
-        (value, since, settings.login_max_failures),
+        (identifier, ip, since, settings.login_max_failures),
     ).fetchall()
     if len(rows) < settings.login_max_failures:
         return 0
@@ -446,15 +447,7 @@ def open_session(conn, settings, admin_id, ip, user_agent, now, ttl=None):
 def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
     identifier = identifier.strip().lower()
     purge_expired(conn, now, settings)
-    retry_after = _blocked_seconds(conn, "ip", ip, now, settings)
-    # Kunci per identifier hanya berlaku untuk IP yang pernah gagal untuk identifier itu, agar pihak luar
-    # tidak bisa mengunci admin yang login dari IP bersih (SEC-1).
-    since = to_db(now - timedelta(minutes=settings.login_window_minutes))
-    if conn.execute(
-        "SELECT 1 FROM login_attempt WHERE email_norm = ? AND ip = ? AND success = 0 AND attempted_at > ?",
-        (identifier, ip, since),
-    ).fetchone():
-        retry_after = max(retry_after, _blocked_seconds(conn, "email_norm", identifier, now, settings))
+    retry_after = _blocked_seconds(conn, identifier, ip, now, settings)
     if retry_after:
         log.info("login diblokir sementara ip=%s", ip)
         raise AppError(

@@ -53,6 +53,8 @@ def test_lockout_after_limit_without_revealing_email(client, admin_id, settings)
         assert login(client, password="salah-salah-salah").status_code == 401
     blocked_known = login(client, password="salah-salah-salah")
     blocked_correct = login(client)
+    for _ in range(settings.login_max_failures):
+        login(client, email="tidak.ada@example.test")
     blocked_unknown = login(client, email="tidak.ada@example.test")
     for r in (blocked_known, blocked_correct, blocked_unknown):
         assert r.status_code == 429
@@ -62,26 +64,18 @@ def test_lockout_after_limit_without_revealing_email(client, admin_id, settings)
     assert "email" not in blocked_known.json()["error"]["message"].lower()
 
 
-def test_lockout_per_email_blocks_failing_ips_but_not_clean_ip(client, admin_id, settings):
-    for i in range(settings.login_max_failures):
-        login(client, password="salah-salah-salah", ip=f"10.0.0.{i + 1}")
+def test_lockout_per_pasangan_identifier_dan_ip(client, admin_id, settings):
+    for _ in range(settings.login_max_failures):
+        login(client, password="salah-salah-salah", ip="10.0.0.1")
     assert login(client, ip="10.0.0.1").status_code == 429
-    assert login(client, email="lain@example.test", ip="10.0.0.1").status_code == 401
-    assert login(client, ip="10.9.9.9").status_code == 200
+    assert login(client, ip="10.9.9.9").status_code == 200  # IP lain tidak terkunci
+    assert login(client, email="lain@example.test", ip="10.0.0.1").status_code == 401  # akun lain di IP sama tidak terkunci
 
 
-def test_clean_ip_wrong_password_once_then_locked_by_email(client, admin_id, settings):
-    for i in range(settings.login_max_failures):
-        login(client, password="salah-salah-salah", ip=f"10.0.0.{i + 1}")
-    assert login(client, password="salah-salah-salah", ip="10.9.9.9").status_code == 401
-    assert login(client, ip="10.9.9.9").status_code == 429
-
-
-def test_lockout_per_ip_for_any_email(client, admin_id, settings):
-    for i in range(settings.login_max_failures):
-        login(client, email=f"user{i}@example.test", ip="10.1.1.1")
-    assert login(client, ip="10.1.1.1").status_code == 429
-    assert login(client, ip="10.2.2.2").status_code == 200
+def test_banyak_identifier_dari_satu_ip_tidak_saling_mengunci(client, admin_id, settings):
+    for i in range(settings.login_max_failures * 2):
+        assert login(client, email=f"user{i}@example.test", ip="10.1.1.1").status_code == 401
+    assert login(client, ip="10.1.1.1").status_code == 200
 
 
 def test_lockout_expires_and_blocked_attempts_do_not_extend_it(client, admin_id, settings, clock):
