@@ -618,7 +618,7 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
     with transaction(conn):
         row = _get_visible(conn, booking_id)
         if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
-            raise AppError(403, "forbidden", "Pesanan bukan milik Anda.")
+            raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "cancelled":
             raise AppError(409, "booking_cancelled", "Pesanan yang dibatalkan tidak bisa diubah.")
         if row["status"] == "completed":
@@ -739,7 +739,7 @@ def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=
     with transaction(conn):
         row = _get(conn, booking_id)
         if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
-            raise AppError(403, "forbidden", "Pesanan bukan milik Anda.")
+            raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if by_driver and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "completed":
@@ -781,7 +781,7 @@ def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None, owner
     with transaction(conn):
         row = _get(conn, booking_id)
         if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
-            raise AppError(403, "forbidden", "Pesanan bukan milik Anda.")
+            raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "active" and row["start_at"] > to_db(now):
