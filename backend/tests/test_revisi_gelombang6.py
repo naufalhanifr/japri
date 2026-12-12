@@ -205,3 +205,14 @@ def test_pesan_selesai_memakai_jam_selesai_sebenarnya(setup, tclient, tapp, tg, 
     flush(tapp)
     text = [m["text"] for m in tg.to(DRIVER_CHAT) if "Pesanan Selesai" in m["text"]][-1]
     assert "Jam: 10:00 - 10:15" in text
+
+
+def test_kartu_dashboard_memuat_bookable_tanpa_membocorkan_tautan(setup, tclient, conn):
+    (client, csrf), driver, _ = setup
+    other = make_driver((client, csrf), name="Dedi", command_alias="dedi")  # belum tertaut
+    cards = {c["driver"]["id"]: c for c in tclient.get("/api/public/dashboard").json()["drivers"]}
+    assert cards[driver["id"]]["bookable"] is True and cards[other["id"]]["bookable"] is False
+    assert "linked" not in str(cards[other["id"]])
+    conn.execute("UPDATE driver SET is_on_leave = 1 WHERE id = ?", (driver["id"],))
+    cards = {c["driver"]["id"]: c for c in tclient.get("/api/public/dashboard", params={"date": "2026-11-24"}).json()["drivers"]}
+    assert cards[driver["id"]]["bookable"] is False
