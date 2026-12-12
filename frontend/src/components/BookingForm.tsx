@@ -173,6 +173,8 @@ export function BookingForm({
     todayHours !== null && formatClock(new Date().toISOString()) >= todayHours.end
   if (fullDayClosed && values.schedule_type === 'full_day') setValues((c) => ({ ...c, schedule_type: 'per_jam' }))
 
+  // Penolakan server yang pesannya siap tampil (FR-43).
+  const [rejected, setRejected] = useState<string | null>(null)
   const [weekly, setWeekly] = useState<ReturnType<typeof weeklyRejection>>(null)
   // U21: nama driver pada penolakan jadwal bentrok.
   const [clash, setClash] = useState<string | null>(null)
@@ -376,6 +378,9 @@ export function BookingForm({
       } else if (error instanceof ApiError && error.code === 'booking_cancelled') {
         setCancelledElsewhere(true)
         onConflict?.()
+      } else if (error instanceof ApiError && error.code === 'driver_change_running') {
+        setRejected(error.message)
+        onConflict?.()
       } else if (fieldError) {
         setErrors(fieldError)
         focusFirst(fieldError)
@@ -424,12 +429,14 @@ export function BookingForm({
   const previews = (booking ? [{ key: 'ubah', v: values }] : days.map((v) => ({ key: v.start_date, v })))
     .filter(({ v }) => scheduleComplete(v) && v.destination.trim() && v.requester_name.trim())
     .map(({ key, v }) => ({ key, lines: previewOf(v) }))
+  // FR-43: driver pesanan Sedang Jalan tidak bisa diganti; server tetap menolak dengan driver_change_running.
+  const driverLocked = booking?.status === 'berjalan'
   // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
   const driverOptions: SelectOption[] = drivers.map((d) => ({
     value: String(d.id),
     label: d.name,
     detail: d.vehicle_type,
-    disabled: !d.linked && d.id !== booking?.driver.id,
+    disabled: (!d.linked && d.id !== booking?.driver.id) || (driverLocked && d.id !== booking?.driver.id),
     badge: d.linked ? undefined : <span className="field__hint">Belum terhubung</span>,
   }))
   // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
@@ -469,7 +476,7 @@ export function BookingForm({
       <>
         <Field label="Driver" htmlFor={fid('driver_id')}>
           <SelectField {...custom('driver_id')} value={v.driver_id} options={driverOptions} placeholder="Pilih Driver"
-            footer="Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram." onChange={put('driver_id')} />
+            footer={driverLocked ? 'Driver pesanan yang sedang berjalan tidak bisa diganti.' : 'Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram.'} onChange={put('driver_id')} />
           {err('driver_id')}
         </Field>
 
@@ -666,6 +673,12 @@ export function BookingForm({
         <ConfirmDialog title="Pesanan Ditolak" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setWeekly(null)}>
           <p>Driver {weekly.driver} sudah punya pesanan kategori "{weekly.category}" pada {formatLongDate(weekly.date)}. Kategori yang sama tidak bisa dipesan di hari lain pada minggu kerja itu.</p>
           <p>{booking ? 'Perubahan tidak disimpan.' : 'Tidak ada pesanan yang dibuat.'} Pilih driver, kategori, atau tanggal lain.</p>
+        </ConfirmDialog>
+      )}
+      {rejected && (
+        <ConfirmDialog title="Perubahan Ditolak" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setRejected(null)}>
+          <p>{rejected}</p>
+          <p>Perubahan tidak disimpan.</p>
         </ConfirmDialog>
       )}
       {clash && (

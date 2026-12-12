@@ -475,6 +475,22 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     expect(within(dialog).queryByText(/Coba lagi/)).not.toBeInTheDocument()
     expect(schedules(calls)).toBe(before + 1)
   })
+
+  it('locks the driver of a running booking and shows the server rejection in a pop up (FR-43)', async () => {
+    const today = adminBooking(9, { status: 'berjalan', start_at: '2026-12-06T08:00:00+07:00', end_at: '2026-12-06T18:00:00+07:00', division_id: 1 })
+    const dedi = adminDriver(5, { name: 'Dedi' })
+    const calls = stubApi({ drivers: [adminDriver(1, { name: 'Budi Santoso' }), dedi], bookings: () => page([today]), update: conflict('driver_change_running') })
+    renderList()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah pesanan Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Driver' }))
+    expect(await screen.findByRole('option', { name: /Dedi/ })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{Escape}')
+    await typeLocation('Bandara Halim', dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
+    expect(await screen.findByRole('dialog', { name: 'Perubahan Ditolak' })).toHaveTextContent('driver_change_running')
+    expect(calls.patches).toHaveLength(1)
+  })
 })
 
 describe('Ubah pesanan dan bentrok (S6)', () => {
