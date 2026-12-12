@@ -161,9 +161,9 @@ def test_messages_sent_in_order_per_driver(setup, tapp, tg):
     flush(tapp)
     assert "Konfirmasi Pesanan" in tg.sent[0]["text"]
     changed = tg.to(DRIVER_CHAT)[-1]["text"]
-    assert changed.startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>\n---\nDriver:")
-    assert "\nBerubah: Tujuan dari Bandara Halim jadi X\n---\nPembuat:" in changed
-    assert changed.endswith("Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak.")
+    assert changed.startswith("<b>Pesanan Diubah</b>\n---\nDriver:")  # JAPRI-204: bukan perubahan jadwal
+    assert changed.endswith("\nBerubah: Tujuan dari Bandara Halim jadi X\n---\nPembuat: Admin Uji (admin)")
+    assert "/oke" not in changed
 
 
 def test_message_log_filters_and_paginates(setup, tapp, tg, conn):

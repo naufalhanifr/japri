@@ -6,7 +6,7 @@ from app.audit import Actor
 from app.telegram import TelegramError
 from app.errors import AppError
 from app.notifier import NullNotifier
-from conftest import DRIVER_CHAT, booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
+from conftest import DRIVER_CHAT, GROUP_ID, booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
 from test_admin_bot import ADMIN_CHAT, bot, link_admin, setup  # noqa: F401
 from test_telegram_group import grp  # noqa: F401
 
@@ -216,3 +216,34 @@ def test_kartu_dashboard_memuat_bookable_tanpa_membocorkan_tautan(setup, tclient
     conn.execute("UPDATE driver SET is_on_leave = 1 WHERE id = ?", (driver["id"],))
     cards = {c["driver"]["id"]: c for c in tclient.get("/api/public/dashboard", params={"date": "2026-11-24"}).json()["drivers"]}
     assert cards[driver["id"]]["bookable"] is False
+
+
+def test_ubah_catatan_kirim_pesanan_diubah_dan_tidak_membuat_pesan_lama_basi(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), _, _ = setup
+    booking = _confirmed(setup)
+    flush(tapp)
+    ask = tg.to(DRIVER_CHAT)[-1]["message_id"]
+    clock.advance(minutes=1)
+    r = client.patch(f"/api/admin/bookings/{booking}", json={"notes": "bawa berkas", "destination": "Kantor"}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["booking"]["status"] == "menunggu_konfirmasi"
+    flush(tapp)
+    private = tg.to(DRIVER_CHAT)[-1]["text"]
+    assert private.startswith("<b>Pesanan Diubah</b>") and "/oke" not in private and "Mohon Konfirmasi" not in private
+    assert [m["text"] for m in tg.to(GROUP_ID) if "Diubah" in m["text"]][-1].startswith("<b>Pesanan Diubah</b>")
+    post_update(tclient, message_update("/oke", reply_to=ask))  # penawaran jadwal lama masih berlaku
+    assert _status(conn, booking) == "active"
+
+
+def test_ubah_jam_pesanan_menunggu_membuat_penawaran_lama_basi(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), _, _ = setup
+    booking = _confirmed(setup)
+    flush(tapp)
+    ask = tg.to(DRIVER_CHAT)[-1]["message_id"]
+    clock.advance(minutes=1)
+    client.patch(f"/api/admin/bookings/{booking}", json={"start_time": "15:00"}, headers=hdr(csrf))
+    flush(tapp)
+    assert tg.to(DRIVER_CHAT)[-1]["text"].startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>")
+    post_update(tclient, message_update("/oke", reply_to=ask))
+    assert tg.sent[-1]["text"] == messages.OKE_STALE and _status(conn, booking) == "pending"

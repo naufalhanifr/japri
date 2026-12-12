@@ -407,12 +407,19 @@ def _replied_booking(ctx, msg, chat_id, driver):
 
 
 def _stale_reply(ctx, msg, chat_id, booking):
-    """Balasan ke pesan yang dikirim sebelum pesanan terakhir diubah (JAPRI-201): jadwalnya bukan yang ditawarkan sekarang."""
+    """Balasan ke pesan yang mendahului penawaran jadwal terbaru (JAPRI-201). Penawaran = Konfirmasi Pesanan dan
+    Jadwal Diubah; pengingat dan Pesanan Diubah mengulang atau tidak menyentuh jadwal, jadi tidak menggantikannya."""
     replied = _obj(msg.get("reply_to_message")).get("message_id")
     row = ctx.conn.execute(
-        "SELECT created_at FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL AND chat_id = ? "
+        "SELECT id FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL AND chat_id = ? "
         "AND telegram_message_id = ? AND booking_id = ? ORDER BY id DESC LIMIT 1", (chat_id, replied, booking["id"])).fetchone()
-    return row is not None and row["created_at"] < booking["updated_at"]
+    if row is None:
+        return False
+    offer = ctx.conn.execute(
+        "SELECT MAX(id) FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL AND chat_id = ? AND booking_id = ? "
+        "AND status != 'skipped' AND (text LIKE '<b>Konfirmasi Pesanan%' OR text LIKE '<b>Jadwal Diubah%')",
+        (chat_id, booking["id"])).fetchone()[0]
+    return offer is not None and row["id"] < offer
 
 
 def _oke(ctx, msg, chat_id, driver):

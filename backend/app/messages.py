@@ -142,6 +142,15 @@ def _reason(booking):
     return [f"Alasan: {escape(booking['cancel_reason'])}"] if booking["cancel_reason"] else []
 
 
+UPDATED_TITLE = "Pesanan Diubah"
+RECONFIRM_TITLE = "Jadwal Diubah, Mohon Konfirmasi"
+
+
+def schedule_changed(changed):
+    """Perubahan tanggal atau jam ada di `changed` sebagai baris "Berubah: Jadwal ..."; yang lain bukan perubahan jadwal."""
+    return any(line.startswith("Berubah: Jadwal ") for line in changed)
+
+
 def private_text(kind, booking, changed=()):
     """`changed`: baris "Berubah: ..." dari change_lines."""
     """Pesan ke chat pribadi driver (T2 sampai T5b). Tanpa nomor telepon driver."""
@@ -155,8 +164,10 @@ def private_text(kind, booking, changed=()):
         return _booking_notice("Pesanan Selesai", booking)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
+    if not schedule_changed(changed):
+        return _booking_notice(UPDATED_TITLE, booking, changed)  # JAPRI-204: tanpa permintaan /oke
     if booking["status"] == "pending":
-        return _booking_notice("Jadwal Diubah, Mohon Konfirmasi", booking, changed, ask=True)
+        return _booking_notice(RECONFIRM_TITLE, booking, changed, ask=True)
     return _booking_notice("Jadwal Diubah", booking, changed)
 
 
@@ -205,7 +216,7 @@ def group_text(kind, booking, changed=()):
     if kind in ("booking_completed_by_admin", "booking_completed_by_driver"):
         return _booking_notice("Pesanan Selesai", booking)
     if kind == "booking_updated":
-        return _booking_notice("Jadwal Diubah", booking, changed)
+        return _booking_notice("Jadwal Diubah" if schedule_changed(changed) else UPDATED_TITLE, booking, changed)
     if kind == "booking_confirmed":
         return _booking_notice("Jadwal Diterima", booking)
     if kind in ("booking_cancelled", "booking_cancelled_by_driver"):
