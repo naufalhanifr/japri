@@ -193,3 +193,15 @@ def test_outbox_berhasil_pada_percobaan_ulang(setup, tapp, tg, clock, conn):
     flush(tapp)
     row = conn.execute("SELECT status, attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
     assert (row["status"], row["attempts"]) == ("sent", 2)
+
+
+def test_pesan_selesai_memakai_jam_selesai_sebenarnya(setup, tclient, tapp, tg, clock, conn):
+    from conftest import DRIVER_CHAT, flush
+    (client, csrf), _, _ = setup
+    booking = _confirmed(setup, start_time="10:00", end_time="16:00")
+    post_update(tclient, message_update("/oke"))
+    clock.advance(minutes=15)  # 10:15 WIB
+    assert client.post(f"/api/admin/bookings/{booking}/complete", headers=hdr(csrf)).status_code == 200
+    flush(tapp)
+    text = [m["text"] for m in tg.to(DRIVER_CHAT) if "Pesanan Selesai" in m["text"]][-1]
+    assert "Jam: 10:00 - 10:15" in text

@@ -67,6 +67,13 @@ FORMAT_HINT = (
 )
 
 
+def _end_of(booking):
+    """Selesai berakhir di completed_at (aturan yang sama dengan timeline, JAPRI-199), bukan jam rencana."""
+    if booking["status"] == "completed" and booking["completed_at"]:
+        return max(from_db(booking["completed_at"]), from_db(booking["start_at"])).astimezone(WIB)
+    return from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
+
+
 def _clock(end):
     return "24:00" if (end.hour, end.minute) == (0, 0) else f"{end:%H:%M}"
 
@@ -78,7 +85,7 @@ def _last(end):
 
 def when(booking):
     start = from_db(booking["start_at"]).astimezone(WIB)
-    end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
+    end = _end_of(booking)
     full = booking["schedule_type"] == "full_day"
     if end is None:
         return f"{_DAYS[start.weekday()]}, {start.day} {_MONTHS[start.month - 1]} · {start:%H:%M} sampai selesai"
@@ -95,7 +102,7 @@ def when(booking):
 def _booking_notice(title, booking, extra=(), ask=False, hint=None):
     """Format pesan pesanan (ARD 27 K4). `extra`: baris tambahan seperti Alasan, sebelum garis kedua."""
     start = from_db(booking["start_at"]).astimezone(WIB)
-    end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
+    end = _end_of(booking)
     hours = f"{start:%H:%M} - {_clock(end)}" if end else f"{start:%H:%M} - selesai"
     role = "pegawai" if booking["creator_role"] == "employee" else "admin"
     def day(dt):
@@ -241,7 +248,7 @@ def done_text(booking):
 
 def button_label(booking):
     start = from_db(booking["start_at"]).astimezone(WIB)
-    end = from_db(booking["end_at"]).astimezone(WIB) if booking["end_at"] else None
+    end = _end_of(booking)
     if end is None:
         return f"{start:%H:%M} sampai selesai · {booking['destination']} · {booking['requester_name']}"[:60]
     day = "" if start.date() == _last(end).date() else f"{start.day} {_MONTHS[start.month - 1]} "
