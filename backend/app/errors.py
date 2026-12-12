@@ -51,7 +51,13 @@ async def _unhandled(request: Request, exc: Exception):
     return error_response(500, "internal_error", "Terjadi kesalahan di server.")
 
 
+async def _id_too_large(request: Request, exc: OverflowError):
+    # Id di luar 64 bit gagal saat di-bind ke SQLite; tidak mungkin ada, jadi sama dengan tidak ditemukan.
+    return error_response(404, "not_found", "Data tidak ditemukan.")
+
+
 def install_error_handlers(app):
+    app.add_exception_handler(OverflowError, _id_too_large)
     app.add_exception_handler(AppError, _app_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
