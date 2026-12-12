@@ -42,6 +42,7 @@ interface Clipped {
 interface Span { start_at: string; end_at: string | null }
 
 const DAY_MINUTES = 24 * 60
+const MIN_BAR_MINUTES = 15
 
 // R6: batang berhenti di selesai sebenarnya; booking berjalan yang lewat jadwal memanjang sampai sekarang.
 const barEnd = (booking: PublicBooking, nowIso: string | null) =>
@@ -72,9 +73,10 @@ function clipSpan(booking: PublicBooking, span: Span, date: string, dayInfo: Tim
   const clippedStart = start.date < date
   const clippedEnd = end === null || end.date > date
   const from = clippedStart ? 0 : start.minutes
-  const to = clippedEnd ? DAY_MINUTES : end!.minutes
-  if (to <= from && !clippedStart && !clippedEnd) return null
-  return { booking, from, to, clippedStart, clippedEnd, dayInfo, segment }
+  const ended = clippedEnd ? DAY_MINUTES : end!.minutes
+  // Pesanan Selesai di menit yang sama dengan mulainya tetap punya batang selebar MIN_BAR_MINUTES, supaya bisa dilihat dan difokus.
+  const to = ended > from ? ended : Math.min(from + MIN_BAR_MINUTES, DAY_MINUTES)
+  return { booking, from: to > from ? from : to - MIN_BAR_MINUTES, to, clippedStart, clippedEnd, dayInfo, segment }
 }
 
 function clipBooking(booking: PublicBooking, date: string, nowIso: string | null): Clipped[] {

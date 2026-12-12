@@ -24,6 +24,16 @@ describe('layoutTimeline', () => {
     expect(late.leftPct + late.widthPct).toBeCloseTo(100)
   })
 
+  it('keeps a bar for a Selesai booking finished in the minute it started (JAPRI-203 R1)', () => {
+    const done = booking({ id: 1, status: 'selesai', start_at: at(9, 30), end_at: at(10), completed_at: at(9, 30) })
+    const lanes = layoutTimeline(item(done), DAY, null).rows[0].lanes
+    expect(lanes).toHaveLength(1)
+    expect(lanes[0][0].widthPct).toBeCloseTo((15 / 60 / 23) * 100)
+    const lateDay = booking({ id: 2, status: 'selesai', start_at: at(23, 59), end_at: at(23, 59), completed_at: at(23, 59) })
+    const edge = layoutTimeline(item(lateDay), DAY, null).rows[0].lanes[0][0]
+    expect(edge.leftPct + edge.widthPct).toBeCloseTo(100)
+  })
+
   it('omits a booking entirely outside the window', () => {
     const layout = layoutTimeline(item(booking({ id: 1, start_at: at(0, 10), end_at: at(0, 50) })), DAY, null)
     expect(layout.rows[0].lanes).toHaveLength(0)
