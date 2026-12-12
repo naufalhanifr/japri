@@ -73,7 +73,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
         }}
         onTouchMove={(event) => {
           const start = pinch.current
-          if (start && event.touches.length === 2) setZoom(clampZoom(Math.round((start.zoom * fingerGap(event)) / start.gap)))
+          if (start && event.touches.length === 2) setZoom(clampZoom(Math.round((start.zoom * fingerGap(event)) / start.gap / ZOOM_STEP) * ZOOM_STEP))
         }}
         onTouchEnd={() => { pinch.current = null }}
       >

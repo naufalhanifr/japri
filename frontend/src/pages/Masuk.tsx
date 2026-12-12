@@ -117,7 +117,7 @@ export function Masuk() {
         )}
 
         <div className="field">
-          <label className="field__label" htmlFor={ids.identifier}>NPP</label>
+          <label className="field__label" htmlFor={ids.identifier}>NPP atau Email</label>
           <input
             ref={identifierRef}
             id={ids.identifier}

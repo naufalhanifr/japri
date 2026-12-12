@@ -8,7 +8,7 @@ import { AdminBookings } from './AdminBookings'
 import { Riwayat } from './Riwayat'
 
 // Ubah, Batalkan, dan Tandai Selesai ada di halaman Pesanan; Pesan Driver hanya formulir (PRD 19 U15).
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ state: { status: 'admin' } }) }))
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ state: { status: 'admin', admin: { display_name: 'Alvin' } } }) }))
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const fail = () => json({ error: { code: 'internal_error', message: 'x', details: null } }, 500)
@@ -368,12 +368,39 @@ describe('Ubah pesanan (S6)', () => {
     expect(within(dialog).getByLabelText('Jam Mulai')).toHaveValue('13:00')
 
     await typeLocation('Bandara Halim', dialog)
-    expect(within(dialog).getByText('Jadwal diubah')).toBeInTheDocument()
-    expect(within(dialog).getByText('Berubah: Tujuan')).toBeInTheDocument()
+    expect(within(dialog).getByText('Jadwal Diubah')).toBeInTheDocument()
+    expect(within(dialog).getByText('Berubah: Tujuan dari Bandara Soekarno-Hatta jadi Bandara Halim')).toBeInTheDocument()
+    expect(within(dialog).getByText(/^Pembuat: .+ \(admin\)$/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Balas \/oke/)).not.toBeInTheDocument()
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(calls.patches).toEqual([{ path: '/api/admin/bookings/5', body: { destination: 'Bandara Halim' } }])
+  })
+
+  it('asks /oke again in the preview when the time of a Terjadwal booking changes (FR-43)', async () => {
+    stubApi({ drivers: [budi], bookings: () => page([{ ...sari, status: 'terjadwal' }]) })
+    renderList()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah pesanan Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
+    await within(dialog).findByRole('textbox', { name: 'Lokasi Tujuan' })
+    expect(within(dialog).queryByText(/Balas \/oke/)).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByLabelText('Jam Mulai'))
+    await userEvent.click(await screen.findByRole('option', { name: '14:00' }))
+    expect(within(dialog).getByText('Jadwal Diubah, Mohon Konfirmasi')).toBeInTheDocument()
+    expect(within(dialog).getByText('Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak.')).toBeInTheDocument()
+  })
+
+  it('does not ask the running-driver question for the booking that makes the driver run (JAPRI-194 B8)', async () => {
+    const today = { ...sari, status: 'berjalan', start_at: '2026-12-06T08:00:00+07:00', end_at: '2026-12-06T18:00:00+07:00' }
+    const calls = stubApi({ drivers: [budi], running: [1], bookings: () => page([today]) })
+    renderList()
+    await userEvent.click(await screen.findByRole('button', { name: /^Ubah pesanan Budi Santoso/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Ubah Pesanan' })
+    await typeLocation('Bandara Halim', dialog)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan Perubahan' }))
+    await waitFor(() => expect(calls.patches).toHaveLength(1))
+    expect(screen.queryByText(/Driver sedang dalam perjalanan/)).not.toBeInTheDocument()
   })
 
   it('keeps a driver who went on leave in the form of an existing booking', async () => {

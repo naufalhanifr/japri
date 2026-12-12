@@ -8,6 +8,7 @@ import { BookingActionDialogs, type PendingAction } from '../components/BookingA
 import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { BookingForm, NoActiveDriver, type BookingDriver, type SelfRequester } from '../components/BookingForm'
 import { Banner } from '../components/Banner'
+import type { IconName } from '../components/Icon'
 import { IconButton } from '../components/IconButton'
 import { Button } from '../components/Button'
 import { DateField, Field, SelectField } from '../components/Fields'
@@ -18,7 +19,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { bookingActions, bookingRow, listWithStatus, savedToast } from '../lib/bookings'
+import { ACTION_LABELS, bookingActions, type BookingAction, bookingRow, listWithStatus, savedToast } from '../lib/bookings'
 import { todayWib, formatShortDate } from '../lib/date'
 import { defaultWindow, HISTORY_STATUS_LABEL, HISTORY_STATUS_OPTIONS } from '../lib/historyQuery'
 import type { SortState } from '../lib/sort'
@@ -37,6 +38,8 @@ const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time
 interface EmployeeDriver { id: number; name: string; phone: string; vehicle_type: string; vehicle_plate: string; linked: boolean }
 
 // Halaman pegawai hanya untuk pegawai yang sudah mengganti sandi sementara.
+const ACTION_ICONS: Record<BookingAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check' }
+
 export function EmployeeBookings({ history = false }: { history?: boolean }) {
   const { state } = useAuth()
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true" />
@@ -165,7 +168,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
               </thead>
               <tbody>
                 {bookings.state.data.items.map((booking, index) => {
-                  const actions = bookingActions(booking).filter((a) => a !== 'complete')
+                  const actions = bookingActions(booking)
                   const row = bookingRow(booking)
                   const category = categoryName(booking.category_id)
                   return (
@@ -181,7 +184,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
                         <span className="booking-table__actions">
                           <IconButton icon="eye" label={`Detail pesanan ${booking.driver.name} ${row.label}`} onClick={() => setDetail(booking)} />
                           {actions.map((action) => (
-                          <IconButton key={action} icon={action === 'edit' ? 'edit' : 'close'} tone={action === 'cancel' ? 'danger' : 'default'} label={`${action === 'edit' ? 'Ubah' : 'Batalkan'} pesanan ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
+                          <IconButton key={action} icon={ACTION_ICONS[action]} tone={action === 'cancel' ? 'danger' : 'default'} label={`${ACTION_LABELS[action]} pesanan ${booking.driver.name}`} onClick={() => setPending({ action, booking })} />
                           ))}
                         </span>
                       </td>
@@ -193,7 +196,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
           </div>
           <Pagination page={bookings.state.data.page} pageSize={bookings.state.data.page_size} total={bookings.state.data.total} itemsOnPage={bookings.state.data.items.length} noun="pesanan" label="Halaman pesanan" onPage={setPage} />
           {detail && (
-            <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} actions={bookingActions(detail).filter((a) => a !== 'complete')}
+            <BookingDetailDialog booking={detail} chatHref={`/api/employee/drivers/${detail.driver.id}/chat`} actions={bookingActions(detail)}
               onAction={(action) => { setDetail(null); setPending({ action, booking: detail }) }} onClose={() => setDetail(null)} />
           )}
         </section>
