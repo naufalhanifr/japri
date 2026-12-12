@@ -92,7 +92,7 @@ export function BookingStatusDialog({
           Pesanan ini sedang berjalan. Driver akan menerima pesan pembatalan sekarang.
         </Banner>
       )}
-      {!cancel && <p>Driver menerima pesan bahwa pesanan ditandai selesai oleh admin.</p>}
+      {!cancel && <p>Driver menerima pesan bahwa pesanan ditandai selesai.</p>}
     </ConfirmDialog>
   )
 }

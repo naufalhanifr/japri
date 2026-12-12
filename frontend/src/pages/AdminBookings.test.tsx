@@ -447,7 +447,7 @@ describe('Batalkan dan Tandai selesai (S7)', () => {
     renderList()
     await userEvent.click(await screen.findByRole('button', { name: /^Tandai Selesai pesanan/ }))
     const dialog = screen.getByRole('dialog', { name: 'Tandai Selesai?' })
-    expect(within(dialog).getByText('Driver menerima pesan bahwa pesanan ditandai selesai oleh admin.')).toBeInTheDocument()
+    expect(within(dialog).getByText('Driver menerima pesan bahwa pesanan ditandai selesai.')).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tandai Selesai' }))
     await waitFor(() => expect(calls.posts).toEqual(['/api/admin/bookings/6/complete']))
   })

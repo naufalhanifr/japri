@@ -73,10 +73,10 @@ export function bookingStatusNote(booking: AdminBooking, now: number, today: str
   return null
 }
 
-// "Dibatalkan oleh Driver" dengan alasannya, atau oleh admin. Alasan hanya ada di API admin (FR-23).
+// "Dibatalkan oleh driver" dengan alasannya; pembatalan admin atau pegawai tidak menyebut pelaku. Alasan hanya ada di API admin (FR-23).
 export function cancelNote(booking: AdminBooking): { by: string; reason: string | null } | null {
   if (booking.status !== 'dibatalkan') return null
-  return { by: `Dibatalkan oleh ${booking.cancelled_by === 'driver' ? 'driver' : 'admin'}`, reason: booking.cancel_reason }
+  return { by: booking.cancelled_by === 'driver' ? 'Dibatalkan oleh driver' : 'Dibatalkan', reason: booking.cancel_reason }
 }
 
 const KIND_LABELS: Record<string, string> = {

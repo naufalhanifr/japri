@@ -52,8 +52,8 @@ describe('cancelNote', () => {
   it('names who cancelled and keeps the driver reason', () => {
     expect(cancelNote(b({ status: 'berjalan' }))).toBeNull()
     expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: 'driver', cancel_reason: 'Mobil di bengkel' }))).toEqual({ by: 'Dibatalkan oleh driver', reason: 'Mobil di bengkel' })
-    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: 'admin', cancel_reason: null }))).toEqual({ by: 'Dibatalkan oleh admin', reason: null })
-    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: null }))?.by).toBe('Dibatalkan oleh admin')
+    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: 'admin', cancel_reason: null }))).toEqual({ by: 'Dibatalkan', reason: null })
+    expect(cancelNote(b({ status: 'dibatalkan', cancelled_by: null }))?.by).toBe('Dibatalkan')
   })
 })
 
