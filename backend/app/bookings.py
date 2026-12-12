@@ -928,11 +928,6 @@ def _get_history(conn, booking_id):
     return row
 
 
-def history_update(conn, actor, now, booking_id, changes):
-    """PRD 19 U13: pesanan Selesai atau Dibatalkan tidak bisa diubah. Admin hanya melihat dan menghapusnya."""
-    raise AppError(409, "booking_closed", "Pesanan Selesai atau Dibatalkan tidak bisa diubah.")
-
-
 def history_delete(conn, actor, now, booking_id):
     with transaction(conn):
         before = _snapshot(_get_history(conn, booking_id))

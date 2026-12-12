@@ -208,7 +208,7 @@ def test_riwayat_menerima_day_slots_dan_tolak_ubah_pesanan_tertutup(setup, conn)
 
     longer = client.patch(f"/api/admin/history/{booking_id}", headers=hdr(csrf), json={
         "end_date": "2026-11-03", "day_slots": slots("2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03")})
-    assert longer.status_code == 409 and longer.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
+    assert longer.status_code == 405  # PRD 19 U13
     assert conn.execute("SELECT COUNT(*) FROM booking_segment WHERE booking_id = ?", (booking_id,)).fetchone()[0] == 3
 
 

@@ -148,7 +148,7 @@ def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn)
 
     changed = client.patch(f"/api/admin/history/{booking}", headers=h,
                            json={"status": "dibatalkan", "cancel_reason": "salah catat"})
-    assert changed.status_code == 409 and changed.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
+    assert changed.status_code == 405  # PRD 19 U13: riwayat tidak bisa diubah, route PATCH dihapus
     assert client.delete(f"/api/admin/history/{booking}", headers=h).status_code == 204
     assert client.get(f"/api/admin/bookings/{booking}").status_code == 404
     assert client.delete(f"/api/admin/history/{booking}", headers=h).status_code == 404
@@ -176,7 +176,7 @@ def patch(setup, booking_id, **changes):
 def test_history_patch_ditolak_untuk_pesanan_tertutup(setup, conn):
     made = past(setup)
     r = patch(setup, made["id"], cancel_reason="tidak boleh", destination="Baru")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
+    assert r.status_code == 405  # PRD 19 U13
     assert conn.execute("SELECT destination FROM booking WHERE id = ?", (made["id"],)).fetchone()[0] == made["destination"]
 
 
