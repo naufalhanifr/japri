@@ -135,3 +135,31 @@ def test_dashboard_memuat_nama_kontak_grab_dan_pembuat_memuat_peran(setup, tclie
     assert client.get(f"/api/admin/bookings/{booking}").json()["created_by"]["role"] == "admin"
     conn.execute("UPDATE admin SET is_grab_contact = 0")
     assert tclient.get("/api/public/dashboard", params={"date": "2026-11-24"}).json()["grab_contact"] is None
+
+
+def test_oke_lewat_balasan_pesan_lama_setelah_jadwal_diubah_ditolak(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), driver, _ = setup
+    booking = _confirmed(setup)
+    flush(tapp)
+    old = tg.to(DRIVER_CHAT)[-1]["message_id"]
+    post_update(tclient, message_update("/oke", reply_to=old))
+    assert _status(conn, booking) == "active"
+    clock.advance(minutes=1)
+    client.patch(f"/api/admin/bookings/{booking}", json={"start_time": "15:00"}, headers=hdr(csrf))
+    flush(tapp)
+    assert _status(conn, booking) == "pending"
+    post_update(tclient, message_update("/oke", reply_to=old))
+    assert tg.sent[-1]["text"] == messages.OKE_STALE and _status(conn, booking) == "pending"
+    new = [m for m in tg.to(DRIVER_CHAT) if "Mohon Konfirmasi" in m["text"]][-1]["message_id"]
+    post_update(tclient, message_update("/oke", reply_to=new))
+    assert _status(conn, booking) == "active"
+
+
+def test_tolak_dan_cancel_tanpa_balasan_mengabaikan_pesanan_lewat(setup, tclient, tg, clock, conn):
+    booking = _confirmed(setup)
+    clock.advance(hours=7)
+    post_update(tclient, message_update("/tolak tidak bisa"))
+    assert tg.sent[-1]["text"] == messages.TOLAK_NONE and _status(conn, booking) == "pending"
+    post_update(tclient, message_update("/cancel tidak bisa"))
+    assert tg.sent[-1]["text"] == messages.CANCEL_NONE and _status(conn, booking) == "pending"
