@@ -476,7 +476,7 @@ export function BookingForm({
       <>
         <Field label="Driver" htmlFor={fid('driver_id')}>
           <SelectField {...custom('driver_id')} value={v.driver_id} options={driverOptions} placeholder="Pilih Driver"
-            footer={driverLocked ? 'Driver pesanan yang sedang berjalan tidak bisa diganti.' : 'Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram.'} onChange={put('driver_id')} />
+            footer={driverLocked ? 'Driver tidak bisa diganti selama pesanan Sedang Jalan.' : 'Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram.'} onChange={put('driver_id')} />
           {err('driver_id')}
         </Field>
 
