@@ -9,7 +9,9 @@ export function initials(name: string): string {
 
 export const OPEN_END_PUBLIC = 'selesai'
 
-export function bookingTimeLabel(booking: Pick<PublicBooking, 'start_at' | 'end_at'>, withDate = false): string {
+// Pesanan Selesai menampilkan jam selesai sebenarnya (completed_at), sama dengan batang jadwal (lib/timeline.ts). end_at tetap jam rencana.
+export function bookingTimeLabel(plan: Pick<PublicBooking, 'start_at' | 'end_at'> & { status?: string; completed_at?: string | null }, withDate = false): string {
+  const booking = { start_at: plan.start_at, end_at: plan.status === 'selesai' && plan.completed_at ? plan.completed_at : plan.end_at }
   const start = wibParts(booking.start_at)
   if (booking.end_at === null) {
     const clock = `${formatClock(booking.start_at)} - ${OPEN_END_PUBLIC}`

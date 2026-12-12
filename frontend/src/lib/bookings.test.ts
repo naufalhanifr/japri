@@ -6,6 +6,12 @@ const b = (overrides: Partial<AdminBooking>) => ({ start_at: '2026-11-23T08:00:0
 const m = (overrides: Partial<TelegramMessage>) =>
   ({ kind: 'booking_created', status: 'sent', error_code: null, to_group: false, driver: { id: 1, name: 'Budi' }, booking: { id: 1, destination: 'Bandara', start_at: '' }, ...overrides }) as TelegramMessage
 
+describe('messageTitle completed', () => {
+  it('is neutral about who marked it done (JAPRI-199)', () => {
+    expect(messageSummary(m({ kind: 'booking_completed_by_admin', booking: null }))).toBe('Ditandai selesai')
+  })
+})
+
 describe('bookingActions', () => {
   it('follows S5', () => {
     expect(bookingActions(b({ status: 'dibatalkan' }))).toEqual([])
@@ -20,6 +26,12 @@ describe('bookingTimeRange', () => {
   it('shows dates only for multi-day bookings', () => {
     expect(bookingTimeRange(b({}))).toBe('08:00 - 09:30')
     expect(bookingTimeRange(b({ start_at: '2026-11-22T08:00:00+07:00', end_at: '2026-11-24T17:00:00+07:00' }))).toBe('22 Nov 08:00 - 24 Nov 17:00')
+  })
+  it('shows the actual finish for a Selesai booking, the plan otherwise (JAPRI-199)', () => {
+    const done = { status: 'selesai' as const, completed_at: '2026-11-23T08:45:00+07:00' }
+    expect(bookingTimeRange(b(done))).toBe('08:00 - 08:45')
+    expect(bookingTimeRange(b({ ...done, end_at: null }))).toBe('08:00 - 08:45')
+    expect(bookingTimeRange(b({ status: 'berjalan', completed_at: null }))).toBe('08:00 - 09:30')
   })
   it('says the end is unknown when there is none', () => {
     expect(bookingTimeRange(b({ end_at: null }))).toBe('08:00 - selesai')
