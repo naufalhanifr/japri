@@ -127,7 +127,7 @@ def view(row, now):
         "overdue": overdue,
         "source": row["source"],
         "ack_at": _iso(row["ack_at"]),
-        "created_by": {"id": row["created_by_admin_id"], "name": row["admin_name"]},
+        "created_by": {"id": row["created_by_admin_id"], "name": row["admin_name"], "role": row["creator_role"]},
         "created_at": to_wib_iso(row["created_at"]),
         "updated_at": to_wib_iso(row["updated_at"]),
         "completed_at": _iso(row["completed_at"]),
@@ -669,9 +669,16 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             elif location_name:
                 after["destination"] = before["destination"]
             driver_changed = after["driver_id"] != before["driver_id"]
+            if driver_changed and row["status"] == "active" and row["start_at"] <= to_db(now):
+                raise AppError(409, "driver_change_running",
+                               "Driver pesanan yang sedang berjalan tidak bisa diganti. Selesaikan atau batalkan pesanan ini, lalu buat pesanan baru.")
+            # FR-43: ubah tanggal atau jam pesanan Terkonfirmasi (belum mulai) juga minta /oke ulang.
+            rescheduled = row["status"] == "active" and row["start_at"] > to_db(now) and (
+                seg_changed or any(after[k] != before[k] for k in ("start_at", "end_at")))
             if driver_changed:
                 _require_bookable_driver(conn, after["driver_id"])
-                # Driver baru harus menerima sendiri (default Q3): booking kembali menunggu konfirmasi.
+            if driver_changed or rescheduled:
+                # Driver baru atau jadwal baru harus diterima sendiri (default Q3): booking kembali menunggu konfirmasi.
                 after["status"], after["ack_at"] = "pending", None
             # Hanya bila pemanggil menggeser mulai; menghitung ulang jam Full day booking lama tidak dianggap pemindahan.
             if after["start_at"] != before["start_at"] and (

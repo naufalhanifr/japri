@@ -80,6 +80,10 @@ class Timeline(BaseModel):
     items: list[TimelineItem]
 
 
+class GrabContact(BaseModel):
+    display_name: str
+
+
 class Dashboard(BaseModel):
     generated_at: str
     range: DashboardRange
@@ -87,6 +91,7 @@ class Dashboard(BaseModel):
     drivers: list[DriverCard]
     timeline: Timeline
     recent_history: list[PublicBooking]
+    grab_contact: Optional[GrabContact] = Field(description="Nama admin kontak Grab Bisnis (hanya nama), null bila belum diatur.")
 
 
 class BookingPage(BaseModel):

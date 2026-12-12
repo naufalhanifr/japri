@@ -4,7 +4,7 @@ pemakaian ulang view admin, jadi kolom baru (mis. phone) tidak bisa ikut keluar 
 import threading
 from datetime import timedelta
 
-from . import bookings
+from . import auth, bookings
 from .bookings import check_date
 from .errors import AppError
 from .timeutil import from_db, to_db, to_wib_iso, wib_date, wib_day_range_utc
@@ -249,6 +249,7 @@ def dashboard(conn, now, day_from, day_to):
             ],
         },
         "recent_history": [_booking(r, now) for r in recent_rows],
+        "grab_contact": ({"display_name": contact["display_name"]} if (contact := auth.grab_contact(conn)) else None),
     }
 
 

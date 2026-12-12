@@ -420,10 +420,10 @@ def test_edit_updates_audits_and_hooks(session, conn, driver, division_id, notif
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Kantor Pusat", "end_time": "17:00", "notes": "x"}, headers=hdr(csrf))
     assert r.status_code == 200
     got = r.json()["booking"]
-    assert (got["destination"], got["end_at"], got["status"]) == ("Kantor Pusat", "2026-11-23T17:00:00+07:00", "terjadwal")
+    assert (got["destination"], got["end_at"], got["status"]) == ("Kantor Pusat", "2026-11-23T17:00:00+07:00", "menunggu_konfirmasi")  # FR-43
     rows = audit_rows(conn)
     assert [x["action"] for x in rows] == ["create", "update"]
-    assert json.loads(rows[1]["changed_fields"]) == ["destination", "end_at", "notes"]
+    assert json.loads(rows[1]["changed_fields"]) == ["ack_at", "destination", "end_at", "notes", "status"]
     assert json.loads(rows[1]["before_json"])["destination"] == "Bandara Halim"
     assert notifier.kinds == ["booking_updated", "booking_updated"]  # pribadi dan grup (ARD 32 M4)
     cleared = client.patch(f"/api/admin/bookings/{b['id']}", json={"notes": ""}, headers=hdr(csrf)).json()["booking"]

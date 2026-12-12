@@ -45,6 +45,17 @@
             "title": "Generated At",
             "type": "string"
           },
+          "grab_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrabContact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nama admin kontak Grab Bisnis (hanya nama), null bila belum diatur."
+          },
           "range": {
             "$ref": "#/components/schemas/DashboardRange"
           },
@@ -68,7 +79,8 @@
           "summary",
           "drivers",
           "timeline",
-          "recent_history"
+          "recent_history",
+          "grab_contact"
         ],
         "title": "Dashboard",
         "type": "object"
@@ -290,6 +302,19 @@
           "items"
         ],
         "title": "DriverOptions",
+        "type": "object"
+      },
+      "GrabContact": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "GrabContact",
         "type": "object"
       },
       "OpenBookings": {

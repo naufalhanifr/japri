@@ -5,7 +5,7 @@ from app import bookings, messages
 from app.audit import Actor
 from app.errors import AppError
 from app.notifier import NullNotifier
-from conftest import booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
+from conftest import DRIVER_CHAT, booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
 from test_admin_bot import ADMIN_CHAT, bot, link_admin, setup  # noqa: F401
 from test_telegram_group import grp  # noqa: F401
 
@@ -86,3 +86,52 @@ def test_tanggal_grup_tanpa_tahun_yang_sudah_lewat_dibaca_tahun_depan(grp, tclie
     post_update(tclient, group_update("/budi Bandara Halim; 5 Jan 14:00-16:00; Maya; Operasional"))
     start = conn.execute("SELECT start_at FROM booking").fetchone()[0]
     assert start == "2027-01-05T07:00:00Z"
+
+
+def _confirmed(setup, **kw):
+    (client, csrf), driver, division_id = setup
+    r = client.post("/api/admin/bookings", headers=hdr(csrf), json=booking_body(driver["id"], division_id, **kw))
+    booking = r.json()["booking"]["id"]
+    return booking
+
+
+def test_ubah_jam_pesanan_terkonfirmasi_minta_oke_ulang(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), driver, _ = setup
+    booking = _confirmed(setup)
+    post_update(tclient, message_update("/oke"))
+    assert _status(conn, booking) == "active"
+    url = f"/api/admin/bookings/{booking}"
+    assert client.patch(url, json={"notes": "baru"}, headers=hdr(csrf)).status_code == 200
+    assert _status(conn, booking) == "active"  # catatan tidak mengubah status
+    flush(tapp)
+    r = client.patch(url, json={"start_time": "15:00"}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["booking"]["status"] == "menunggu_konfirmasi"
+    assert conn.execute("SELECT ack_at FROM booking WHERE id = ?", (booking,)).fetchone()[0] is None
+    flush(tapp)
+    private = tg.to(DRIVER_CHAT)[-1]["text"]
+    assert "Mohon Konfirmasi" in private and "/oke" in private
+    clock.advance(minutes=5)
+    flush(tapp)
+    assert "Pengingat" in tg.to(DRIVER_CHAT)[-1]["text"]
+
+
+def test_ganti_driver_pesanan_sedang_jalan_ditolak(setup, clock, conn):
+    (client, csrf), driver, division_id = setup
+    booking = _confirmed(setup, start_time="10:00", end_time="12:00")
+    conn.execute("UPDATE booking SET status = 'active' WHERE id = ?", (booking,))
+    other = make_driver((client, csrf), name="Cici", command_alias="cici")
+    r = client.patch(f"/api/admin/bookings/{booking}", json={"driver_id": other["id"]}, headers=hdr(csrf))
+    assert r.status_code == 409 and r.json()["error"]["code"] == "driver_change_running"
+    assert client.patch(f"/api/admin/bookings/{booking}", json={"end_time": "13:00"}, headers=hdr(csrf)).json()["booking"]["status"] == "berjalan"
+
+
+def test_dashboard_memuat_nama_kontak_grab_dan_pembuat_memuat_peran(setup, tclient, conn):
+    (client, csrf), driver, _ = setup
+    conn.execute("UPDATE admin SET is_grab_contact = 1, contact_telegram = 'abc' WHERE id = 1")
+    name = conn.execute("SELECT display_name FROM admin WHERE id = 1").fetchone()[0]
+    assert tclient.get("/api/public/dashboard").json()["grab_contact"] == {"display_name": name}
+    booking = _confirmed(setup)
+    assert client.get(f"/api/admin/bookings/{booking}").json()["created_by"]["role"] == "admin"
+    conn.execute("UPDATE admin SET is_grab_contact = 0")
+    assert tclient.get("/api/public/dashboard", params={"date": "2026-11-24"}).json()["grab_contact"] is None
