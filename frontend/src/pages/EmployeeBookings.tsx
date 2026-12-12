@@ -17,6 +17,7 @@ import { Truncate } from '../components/Truncate'
 import { Pagination } from '../components/Pagination'
 import { StatusBadge } from '../components/StatusBadge'
 import { useToast } from '../components/Toast'
+import { useRowFocus } from '../hooks/useRowFocus'
 import { useResource } from '../hooks/useResource'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ACTION_LABELS, bookingActions, type BookingAction, bookingRow, listWithStatus, savedToast } from '../lib/bookings'
@@ -119,6 +120,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
     if (rangeBad) return { items: [], page: 1, page_size: 10, total: 0 } satisfies AdminBookingsPage
     return listWithStatus((cursor, size) => employeeRequest<AdminBookingsPage>('/bookings', { signal, params: { page: String(cursor), page_size: String(size), from: window.from, to: window.to, sort: sort.key, order: sort.order } }), status, page)
   })
+  const rowFocus = useRowFocus(bookings.state.status === 'ready' ? bookings.state.data : null)
 
   const categoryName = (id?: number | null) => (categories.state.status === 'ready' ? categories.state.data.find((c) => c.id === id)?.name : undefined)
   const change = (next: { from?: string; to?: string; status?: string }) => {
@@ -156,7 +158,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
       ) : (
         <section className="panel" aria-labelledby="results-title">
           <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
-          <div className="booking-table-wrap">
+          <div className="booking-table-wrap" {...rowFocus}>
             <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
             <table className="booking-table">
               <thead>
@@ -172,7 +174,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
                   const row = bookingRow(booking)
                   const category = categoryName(booking.category_id)
                   return (
-                    <tr key={row.key}>
+                    <tr key={row.key} data-row-key={row.key}>
                       <td data-label="No" className="col-no">{index + 1}</td>
                       <td data-label="Tanggal">{formatShortDate(row.date)} {row.date.slice(0, 4)}</td>
                       <td data-label="Jam" className="booking-table__time"><Truncate text={row.time} /></td>

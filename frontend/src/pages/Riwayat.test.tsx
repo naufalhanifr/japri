@@ -156,6 +156,15 @@ describe('Riwayat Booking', () => {
     await waitFor(() => expect(bookingCalls(calls).length).toBeGreaterThan(before))
   })
 
+  it('returns focus to the Detail button when the cancelled row loses its action buttons (JAPRI-203 R3)', async () => {
+    const calls: { posts: string[] } = stubApi({ bookings: () => page([adminBooking(1, { status: calls.posts.length ? 'dibatalkan' : 'terjadwal' })]) })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: /^Batalkan pesanan Budi Santoso/ }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Batalkan Pesanan?' })).getByRole('button', { name: 'Batalkan Pesanan' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Batalkan pesanan/ })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Detail pesanan/ })).toHaveFocus())
+  })
+
   it('sorts on the server from the column header (PRD 20 V7)', async () => {
     const calls = stubApi({ bookings: () => page([adminBooking(1)]) })
     renderAt()
