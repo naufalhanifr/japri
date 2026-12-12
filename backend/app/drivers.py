@@ -12,7 +12,7 @@ _AUDIT_FIELDS = ("name", "phone", "vehicle_type", "vehicle_plate", "is_active", 
 
 _SELECT = (
     "SELECT d.*, l.linked_at, l.telegram_name, l.telegram_username, "
-    "(SELECT COUNT(*) FROM booking b WHERE b.driver_id = d.id AND b.status = 'active') AS open_bookings_count, "
+    "(SELECT COUNT(*) FROM booking b WHERE b.driver_id = d.id AND b.status IN ('pending', 'active')) AS open_bookings_count, "
     "EXISTS (SELECT 1 FROM driver_login g WHERE g.driver_id = d.id) AS has_login "
     "FROM driver d LEFT JOIN driver_telegram_link l ON l.driver_id = d.id"
 )
@@ -221,7 +221,7 @@ def update(conn, actor, now, driver_id, changes):
             if before["is_active"] and not after["is_active"]:
                 telegram_link.revoke(conn, actor, now, driver_id)
                 open_count = conn.execute(
-                    "SELECT COUNT(*) FROM booking WHERE driver_id = ? AND status = 'active'", (driver_id,)
+                    "SELECT COUNT(*) FROM booking WHERE driver_id = ? AND status IN ('pending', 'active')", (driver_id,)
                 ).fetchone()[0]
                 if open_count:
                     warnings.append("has_open_bookings")

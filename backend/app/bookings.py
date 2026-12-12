@@ -34,10 +34,10 @@ MIN_DATE = date(2000, 1, 1)
 MAX_DATE = date(2100, 12, 31)
 STATUS_LABELS = {
     "terjadwal": "Terkonfirmasi",  # PRD 18 T8: hanya label tampilan, nilai kode dan API tetap "terjadwal"
-    "berjalan": "Berjalan",
+    "berjalan": "Sedang Jalan",
     "selesai": "Selesai",
     "dibatalkan": "Dibatalkan",
-    "menunggu_konfirmasi": "Menunggu konfirmasi",
+    "menunggu_konfirmasi": "Menunggu Konfirmasi",
 }
 _AUDIT_FIELDS = (
     "driver_id", "requester_name", "requester_employee_id", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type", "start_at", "end_at",
@@ -221,7 +221,7 @@ def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam"
         windows = [(d, *work_hours(d)) for d in _each_day(start_date, end_date)]
     else:
         if start_time is not None or end_time is not None:
-            raise _invalid("time_per_day", "Pesanan lebih dari satu hari memakai jam per hari (day_slots).", "start_time")
+            raise _invalid("time_per_day", "Pesanan lebih dari satu hari memakai jam sendiri untuk tiap hari.", "start_time")
         if not day_slots:
             raise _invalid("day_slots_required", "Isi jam mulai dan selesai untuk tiap hari.", "day_slots")
         by_day = {slot["date"]: slot for slot in day_slots}

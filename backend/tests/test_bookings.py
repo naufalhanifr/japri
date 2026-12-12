@@ -38,7 +38,7 @@ def test_create_success_audit_and_hook(session, conn, admin_id, driver, division
     assert r.status_code == 201
     r = r.json()
     b = r["booking"]
-    assert (b["status"], b["status_label"], b["overdue"], b["source"]) == ("menunggu_konfirmasi", "Menunggu konfirmasi", False, "web")
+    assert (b["status"], b["status_label"], b["overdue"], b["source"]) == ("menunggu_konfirmasi", "Menunggu Konfirmasi", False, "web")
     assert b["ack_at"] is None and b["cancelled_by"] is None and b["cancel_reason"] is None
     assert (b["start_at"], b["end_at"]) == ("2026-11-23T14:00:00+07:00", "2026-11-23T16:00:00+07:00")
     assert (b["division"], b["driver"]["name"], b["created_by"]["id"], b["notes"]) == ("Operasional", "Budi Santoso", admin_id, "Bawa berkas")
@@ -392,8 +392,8 @@ def test_list_default_today_filters_labels_and_pagination(session, conn, driver,
     items = client.get("/api/admin/bookings").json()["items"]
     by_id = {i["id"]: (i["status"], i["status_label"]) for i in items}
     assert by_id == {
-        sched["id"]: ("terjadwal", "Terkonfirmasi"), run["id"]: ("berjalan", "Berjalan"), done["id"]: ("selesai", "Selesai"),
-        gone["id"]: ("dibatalkan", "Dibatalkan"), pend: ("menunggu_konfirmasi", "Menunggu konfirmasi"),
+        sched["id"]: ("terjadwal", "Terkonfirmasi"), run["id"]: ("berjalan", "Sedang Jalan"), done["id"]: ("selesai", "Selesai"),
+        gone["id"]: ("dibatalkan", "Dibatalkan"), pend: ("menunggu_konfirmasi", "Menunggu Konfirmasi"),
     }
     assert [i["start_at"] for i in items] == sorted(i["start_at"] for i in items)
     only = client.get("/api/admin/bookings", params=[("status", "berjalan"), ("status", "menunggu_konfirmasi")]).json()
