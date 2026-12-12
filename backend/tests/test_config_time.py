@@ -9,7 +9,7 @@ from app.timeutil import WIB, from_db, to_db, to_wib_iso, wib_date, wib_day_rang
 def test_settings_defaults_match_sa():
     s = Settings()
     assert (s.session_ttl_minutes, s.session_idle_minutes) == (480, 30)
-    assert (s.login_max_failures, s.login_window_minutes) == (10, 15)
+    assert (s.login_max_failures, s.login_window_minutes, s.login_ip_max_failures) == (10, 15, 100)
     assert s.cookie_secure is True and s.enable_docs is False
 
 

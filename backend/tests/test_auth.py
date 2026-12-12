@@ -78,6 +78,23 @@ def test_banyak_identifier_dari_satu_ip_tidak_saling_mengunci(client, admin_id, 
     assert login(client, ip="10.1.1.1").status_code == 200
 
 
+def test_batas_gabungan_per_ip_lintas_identifier(client, admin_id, settings):
+    for i in range(settings.login_ip_max_failures):
+        assert login(client, email=f"user{i}@example.test", ip="10.3.3.3").status_code == 401
+    blocked = login(client, ip="10.3.3.3")
+    assert blocked.status_code == 429 and blocked.json()["error"]["code"] == "too_many_attempts"
+    assert int(blocked.headers["retry-after"]) > 0
+    assert login(client, ip="10.4.4.4").status_code == 200  # IP lain tidak terpengaruh
+
+
+def test_sepuluh_gagal_satu_akun_tidak_mengunci_akun_lain_atau_ip_lain(client, admin_id, settings):
+    for _ in range(settings.login_max_failures):
+        login(client, password="salah-salah-salah", ip="10.5.5.5")
+    assert login(client, ip="10.5.5.5").status_code == 429
+    assert login(client, ip="10.6.6.6").status_code == 200
+    assert login(client, email="lain@example.test", ip="10.5.5.5").status_code == 401
+
+
 def test_lockout_expires_and_blocked_attempts_do_not_extend_it(client, admin_id, settings, clock):
     for _ in range(settings.login_max_failures):
         login(client, password="salah-salah-salah")

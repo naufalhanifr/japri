@@ -401,17 +401,21 @@ def set_superadmin(conn, email, value=True):
 
 
 def _blocked_seconds(conn, identifier, ip, now, settings):
-    """Kunci per pasangan (identifier, IP): akun lain dari IP yang sama tidak ikut terkunci (JAPRI-202)."""
+    """Terkunci bila (identifier, IP) gagal login_max_failures kali, atau IP itu gagal login_ip_max_failures kali lintas
+    identifier. Tidak ada kunci per identifier lintas IP: pihak luar tidak boleh bisa mengunci akun orang (SEC-1)."""
     since = to_db(now - timedelta(minutes=settings.login_window_minutes))
-    rows = conn.execute(
-        "SELECT attempted_at FROM login_attempt WHERE email_norm = ? AND ip = ? AND success = 0 AND attempted_at > ? "
-        "ORDER BY attempted_at DESC LIMIT ?",
-        (identifier, ip, since, settings.login_max_failures),
-    ).fetchall()
-    if len(rows) < settings.login_max_failures:
-        return 0
-    unblock_at = from_db(rows[-1]["attempted_at"]) + timedelta(minutes=settings.login_window_minutes)
-    return max(1, math.ceil((unblock_at - now).total_seconds()))
+    blocked = 0
+    for where, params, limit in (
+        ("email_norm = ? AND ip = ?", (identifier, ip), settings.login_max_failures),
+        ("ip = ?", (ip,), settings.login_ip_max_failures),
+    ):
+        rows = conn.execute(
+            f"SELECT attempted_at FROM login_attempt WHERE {where} AND success = 0 AND attempted_at > ? "
+            "ORDER BY attempted_at DESC LIMIT ?", (*params, since, limit)).fetchall()
+        if len(rows) >= limit:
+            unblock_at = from_db(rows[-1]["attempted_at"]) + timedelta(minutes=settings.login_window_minutes)
+            blocked = max(blocked, 1, math.ceil((unblock_at - now).total_seconds()))
+    return blocked
 
 
 def purge_expired(conn, now, settings):
