@@ -160,6 +160,11 @@
       },
       "DriverCard": {
         "properties": {
+          "bookable": {
+            "description": "Bisa dipesan: aktif, tertaut Telegram, dan tidak Cuti. Tidak membedakan sebabnya.",
+            "title": "Bookable",
+            "type": "boolean"
+          },
           "current": {
             "anyOf": [
               {
@@ -245,6 +250,7 @@
         "required": [
           "driver",
           "state",
+          "bookable",
           "open_bookings_count",
           "current",
           "running_count",

@@ -37,7 +37,7 @@ export function DriverDetailDialog({ card, onClose, standbyText, chatHref }: Pro
             <p>
               {state === 'cuti'
                 ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
-                : standbyText}
+                : card.bookable === false ? null : standbyText}
             </p>
           </div>
         ) : (

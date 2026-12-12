@@ -51,7 +51,7 @@ const isMultiDate = (b: AdminBooking) => b.end_at !== null && endParts(b.end_at)
 // Satu baris daftar adalah satu tanggal (PRD 20 V5). `label` membedakan baris perjalanan lintas tanggal untuk pembaca layar.
 export function bookingRow(b: AdminBooking) {
   const date = b.row_date ?? wibParts(b.start_at).date
-  const time = bookingTimeLabel(b.row_start_at ? { start_at: b.row_start_at, end_at: b.row_end_at ?? null } : b)
+  const time = bookingTimeLabel(b.row_start_at && isMultiDate(b) ? { start_at: b.row_start_at, end_at: b.row_end_at ?? null } : b)
   return { key: `${b.id}:${date}`, date, time, label: isMultiDate(b) ? `${time} ${formatShortDate(date)}` : time }
 }
 
@@ -73,10 +73,10 @@ export function bookingStatusNote(booking: AdminBooking, now: number, today: str
   return null
 }
 
-// "Dibatalkan oleh Driver" dengan alasannya, atau oleh admin. Alasan hanya ada di API admin (FR-23).
+// "Dibatalkan oleh driver" dengan alasannya; pembatalan admin atau pegawai tidak menyebut pelaku. Alasan hanya ada di API admin (FR-23).
 export function cancelNote(booking: AdminBooking): { by: string; reason: string | null } | null {
   if (booking.status !== 'dibatalkan') return null
-  return { by: `Dibatalkan oleh ${booking.cancelled_by === 'driver' ? 'driver' : 'admin'}`, reason: booking.cancel_reason }
+  return { by: booking.cancelled_by === 'driver' ? 'Dibatalkan oleh driver' : 'Dibatalkan', reason: booking.cancel_reason }
 }
 
 const KIND_LABELS: Record<string, string> = {
@@ -85,7 +85,7 @@ const KIND_LABELS: Record<string, string> = {
   booking_updated: 'Jadwal diubah',
   booking_cancelled: 'Jadwal dibatalkan',
   booking_cancelled_by_driver: 'Dibatalkan oleh driver',
-  booking_completed_by_admin: 'Ditandai selesai oleh admin',
+  booking_completed_by_admin: 'Ditandai selesai',
   booking_completed_by_driver: 'Ditandai selesai oleh driver',
 }
 

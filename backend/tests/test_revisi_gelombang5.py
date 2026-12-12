@@ -62,11 +62,11 @@ def test_pengingat_berhenti_setelah_jadwal_lewat_dan_hitungan_ulang_saat_diubah(
 
 def test_pesan_yang_sudah_diklaim_proses_lain_tidak_dikirim_ulang(setup, tclient, tapp, tg, conn, clock):
     _create(setup, tclient)
-    conn.execute("UPDATE telegram_message SET attempts = 1, sent_at = '2026-11-23T03:00:00Z'")
+    conn.execute("UPDATE telegram_message SET sent_at = '2026-11-23T03:00:00Z'")
     before = len(tg.sent)
     outbox.send_pending(conn, tapp.state.telegram, clock)
     assert len(tg.sent) == before
-    clock.advance(minutes=3)  # proses pengklaim dianggap mati: dikirim ulang sekali
+    clock.advance(minutes=2)  # proses pengklaim dianggap mati: dikirim ulang sekali
     outbox.send_pending(conn, tapp.state.telegram, clock)
     sent = len(tg.sent)
     assert sent > before

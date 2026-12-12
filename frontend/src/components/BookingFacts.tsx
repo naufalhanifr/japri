@@ -10,7 +10,7 @@ export interface Fact {
 // Urutan isi booking di kartu: Pemesan, Divisi, Jam, Tujuan, Catatan (ARD bagian 16, butir 12).
 // Detail Driver memakai Pemesan sebagai judul perjalanan, jadi `withRequester` false (ARD bagian 17, E4).
 // Catatan kosong ditulis "-".
-export function bookingFacts(booking: Pick<PublicBooking, 'requester_name' | 'division' | 'destination' | 'category_name' | 'notes' | 'start_at' | 'end_at'>, { hours, withRequester = true }: { hours?: string; withRequester?: boolean } = {}): Fact[] {
+export function bookingFacts(booking: Pick<PublicBooking, 'requester_name' | 'division' | 'destination' | 'category_name' | 'notes' | 'start_at' | 'end_at'> & { status?: string; completed_at?: string | null }, { hours, withRequester = true }: { hours?: string; withRequester?: boolean } = {}): Fact[] {
   const facts: Fact[] = [
     { key: 'requester', label: 'Pemesan', value: booking.requester_name },
     { key: 'division', label: 'Divisi', value: booking.division },

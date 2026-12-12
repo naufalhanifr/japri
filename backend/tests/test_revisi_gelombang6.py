@@ -3,9 +3,10 @@ import pytest
 
 from app import bookings, messages
 from app.audit import Actor
+from app.telegram import TelegramError
 from app.errors import AppError
 from app.notifier import NullNotifier
-from conftest import DRIVER_CHAT, booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
+from conftest import DRIVER_CHAT, GROUP_ID, booking_body, group_update, hdr, make_booking, make_driver, message_update, post_update
 from test_admin_bot import ADMIN_CHAT, bot, link_admin, setup  # noqa: F401
 from test_telegram_group import grp  # noqa: F401
 
@@ -135,3 +136,114 @@ def test_dashboard_memuat_nama_kontak_grab_dan_pembuat_memuat_peran(setup, tclie
     assert client.get(f"/api/admin/bookings/{booking}").json()["created_by"]["role"] == "admin"
     conn.execute("UPDATE admin SET is_grab_contact = 0")
     assert tclient.get("/api/public/dashboard", params={"date": "2026-11-24"}).json()["grab_contact"] is None
+
+
+def test_oke_lewat_balasan_pesan_lama_setelah_jadwal_diubah_ditolak(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), driver, _ = setup
+    booking = _confirmed(setup)
+    flush(tapp)
+    old = tg.to(DRIVER_CHAT)[-1]["message_id"]
+    post_update(tclient, message_update("/oke", reply_to=old))
+    assert _status(conn, booking) == "active"
+    clock.advance(minutes=1)
+    client.patch(f"/api/admin/bookings/{booking}", json={"start_time": "15:00"}, headers=hdr(csrf))
+    flush(tapp)
+    assert _status(conn, booking) == "pending"
+    post_update(tclient, message_update("/oke", reply_to=old))
+    assert tg.sent[-1]["text"] == messages.OKE_STALE and _status(conn, booking) == "pending"
+    new = [m for m in tg.to(DRIVER_CHAT) if "Mohon Konfirmasi" in m["text"]][-1]["message_id"]
+    post_update(tclient, message_update("/oke", reply_to=new))
+    assert _status(conn, booking) == "active"
+
+
+def test_tolak_dan_cancel_tanpa_balasan_mengabaikan_pesanan_lewat(setup, tclient, tg, clock, conn):
+    booking = _confirmed(setup)
+    clock.advance(hours=7)
+    post_update(tclient, message_update("/tolak tidak bisa"))
+    assert tg.sent[-1]["text"] == messages.TOLAK_NONE and _status(conn, booking) == "pending"
+    post_update(tclient, message_update("/cancel tidak bisa"))
+    assert tg.sent[-1]["text"] == messages.CANCEL_NONE and _status(conn, booking) == "pending"
+
+
+@pytest.mark.parametrize("code", ["network", "server_error"])
+def test_outbox_mengulang_galat_sementara_maksimal_3_kali(setup, tapp, tg, clock, conn, code):
+    from conftest import DRIVER_CHAT, flush
+    _confirmed(setup)
+    tg.fail[DRIVER_CHAT] = TelegramError(code)
+    for expected in (1, 2):
+        flush(tapp)
+        row = conn.execute("SELECT status, attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
+        assert (row["status"], row["attempts"]) == ("pending", expected)
+        flush(tapp)  # masih dalam jeda: tidak dicoba lagi
+        assert conn.execute("SELECT attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()[0] == expected
+        clock.advance(seconds=61)
+    flush(tapp)
+    row = conn.execute("SELECT status, attempts, error_code, sent_at FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
+    assert (row["status"], row["attempts"], row["error_code"], row["sent_at"]) == ("failed", 3, code, None)
+
+
+def test_outbox_berhasil_pada_percobaan_ulang(setup, tapp, tg, clock, conn):
+    from conftest import DRIVER_CHAT, flush
+    _confirmed(setup)
+    tg.fail[DRIVER_CHAT] = TelegramError("network")
+    flush(tapp)
+    tg.fail.clear()
+    clock.advance(seconds=61)
+    flush(tapp)
+    row = conn.execute("SELECT status, attempts FROM telegram_message WHERE chat_id = ?", (DRIVER_CHAT,)).fetchone()
+    assert (row["status"], row["attempts"]) == ("sent", 2)
+
+
+def test_pesan_selesai_memakai_jam_selesai_sebenarnya(setup, tclient, tapp, tg, clock, conn):
+    from conftest import DRIVER_CHAT, flush
+    (client, csrf), _, _ = setup
+    booking = _confirmed(setup, start_time="10:00", end_time="16:00")
+    post_update(tclient, message_update("/oke"))
+    clock.advance(minutes=15)  # 10:15 WIB
+    assert client.post(f"/api/admin/bookings/{booking}/complete", headers=hdr(csrf)).status_code == 200
+    flush(tapp)
+    text = [m["text"] for m in tg.to(DRIVER_CHAT) if "Pesanan Selesai" in m["text"]][-1]
+    assert "Jam: 10:00 - 10:15" in text
+
+
+def test_kartu_dashboard_memuat_bookable_tanpa_membocorkan_tautan(setup, tclient, conn):
+    (client, csrf), driver, _ = setup
+    other = make_driver((client, csrf), name="Dedi", command_alias="dedi")  # belum tertaut
+    cards = {c["driver"]["id"]: c for c in tclient.get("/api/public/dashboard").json()["drivers"]}
+    assert cards[driver["id"]]["bookable"] is True and cards[other["id"]]["bookable"] is False
+    assert "linked" not in str(cards[other["id"]])
+    conn.execute("UPDATE driver SET is_on_leave = 1 WHERE id = ?", (driver["id"],))
+    cards = {c["driver"]["id"]: c for c in tclient.get("/api/public/dashboard", params={"date": "2026-11-24"}).json()["drivers"]}
+    assert cards[driver["id"]]["bookable"] is False
+
+
+def test_ubah_catatan_kirim_pesanan_diubah_dan_tidak_membuat_pesan_lama_basi(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), _, _ = setup
+    booking = _confirmed(setup)
+    flush(tapp)
+    ask = tg.to(DRIVER_CHAT)[-1]["message_id"]
+    clock.advance(minutes=1)
+    r = client.patch(f"/api/admin/bookings/{booking}", json={"notes": "bawa berkas", "destination": "Kantor"}, headers=hdr(csrf))
+    assert r.status_code == 200 and r.json()["booking"]["status"] == "menunggu_konfirmasi"
+    flush(tapp)
+    private = tg.to(DRIVER_CHAT)[-1]["text"]
+    assert private.startswith("<b>Pesanan Diubah</b>") and "/oke" not in private and "Mohon Konfirmasi" not in private
+    assert [m["text"] for m in tg.to(GROUP_ID) if "Diubah" in m["text"]][-1].startswith("<b>Pesanan Diubah</b>")
+    post_update(tclient, message_update("/oke", reply_to=ask))  # penawaran jadwal lama masih berlaku
+    assert _status(conn, booking) == "active"
+
+
+def test_ubah_jam_pesanan_menunggu_membuat_penawaran_lama_basi(setup, tclient, tapp, tg, clock, conn):
+    from conftest import flush
+    (client, csrf), _, _ = setup
+    booking = _confirmed(setup)
+    flush(tapp)
+    ask = tg.to(DRIVER_CHAT)[-1]["message_id"]
+    clock.advance(minutes=1)
+    client.patch(f"/api/admin/bookings/{booking}", json={"start_time": "15:00"}, headers=hdr(csrf))
+    flush(tapp)
+    assert tg.to(DRIVER_CHAT)[-1]["text"].startswith("<b>Jadwal Diubah, Mohon Konfirmasi</b>")
+    post_update(tclient, message_update("/oke", reply_to=ask))
+    assert tg.sent[-1]["text"] == messages.OKE_STALE and _status(conn, booking) == "pending"

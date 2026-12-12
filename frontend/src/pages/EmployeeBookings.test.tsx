@@ -201,3 +201,33 @@ it('lets an employee mark an own running booking as done (JAPRI-194 B1)', async 
   await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Tandai Selesai' }))
   await waitFor(() => expect(fetcher.mock.calls.some(([input]) => String(input) === '/api/employee/bookings/1/complete')).toBe(true))
 })
+
+it('returns focus to the Detail button of the row after Tandai Selesai removes the trigger (JAPRI-203 R3)', async () => {
+  let done = false
+  stubApi((url, init) => {
+    if (url.pathname === '/api/employee/bookings/1/complete' && init?.method === 'POST') { done = true; return json(adminBooking(1)) }
+    return url.pathname === '/api/employee/bookings'
+      ? json({ items: [adminBooking(1, { status: done ? 'selesai' : 'berjalan', requester_employee_id: 1 })], page: 1, page_size: 10, total: 1 })
+      : null
+  })
+  renderAt('/pegawai/riwayat')
+  await userEvent.click(await screen.findByRole('button', { name: /^Tandai Selesai pesanan/ }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Tandai Selesai' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Tandai Selesai pesanan/ })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.getByRole('button', { name: /^Detail pesanan/ })).toHaveFocus())
+})
+
+it('moves focus to the table title when the list becomes empty after Tandai Selesai (JAPRI-203)', async () => {
+  let done = false
+  stubApi((url, init) => {
+    if (url.pathname === '/api/employee/bookings/1/complete' && init?.method === 'POST') { done = true; return json(adminBooking(1)) }
+    return url.pathname === '/api/employee/bookings'
+      ? json({ items: done ? [] : [adminBooking(1, { status: 'berjalan', requester_employee_id: 1 })], page: 1, page_size: 10, total: done ? 0 : 1 })
+      : null
+  })
+  renderAt('/pegawai/riwayat')
+  await userEvent.click(await screen.findByRole('button', { name: /^Tandai Selesai pesanan/ }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Tandai Selesai' }))
+  expect(await screen.findByText('Belum ada pesanan pada rentang ini.')).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Daftar Pesanan' })).toHaveFocus())
+})

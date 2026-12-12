@@ -58,6 +58,7 @@ class Settings:
     # SA 4.3: nilai awal Proposed / Needs confirmation.
     login_max_failures: int = 10
     login_window_minutes: int = 15
+    login_ip_max_failures: int = 100  # lintas semua identifier dari satu IP; menahan password spraying tanpa mengunci NAT kantor
     cookie_secure: bool = True
     trusted_proxies: tuple = ("127.0.0.1", "::1")
     enable_docs: bool = False
@@ -87,6 +88,7 @@ class Settings:
             telegram_session_days=_int(env, "TELEGRAM_SESSION_DAYS", d.telegram_session_days),
             login_max_failures=_int(env, "LOGIN_MAX_FAILURES", d.login_max_failures),
             login_window_minutes=_int(env, "LOGIN_WINDOW_MINUTES", d.login_window_minutes),
+            login_ip_max_failures=_int(env, "LOGIN_IP_MAX_FAILURES", d.login_ip_max_failures),
             cookie_secure=_bool(env, "COOKIE_SECURE", d.cookie_secure),
             trusted_proxies=tuple(p.strip() for p in proxies.split(",") if p.strip())
             if proxies is not None

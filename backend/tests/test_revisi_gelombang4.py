@@ -202,7 +202,7 @@ def test_pending_mengunci_saat_pesan_tetapi_oke_pertama_data_lama_lolos(setup, t
     bookings_status = lambda i: conn.execute("SELECT status FROM booking WHERE id = ?", (i,)).fetchone()[0]
     for booking_id, expected in ((first, "active"), (second, "pending")):
         ask = conn.execute("SELECT id FROM telegram_message WHERE booking_id = ? AND to_group = 0 AND admin_id IS NULL "
-                           "ORDER BY id LIMIT 1", (booking_id,)).fetchone()[0]
+                           "ORDER BY id DESC LIMIT 1", (booking_id,)).fetchone()[0]
         conn.execute("UPDATE telegram_message SET telegram_message_id = ?, status = 'sent' WHERE id = ?", (500 + booking_id, ask))
         assert post_update(tclient, message_update("/oke", reply_to=500 + booking_id)).status_code == 200
         assert bookings_status(booking_id) == expected

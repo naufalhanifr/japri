@@ -58,6 +58,7 @@ class DashboardSummary(BaseModel):
 class DriverCard(BaseModel):
     driver: PublicDriver
     state: Optional[Literal["sedang_jalan", "standby", "cuti"]]
+    bookable: bool = Field(description="Bisa dipesan: aktif, tertaut Telegram, dan tidak Cuti. Tidak membedakan sebabnya.")
     open_bookings_count: int
     current: Optional[PublicBooking]
     running_count: Optional[int]

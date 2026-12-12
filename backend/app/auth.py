@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 import sqlite3
 import math
@@ -400,17 +401,36 @@ def set_superadmin(conn, email, value=True):
             raise ValueError("Akun admin tidak ditemukan.")
 
 
-def _blocked_seconds(conn, column, value, now, settings):
+def lock_key(ip):
+    """Kunci lockout: IPv6 dipetakan ke prefiks /64 (satu pelanggan memegang seluruh /64, jadi alamat acak tidak
+    menghindari kunci); IPv4-mapped diperlakukan sebagai IPv4. Nilai tak dikenal dipakai apa adanya."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    if addr.version == 6 and addr.ipv4_mapped:
+        return str(addr.ipv4_mapped)
+    if addr.version == 6:
+        return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+def _blocked_seconds(conn, identifier, ip, now, settings):
+    """Terkunci bila (identifier, IP) gagal login_max_failures kali, atau IP itu gagal login_ip_max_failures kali lintas
+    identifier. Tidak ada kunci per identifier lintas IP: pihak luar tidak boleh bisa mengunci akun orang (SEC-1)."""
     since = to_db(now - timedelta(minutes=settings.login_window_minutes))
-    rows = conn.execute(
-        f"SELECT attempted_at FROM login_attempt WHERE {column} = ? AND success = 0 AND attempted_at > ? "
-        "ORDER BY attempted_at DESC LIMIT ?",
-        (value, since, settings.login_max_failures),
-    ).fetchall()
-    if len(rows) < settings.login_max_failures:
-        return 0
-    unblock_at = from_db(rows[-1]["attempted_at"]) + timedelta(minutes=settings.login_window_minutes)
-    return max(1, math.ceil((unblock_at - now).total_seconds()))
+    blocked = 0
+    for where, params, limit in (
+        ("email_norm = ? AND ip = ?", (identifier, ip), settings.login_max_failures),
+        ("ip = ?", (ip,), settings.login_ip_max_failures),
+    ):
+        rows = conn.execute(
+            f"SELECT attempted_at FROM login_attempt WHERE {where} AND success = 0 AND attempted_at > ? "
+            "ORDER BY attempted_at DESC LIMIT ?", (*params, since, limit)).fetchall()
+        if len(rows) >= limit:
+            unblock_at = from_db(rows[-1]["attempted_at"]) + timedelta(minutes=settings.login_window_minutes)
+            blocked = max(blocked, 1, math.ceil((unblock_at - now).total_seconds()))
+    return blocked
 
 
 def purge_expired(conn, now, settings):
@@ -446,15 +466,8 @@ def open_session(conn, settings, admin_id, ip, user_agent, now, ttl=None):
 def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
     identifier = identifier.strip().lower()
     purge_expired(conn, now, settings)
-    retry_after = _blocked_seconds(conn, "ip", ip, now, settings)
-    # Kunci per identifier hanya berlaku untuk IP yang pernah gagal untuk identifier itu, agar pihak luar
-    # tidak bisa mengunci admin yang login dari IP bersih (SEC-1).
-    since = to_db(now - timedelta(minutes=settings.login_window_minutes))
-    if conn.execute(
-        "SELECT 1 FROM login_attempt WHERE email_norm = ? AND ip = ? AND success = 0 AND attempted_at > ?",
-        (identifier, ip, since),
-    ).fetchone():
-        retry_after = max(retry_after, _blocked_seconds(conn, "email_norm", identifier, now, settings))
+    lock_ip = lock_key(ip)
+    retry_after = _blocked_seconds(conn, identifier, lock_ip, now, settings)
     if retry_after:
         log.info("login diblokir sementara ip=%s", ip)
         raise AppError(
@@ -489,7 +502,7 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
     if not ok:
         conn.execute(
             "INSERT INTO login_attempt (email_norm, ip, attempted_at, success) VALUES (?, ?, ?, 0)",
-            (identifier, ip, to_db(now)),
+            (identifier, lock_ip, to_db(now)),
         )
         log.info("login gagal ip=%s", ip)
         raise AppError(401, "invalid_credentials", "NPP atau email atau kata sandi salah.")
@@ -497,7 +510,7 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
     with transaction(conn):
         conn.execute(
             "INSERT INTO login_attempt (email_norm, ip, attempted_at, success) VALUES (?, ?, ?, 1)",
-            (identifier, ip, to_db(now)),
+            (identifier, lock_ip, to_db(now)),
         )
         if driver is not None:
             token, csrf = _open_driver_session(conn, settings, driver["driver_id"], now)

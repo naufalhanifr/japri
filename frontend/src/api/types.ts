@@ -40,6 +40,8 @@ export interface DriverCardData {
   // Perjalanan driver hari ini, terbaru di atas; null bila rentang tidak memuat hari ini (ARD bagian 17, E2 dan E3).
   trips: PublicBooking[] | null
   trip_total: number | null
+  // Aktif, tertaut Telegram, tidak Cuti. Dashboard publik tidak memberi alasannya.
+  bookable?: boolean
 }
 
 export interface DashboardData {

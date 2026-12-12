@@ -893,14 +893,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--jp-size-control);
-  height: var(--jp-size-control);
+  width: var(--jp-size-control-mobile);
+  height: var(--jp-size-control-mobile);
   padding: 0;
   border: 0;
   border-radius: var(--jp-radius-control);
   background: transparent;
   color: var(--jp-ink);
   cursor: pointer;
+}
+
+/* 05 §2.4: target sentuh 44 px di HP, 40 px dengan penunjuk di desktop. */
+@media (min-width: 640px) {
+  .icon-action {
+    width: var(--jp-size-control);
+    height: var(--jp-size-control);
+  }
 }
 
 .icon-action:hover:not(:disabled) {
@@ -989,8 +997,10 @@
   .booking-table td[data-label="Aksi"] { min-width: 0; overflow: visible; }
 }
 
-@media (min-width: 1440px) {
-  .booking-table:has(.col-date) th.col-aksi { width: 196px; }
+/* Empat ikon (Detail, Ubah, Batalkan, Tandai Selesai) tetap satu baris: 4 x 40 + 3 x 8 + padding sel 32. */
+@media (min-width: 1280px) {
+  .booking-table:has(.col-date) th.col-aksi { width: 224px; }
+  .booking-table:has(.col-date) td.col-aksi .booking-table__actions { flex-wrap: nowrap; }
 }
 
 /* Divisi dan Catatan di daftar pesanan driver hanya untuk HP (S26). */

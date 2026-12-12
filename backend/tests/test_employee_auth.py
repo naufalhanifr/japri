@@ -114,9 +114,9 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
     assert admin.get(f"/api/admin/bookings/{booking_id}").headers["cache-control"] == "no-store"
     assert admin.get("/api/admin/bookings").headers["cache-control"] == "no-store"
     assert bima.patch(f"/api/employee/bookings/{booking_id}", headers=hdr(bima.csrf),
-                      json={"notes": "lain"}).status_code == 403
-    assert bima.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(bima.csrf)).status_code == 403
-    assert bima.post(f"/api/employee/bookings/{booking_id}/complete", headers=hdr(bima.csrf)).status_code == 403
+                      json={"notes": "lain"}).status_code == 404
+    assert bima.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(bima.csrf)).status_code == 404
+    assert bima.post(f"/api/employee/bookings/{booking_id}/complete", headers=hdr(bima.csrf)).status_code == 404
     assert maya.patch(f"/api/employee/bookings/{booking_id}", headers=hdr(maya.csrf),
                       json={"notes": "Milik sendiri"}).status_code == 200
     assert maya.post(f"/api/employee/bookings/{booking_id}/cancel", headers=hdr(maya.csrf)).status_code == 200
@@ -133,7 +133,7 @@ def test_employee_booking_ownership_and_division_scoping(session, conn, division
     running_id = running.json()["booking"]["id"]
     conn.execute("UPDATE booking SET status = 'active', start_at = '2026-11-23T01:00:00Z', end_at = '2026-11-23T04:00:00Z' "
                  "WHERE id = ?", (running_id,))
-    assert bima.post(f"/api/employee/bookings/{running_id}/complete", headers=hdr(bima.csrf)).status_code == 403
+    assert bima.post(f"/api/employee/bookings/{running_id}/complete", headers=hdr(bima.csrf)).status_code == 404
     done = maya.post(f"/api/employee/bookings/{running_id}/complete", headers=hdr(maya.csrf))
     assert done.status_code == 200 and done.json()["status"] == "selesai"
 

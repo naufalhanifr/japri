@@ -2,7 +2,7 @@ import type { PublicBooking } from '../api/types'
 import { bookingFacts, FactText } from './BookingFacts'
 import { StatusBadge, type StatusKind } from './StatusBadge'
 
-export type Trip = Pick<PublicBooking, 'requester_name' | 'division' | 'destination' | 'category_name' | 'notes' | 'start_at' | 'end_at'> & { status: StatusKind }
+export type Trip = Pick<PublicBooking, 'requester_name' | 'division' | 'destination' | 'category_name' | 'notes' | 'start_at' | 'end_at'> & { status: StatusKind; completed_at?: string | null }
 
 // Satu perjalanan di Detail Driver dan Detail Pesanan (PRD 19 U5): pemesan dan status, lalu isinya.
 export function TripCard({ trip }: { trip: Trip }) {

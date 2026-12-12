@@ -155,7 +155,9 @@ def dashboard(conn, now, day_from, day_to):
     live = day_from <= wib_date(now) <= day_to
     today_only = day_from == day_to == wib_date(now)
     drivers = conn.execute(
-        "SELECT id, name, vehicle_type, vehicle_plate, is_on_leave FROM driver WHERE is_active = 1 ORDER BY name, id"
+        "SELECT id, name, vehicle_type, vehicle_plate, is_on_leave, "
+        "EXISTS (SELECT 1 FROM driver_telegram_link l WHERE l.driver_id = driver.id) AS linked "
+        "FROM driver WHERE is_active = 1 ORDER BY name, id"
     ).fetchall()
     open_rows = conn.execute(
         _SELECT + " WHERE b.status = 'active' AND d.is_active = 1 ORDER BY b.start_at, b.id"
@@ -203,6 +205,7 @@ def dashboard(conn, now, day_from, day_to):
         card = {
             "driver": {k: d[k] for k in ("id", "name", "vehicle_type", "vehicle_plate")},
             "state": None,
+            "bookable": bool(d["linked"]) and not d["is_on_leave"],  # aktif sudah pasti: hanya driver aktif punya kartu
             "open_bookings_count": len(mine),
             "current": None,
             "running_count": None,

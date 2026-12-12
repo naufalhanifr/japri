@@ -62,7 +62,7 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
             const row = bookingRow(booking)
             const cancelled = cancelNote(booking)
             return (
-              <tr key={row.key}>
+              <tr key={row.key} data-row-key={row.key}>
                 <td data-label="No" className="col-no">{index + 1}</td>
                 <td data-label="Tanggal">{formatShortDate(row.date)} {row.date.slice(0, 4)}</td>
                 <td data-label="Jam" className="booking-table__time"><Truncate text={row.time} /></td>

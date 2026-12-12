@@ -406,11 +406,29 @@ def _replied_booking(ctx, msg, chat_id, driver):
     return bookings._get(ctx.conn, hit["booking_id"]) if hit else None
 
 
+def _stale_reply(ctx, msg, chat_id, booking):
+    """Balasan ke pesan yang mendahului penawaran jadwal terbaru (JAPRI-201). Penawaran = Konfirmasi Pesanan dan
+    Jadwal Diubah; pengingat dan Pesanan Diubah mengulang atau tidak menyentuh jadwal, jadi tidak menggantikannya."""
+    replied = _obj(msg.get("reply_to_message")).get("message_id")
+    row = ctx.conn.execute(
+        "SELECT id FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL AND chat_id = ? "
+        "AND telegram_message_id = ? AND booking_id = ? ORDER BY id DESC LIMIT 1", (chat_id, replied, booking["id"])).fetchone()
+    if row is None:
+        return False
+    offer = ctx.conn.execute(
+        "SELECT MAX(id) FROM telegram_message WHERE to_group = 0 AND admin_id IS NULL AND chat_id = ? AND booking_id = ? "
+        "AND status != 'skipped' AND (text LIKE '<b>Konfirmasi Pesanan%' OR text LIKE '<b>Jadwal Diubah%')",
+        (chat_id, booking["id"])).fetchone()[0]
+    return offer is not None and row["id"] < offer
+
+
 def _oke(ctx, msg, chat_id, driver):
     """/oke di chat privat (ADR-010). Hanya dari akun tertaut di chat tertautnya, dan hanya pesanan milik driver itu."""
     if chat_id != driver["telegram_chat_id"]:
         return
     booking = _replied_booking(ctx, msg, chat_id, driver)
+    if booking is not None and booking["status"] == "pending" and _stale_reply(ctx, msg, chat_id, booking):
+        return ctx.send(chat_id, messages.OKE_STALE)
     if booking is None:
         pending = bookings.open_pending(ctx.conn, ctx.now, driver["id"])
         if not pending:
@@ -446,11 +464,11 @@ def _cancel(ctx, msg, chat_id, driver, arg):
         return ctx.send(chat_id, messages.CANCEL_TOO_LONG)
     booking = _replied_booking(ctx, msg, chat_id, driver)
     if booking is None:
-        rows = ctx.conn.execute(
-            "SELECT id FROM booking WHERE driver_id = ? AND (status = 'pending' OR (status = 'active' AND start_at > ?)) "
-            "ORDER BY start_at, id",
-            (driver["id"], to_db(ctx.now)),
-        ).fetchall()
+        rows = sorted(
+            bookings.open_pending(ctx.conn, ctx.now, driver["id"]) + ctx.conn.execute(
+                bookings._SELECT + " WHERE b.driver_id = ? AND b.status = 'active' AND b.start_at > ?",
+                (driver["id"], to_db(ctx.now))).fetchall(),
+            key=lambda r: (r["start_at"], r["id"]))
         if not rows:
             return ctx.send(chat_id, messages.CANCEL_NONE)
         if len(rows) > 1:
@@ -481,9 +499,7 @@ def _tolak(ctx, msg, chat_id, driver, arg):
         return ctx.send(chat_id, messages.TOLAK_TOO_LONG.format(n=limit))
     booking = _replied_booking(ctx, msg, chat_id, driver)
     if booking is None:
-        rows = ctx.conn.execute(
-            "SELECT id FROM booking WHERE driver_id = ? AND status = 'pending' ORDER BY start_at, id", (driver["id"],)
-        ).fetchall()
+        rows = bookings.open_pending(ctx.conn, ctx.now, driver["id"])
         if not rows:
             return ctx.send(chat_id, messages.TOLAK_NONE)
         if len(rows) > 1:

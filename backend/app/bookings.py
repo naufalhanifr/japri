@@ -618,7 +618,7 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
     with transaction(conn):
         row = _get_visible(conn, booking_id)
         if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
-            raise AppError(403, "forbidden", "Pesanan bukan milik Anda.")
+            raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "cancelled":
             raise AppError(409, "booking_cancelled", "Pesanan yang dibatalkan tidak bisa diubah.")
         if row["status"] == "completed":
@@ -739,7 +739,7 @@ def cancel(conn, actor, now, notifier, booking_id, reason=None, owner_driver_id=
     with transaction(conn):
         row = _get(conn, booking_id)
         if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
-            raise AppError(403, "forbidden", "Pesanan bukan milik Anda.")
+            raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if by_driver and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "completed":
@@ -781,7 +781,7 @@ def complete(conn, actor, now, notifier, booking_id, owner_driver_id=None, owner
     with transaction(conn):
         row = _get(conn, booking_id)
         if owner_employee_id is not None and row["requester_employee_id"] != owner_employee_id:
-            raise AppError(403, "forbidden", "Pesanan bukan milik Anda.")
+            raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "active" and row["start_at"] > to_db(now):
@@ -926,11 +926,6 @@ def _get_history(conn, booking_id):
     if row["status"] not in _HISTORY_STATUS.values():
         raise AppError(409, "booking_not_history", "Hanya perjalanan Selesai atau Dibatalkan yang bisa diubah di riwayat.")
     return row
-
-
-def history_update(conn, actor, now, booking_id, changes):
-    """PRD 19 U13: pesanan Selesai atau Dibatalkan tidak bisa diubah. Admin hanya melihat dan menghapusnya."""
-    raise AppError(409, "booking_closed", "Pesanan Selesai atau Dibatalkan tidak bisa diubah.")
 
 
 def history_delete(conn, actor, now, booking_id):

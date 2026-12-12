@@ -10,7 +10,9 @@ from .timeutil import to_db
 log = logging.getLogger("japri.outbox")
 POLL_SECONDS = 2
 REMIND_MINUTES = 5
-CLAIM_MINUTES = 2  # jauh di atas timeout kirim (10 detik)
+CLAIM_SECONDS = 60  # jauh di atas timeout kirim (10 detik); juga jeda sebelum mencoba ulang
+MAX_ATTEMPTS = 3
+_TRANSIENT = ('network', 'server_error')
 RETRY_SECONDS = 5  # bila 429 tidak menyebut retry_after
 UPDATE_KEEP_DAYS = 7
 _STALE_KINDS = ("booking_created", "booking_updated", "booking_confirm_request")
@@ -46,13 +48,14 @@ def queue_reminders(conn, now):
 
 
 def send_pending(conn, client, now):
-    """Kirim semua pesan `pending` berurutan menurut id (menjaga urutan per driver). Satu percobaan per pesan; hanya 429
-    yang dicoba lagi: pesan tetap `pending` dan TelegramError diteruskan supaya pemanggil menunggu."""
+    """Kirim semua pesan `pending` berurutan menurut id (menjaga urutan per driver). Galat `network` dan `server_error`
+    dicoba lagi hingga MAX_ATTEMPTS kali dengan jeda CLAIM_SECONDS, lalu `failed`; yang lain langsung `failed`. 429 membiarkan
+    pesan `pending` dan meneruskan TelegramError supaya pemanggil menunggu."""
     sent = 0
-    # Klaim lama berarti proses mati saat kirim: lepaskan agar dikirim ulang.
-    conn.execute(
-        "UPDATE telegram_message SET attempts = 0, sent_at = NULL WHERE status = 'pending' AND attempts = 1 "
-        "AND (sent_at IS NULL OR sent_at < ?)", (to_db(now() - timedelta(minutes=CLAIM_MINUTES)),))
+    # Pesan `pending` ber-sent_at sedang dikirim atau menunggu coba ulang. Yang sudah melewati CLAIM_SECONDS dilepas:
+    # prosesnya mati saat kirim, atau jeda coba ulang habis.
+    conn.execute("UPDATE telegram_message SET sent_at = NULL WHERE status = 'pending' AND sent_at < ?",
+                 (to_db(now() - timedelta(seconds=CLAIM_SECONDS)),))
     rows = conn.execute("SELECT id FROM telegram_message WHERE status = 'pending' ORDER BY id").fetchall()
     for (message_id,) in rows:
         msg = conn.execute(
@@ -72,7 +75,7 @@ def send_pending(conn, client, now):
         # Klaim sebelum kirim: proses lain yang membaca baris sama tidak mengirim ulang.
         stamp = to_db(now())  # selama `pending`, sent_at adalah waktu klaim
         claim = conn.execute(
-            "UPDATE telegram_message SET attempts = 1, sent_at = ? WHERE id = ? AND status = 'pending' AND attempts = 0",
+            "UPDATE telegram_message SET sent_at = ? WHERE id = ? AND status = 'pending' AND sent_at IS NULL",
             (stamp, message_id))
         if claim.rowcount == 0:
             continue
@@ -80,17 +83,21 @@ def send_pending(conn, client, now):
             telegram_message_id = client.send_message(msg["chat_id"], msg["text"])
         except TelegramError as exc:
             if exc.code == "rate_limited":
-                conn.execute("UPDATE telegram_message SET attempts = 0, sent_at = NULL WHERE id = ?", (message_id,))
+                conn.execute("UPDATE telegram_message SET sent_at = NULL WHERE id = ?", (message_id,))
                 raise
+            tries = msg["attempts"] + 1
+            if exc.code in _TRANSIENT and tries < MAX_ATTEMPTS:  # sent_at tetap terisi: jeda sebelum coba ulang
+                conn.execute("UPDATE telegram_message SET attempts = ? WHERE id = ?", (tries, message_id))
+                continue
             conn.execute(
-                "UPDATE telegram_message SET status = 'failed', attempts = 1, sent_at = NULL, error_code = ?, error_detail = ? "
+                "UPDATE telegram_message SET status = 'failed', attempts = ?, sent_at = NULL, error_code = ?, error_detail = ? "
                 "WHERE id = ?",
-                (exc.code, exc.detail, message_id),
+                (tries, exc.code, exc.detail, message_id),
             )
             continue
         conn.execute(
-            "UPDATE telegram_message SET status = 'sent', attempts = 1, telegram_message_id = ?, sent_at = ? WHERE id = ?",
-            (telegram_message_id, stamp, message_id),
+            "UPDATE telegram_message SET status = 'sent', attempts = ?, telegram_message_id = ?, sent_at = ? WHERE id = ?",
+            (msg["attempts"] + 1, telegram_message_id, stamp, message_id),
         )
         sent += 1
     return sent

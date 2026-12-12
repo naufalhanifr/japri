@@ -171,7 +171,7 @@ def list_messages(
             "driver": {"id": r["driver_id"], "name": r["driver_name"]},
             "booking": {"id": r["booking_id"], "destination": r["destination"], "start_at": to_wib_iso(r["start_at"])},
             "created_at": to_wib_iso(r["created_at"]),
-            "sent_at": to_wib_iso(r["sent_at"]) if r["sent_at"] else None,
+            "sent_at": to_wib_iso(r["sent_at"]) if r["sent_at"] and r["status"] == "sent" else None,
         }
         for r in rows
     ]
