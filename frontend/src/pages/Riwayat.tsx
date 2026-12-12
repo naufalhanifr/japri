@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { deleteHistory, fetchAdminBookings, fetchAdminDrivers, fetchDivisions } from '../api/admin'
 import { useAuth } from '../auth/AuthContext'
+import { useRowFocus } from '../hooks/useRowFocus'
 import { AdminBookingTable } from '../components/AdminBookingTable'
 import { BookingActionDialogs, bookable, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingDetailDialog } from '../components/BookingDetailDialog'
@@ -73,6 +74,7 @@ export function Riwayat() {
       }
     },
   )
+  const rowFocus = useRowFocus(schedule.state.status === 'ready' ? schedule.state.data : null)
 
   const go = (next: Filters, page = 1) => setSearch(historyToSearch(next, page))
   const reset = () => go({ driverId: null, from: null, to: null, status: null })
@@ -169,7 +171,7 @@ export function Riwayat() {
             onRetryDrivers={drivers.reload}
           />
 
-          <section className="panel" aria-labelledby="results-title" aria-busy={schedule.state.status === 'loading'}>
+          <section className="panel" aria-labelledby="results-title" aria-busy={schedule.state.status === 'loading'} {...rowFocus}>
             <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
 
             {blocked && <p className="panel__empty">Perbaiki tanggal di filter untuk melihat hasilnya.</p>}

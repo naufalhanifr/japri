@@ -131,7 +131,7 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
   const driverItems = drivers.state.status === 'ready' ? drivers.state.data.items : []
 
   return (
-    <main id="main" className="page" tabIndex={-1}>
+    <main id="main" className="page" tabIndex={-1} {...rowFocus}>
       <div className="page__titles">
         <h1 className="page__title">Pesanan</h1>
         <p className="page__lead page__lead--wide">Hanya pesanan milik Anda.</p>
@@ -154,11 +154,14 @@ function EmployeeHistory({ employee }: { employee: EmployeeProfile }) {
         <Banner tone="danger" title="Riwayat Belum Bisa Dimuat" action={<Button onClick={bookings.reload}>Coba Lagi</Button>}>Coba lagi sebentar lagi.</Banner>
       )}
       {bookings.state.status === 'ready' && (bookings.state.data.items.length === 0 ? (
-        <section className="panel"><p className="field__hint">Belum ada pesanan pada rentang ini.</p></section>
+        <section className="panel" aria-labelledby="results-title">
+          <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
+          <p className="field__hint">Belum ada pesanan pada rentang ini.</p>
+        </section>
       ) : (
         <section className="panel" aria-labelledby="results-title">
           <h2 id="results-title" className="panel__title">Daftar Pesanan</h2>
-          <div className="booking-table-wrap" {...rowFocus}>
+          <div className="booking-table-wrap">
             <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
             <table className="booking-table">
               <thead>

@@ -1,10 +1,10 @@
 import { useEffect, useRef, type FocusEvent } from 'react'
 
 // Aksi di tabel (mis. Tandai Selesai) bisa menghapus tombol pemicunya saat daftar dimuat ulang, dan fokus jatuh ke body.
-// Hook ini mengingat baris terakhir yang difokus, lalu mengembalikan fokus ke tombol Detail baris itu, atau ke judul tabel bila barisnya hilang.
+// Dipanggil di halaman, bukan di tabel: tabel tidak dirender saat daftar kosong. Hook ini mengingat baris terakhir yang difokus, lalu mengembalikan fokus ke tombol Detail baris itu, atau ke judul tabel bila barisnya hilang.
 export function useRowFocus(rows: unknown) {
   const lastKey = useRef<string | null>(null)
-  const wrap = useRef<HTMLDivElement>(null)
+  const wrap = useRef<HTMLElement>(null)
 
   useEffect(() => {
     const active = document.activeElement

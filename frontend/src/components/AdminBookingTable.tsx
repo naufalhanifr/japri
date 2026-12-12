@@ -8,7 +8,6 @@ import { IconButton } from './IconButton'
 import type { IconName } from './Icon'
 import { StatusBadge } from './StatusBadge'
 import { Truncate } from './Truncate'
-import { useRowFocus } from '../hooks/useRowFocus'
 
 const ACTION_ICONS: Record<HistoryAction, IconName> = { edit: 'edit', cancel: 'close', complete: 'check', delete: 'trash' }
 
@@ -45,9 +44,8 @@ export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   // Detail pesanan (PRD 17 S9): tombol mata di setiap baris bila diisi.
   onDetail?: (booking: AdminBooking) => void
 }) {
-  const rowFocus = useRowFocus(bookings)
   return (
-    <div className="booking-table-wrap" {...rowFocus}>
+    <div className="booking-table-wrap">
       <SortSelect columns={COLUMNS} sort={sort} onSort={onSort} />
       <table className="booking-table">
         <thead>
