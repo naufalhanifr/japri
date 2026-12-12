@@ -157,8 +157,11 @@ def _admin_command(ctx, msg, chat_id, admin, action, arg):
         return _admin_act(ctx, chat_id, admin, action, hit["booking_id"], reason)
     # Admin boleh membatalkan yang sedang berjalan, sama dengan web.
     where = "b.status IN ('pending', 'active')" if action == "cancel" else _CANDIDATES[action]
-    ids = [r["id"] for r in ctx.conn.execute(
-        f"SELECT b.id FROM booking b WHERE {where} ORDER BY b.start_at, b.id", {"now": to_db(ctx.now)} if ":now" in where else {})]
+    if action == "oke":
+        ids = [r["id"] for r in bookings.open_pending(ctx.conn, ctx.now)]
+    else:
+        ids = [r["id"] for r in ctx.conn.execute(
+            f"SELECT b.id FROM booking b WHERE {where} ORDER BY b.start_at, b.id", {"now": to_db(ctx.now)} if ":now" in where else {})]
     if not ids:
         return ctx.send(chat_id, messages.ADMIN_NONE[action])
     if len(ids) == 1:
@@ -365,6 +368,14 @@ def _parse_time(text):
         raise _Unreadable("Jam tidak terbaca.") from None
 
 
+def _dated(year, month, day, today):
+    """Tanggal tanpa tahun yang sudah lewat tahun ini dibaca sebagai tahun depan ("5 Jan" dikirim di Desember)."""
+    if year:
+        return date(int(year), month, day)
+    result = date(today.year, month, day)
+    return result if result >= today else date(today.year + 1, month, day)
+
+
 def _parse_date(text, today):
     text = " ".join(text.lower().replace(",", " ").split())
     offsets = {"hari ini": 0, "besok": 1, "lusa": 2}
@@ -374,9 +385,9 @@ def _parse_date(text, today):
         if m := re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", text):
             return date(int(m[1]), int(m[2]), int(m[3]))
         if m := re.fullmatch(r"(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", text):
-            return date(int(m[3] or today.year), int(m[2]), int(m[1]))
+            return _dated(m[3], int(m[2]), int(m[1]), today)
         if (m := re.fullmatch(r"(\d{1,2}) ([a-z]+)\.?(?: (\d{4}))?", text)) and m[2][:3] in _MONTHS:
-            return date(int(m[3] or today.year), _MONTHS[m[2][:3]], int(m[1]))
+            return _dated(m[3], _MONTHS[m[2][:3]], int(m[1]), today)
     except ValueError:
         pass
     raise _Unreadable("Tanggal tidak terbaca.")
@@ -401,11 +412,10 @@ def _oke(ctx, msg, chat_id, driver):
         return
     booking = _replied_booking(ctx, msg, chat_id, driver)
     if booking is None:
-        pending = ctx.conn.execute(
-            "SELECT id FROM booking WHERE driver_id = ? AND status = 'pending' ORDER BY id", (driver["id"],)
-        ).fetchall()
+        pending = bookings.open_pending(ctx.conn, ctx.now, driver["id"])
         if not pending:
-            return ctx.send(chat_id, messages.OKE_NONE)
+            late = ctx.conn.execute("SELECT 1 FROM booking WHERE driver_id = ? AND status = 'pending'", (driver["id"],)).fetchone()
+            return ctx.send(chat_id, messages.OKE_PAST if late else messages.OKE_NONE)
         if len(pending) > 1:
             return ctx.send(chat_id, messages.OKE_PICK)
         booking = bookings._get(ctx.conn, pending[0]["id"])
@@ -419,7 +429,8 @@ def _oke(ctx, msg, chat_id, driver):
             owner_driver_id=driver["id"],
         )
     except AppError as exc:
-        reasons = {"booking_overlap": messages.OKE_OVERLAP, "weekly_category_limit": messages.OKE_WEEKLY}
+        reasons = {"booking_overlap": messages.OKE_OVERLAP, "weekly_category_limit": messages.OKE_WEEKLY,
+                   "booking_schedule_passed": messages.OKE_PAST}
         return ctx.send(chat_id, reasons.get(exc.code, messages.OKE_ALREADY))
     ctx.send(chat_id, messages.OKE_DONE.format(what=messages.summary(bookings._get(ctx.conn, booking["id"]))))
 

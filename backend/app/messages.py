@@ -37,6 +37,7 @@ OKE_GROUP = "Konfirmasi dilakukan di chat pribadi dengan bot. Buka chat pribadi,
 OKE_DONE = "Jadwal diterima: {what}. Terima kasih."
 OKE_NONE = "Tidak ada pesanan yang menunggu konfirmasi."
 OKE_PICK = "Balas pesan pesanan yang dimaksud dengan /oke."
+OKE_PAST = "Jadwal pesanan ini sudah lewat, jadi tidak bisa diterima. Minta admin membuat pesanan baru."
 OKE_ALREADY = "Pesanan ini sudah dikonfirmasi."
 OKE_CANCELLED = "Pesanan ini sudah dibatalkan."
 OKE_WEEKLY = "Anda sudah menerima kategori tujuan ini di tanggal lain pada minggu kerja yang sama. Hubungi admin."

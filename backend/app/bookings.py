@@ -512,6 +512,13 @@ def reject_multi_day(segments):
         raise _invalid("multi_day_replaced", "Pesanan lebih dari satu hari dibuat per tanggal.", "end_date")
 
 
+def open_pending(conn, now, driver_id=None):
+    """Pesanan Menunggu Konfirmasi yang jadwalnya belum lewat, terdekat dulu."""
+    rows = conn.execute(_SELECT + " WHERE b.status = 'pending' AND b.deleted_at IS NULL AND (? IS NULL OR b.driver_id = ?) "
+                        "ORDER BY b.start_at, b.id", (driver_id, driver_id)).fetchall()
+    return [r for r in rows if last_end(r) > to_db(now)]
+
+
 def _prepare(now, data):
     start_at, end_at, segments = schedule(
         data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"],
@@ -800,6 +807,8 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "pending":
+            if last_end(row) <= to_db(now):  # FR-22: jadwal yang sudah lewat tidak bisa diterima
+                raise AppError(409, "booking_schedule_passed", "Jadwal pesanan ini sudah lewat, jadi tidak bisa diterima.")
             segments = segments_of(conn, booking_id)
             _reject_weekly_duplicate(conn, row["driver_id"], row["division_id"], row["category_id"], row["start_at"],
                                      row["end_at"], booking_id, segments, pending_locks=False)
@@ -857,7 +866,8 @@ def _history_span(data, now, day_slots=None):
     start_at, end_at, segments = schedule(data["start_date"], data.get("start_time"), data.get("end_date"),
                                           data.get("end_time"), data["schedule_type"], day_slots)
     _require_ends(data["status"], segments or [(start_at, end_at)])
-    if end_at is not None and end_at > to_db(now):
+    # Tanpa jam selesai berlaku sampai 24:00 hari mulai, jadi perjalanan hari ini atau esok belum berakhir (FR-42).
+    if _span_end(*(segments[-1] if segments else (start_at, end_at))) > to_db(now):
         raise _bad_request("end_in_future", "Riwayat hanya untuk perjalanan yang sudah berakhir.", "end_date")
     return start_at, end_at, segments
 
