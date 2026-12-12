@@ -73,7 +73,7 @@ function LiveBody({ card, standbyText }: { card: DriverCardData; standbyText?: s
           {more > 0 && <span className="driver-card__line">+{more} pesanan berjalan lainnya</span>}
         </span>
       )}
-      {state === 'standby' && standbyText && <span className="driver-card__line">{standbyText}</span>}
+      {state === 'standby' && standbyText && card.bookable !== false && <span className="driver-card__line">{standbyText}</span>}
       {state === 'cuti' && <span className="driver-card__line">Sedang Cuti</span>}
     </span>
   )

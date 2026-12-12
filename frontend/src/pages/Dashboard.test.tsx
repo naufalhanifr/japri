@@ -105,6 +105,22 @@ describe('Dashboard (S1)', () => {
   })
 
 
+  it('shows only the Standby badge for a driver who cannot be booked, for every role (JAPRI-197)', async () => {
+    const user = userEvent.setup()
+    stubApi(() => json(dashboard({ drivers: [card(1, { bookable: false })] })))
+    const guest = renderAt()
+    await screen.findAllByText('Driver 1')
+    expect(screen.queryByText(/Login untuk memesan|Hubungi/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Driver 1/ }))
+    expect(screen.queryByText(/Driver bisa dipesan/)).not.toBeInTheDocument()
+    guest.unmount()
+
+    authState = { status: 'employee', employee: { must_change_password: false } }
+    renderAt()
+    await screen.findAllByText('Driver 1')
+    expect(screen.queryByText(/Pesan Driver/)).not.toBeInTheDocument()
+  })
+
   it('words the Standby hint by role: visitors contact Alvin, signed-in users use Pesan Driver, drivers get no card line', async () => {
     const user = userEvent.setup()
     stubApi(() => json(dashboard({ drivers: [card(1)], grab_contact: { display_name: 'Alvin' } })))
