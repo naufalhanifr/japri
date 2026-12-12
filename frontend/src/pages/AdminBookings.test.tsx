@@ -161,6 +161,16 @@ describe('Form booking (S5)', () => {
     expect(calls.posts).toHaveLength(0)
   })
 
+  it('clears a field error as soon as the field is filled, without submitting again (JAPRI-198 R3)', async () => {
+    stubApi({ drivers: [budi] })
+    renderAt()
+    await userEvent.click(await screen.findByRole('button', { name: 'Simpan dan Kirim ke Driver' }))
+    expect(screen.getByRole('combobox', { name: 'Driver' })).toBeInvalid()
+    await choose('Driver', 'Budi Santoso')
+    expect(screen.queryByText('Pilih driver.')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Driver' })).toBeValid()
+  })
+
   async function fillForm() {
     await choose('Driver', 'Budi Santoso')
     await pickRequester('Sari')

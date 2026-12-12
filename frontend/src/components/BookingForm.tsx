@@ -270,8 +270,11 @@ export function BookingForm({
   const driverName = (value: string) => drivers.find((d) => String(d.id) === value)?.name ?? booking?.driver.name ?? '-'
   // Booking lama yang tanggalnya sudah lewat tetap bisa diubah tanpa mengganti tanggal (sama dengan server).
   const pastAllowed = original !== null && original.start_date < today
-  const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) =>
+  const set = <K extends keyof BookingFormValues>(field: K, value: BookingFormValues[K]) => {
+    // Galat dan aria-invalid hilang begitu isian diubah, tanpa menunggu kirim ulang.
+    setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current))
     setValues((current) => ({ ...current, [field]: value }))
+  }
 
   // Pesanan lintas hari lama masih diubah sebagai satu pesanan; pesanan baru dipecah satu per tanggal (PRD 19 U6).
   const legacyMulti = original !== null && original.end_date > original.start_date

@@ -89,7 +89,7 @@ export function Masuk() {
       <form className="auth-card" onSubmit={onSubmit} noValidate>
         <div>
           <h1 className="auth-card__title">Login</h1>
-          <p className="auth-card__lead">Masuk menggunakan akun Anda.</p>
+          <p className="auth-card__lead">Login dengan akun Anda.</p>
         </div>
 
         {linkFailed && !failure && (
