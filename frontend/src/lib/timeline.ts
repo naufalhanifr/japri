@@ -92,18 +92,20 @@ function clipBooking(booking: PublicBooking, date: string, nowIso: string | null
   })
 }
 
-function packLanes(bars: Clipped[]): Clipped[][] {
+// `minMinutes`: lebar minimum batang di layar (dalam menit), supaya batang pendek yang bersentuhan pindah lajur.
+function packLanes(bars: Clipped[], minMinutes: number): Clipped[][] {
   const lanes: Clipped[][] = []
   const laneEnds: number[] = []
   const sorted = [...bars].sort((a, b) => a.from - b.from || a.to - b.to)
   for (const bar of sorted) {
+    const shownEnd = Math.max(bar.to, bar.from + minMinutes)
     const index = laneEnds.findIndex((end) => end <= bar.from)
     if (index === -1) {
       lanes.push([bar])
-      laneEnds.push(bar.to)
+      laneEnds.push(shownEnd)
     } else {
       lanes[index].push(bar)
-      laneEnds[index] = bar.to
+      laneEnds[index] = shownEnd
     }
   }
   return lanes
@@ -113,6 +115,7 @@ export function layoutTimeline(
   items: { driver_id: number; bookings: PublicBooking[] }[],
   date: string,
   nowIso: string | null,
+  minBarMinutes = 0,
 ): TimelineLayout {
   const startHour = TIMELINE_START_HOUR
   const endHour = TIMELINE_END_HOUR
@@ -154,7 +157,7 @@ export function layoutTimeline(
     hours: Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i),
     rows: perDriver.map((d) => ({
       driverId: d.driverId,
-      lanes: packLanes(d.clipped).map((lane) => lane.map(toBar)),
+      lanes: packLanes(d.clipped, minBarMinutes).map((lane) => lane.map(toBar)),
     })),
     nowPct,
   }

@@ -11,6 +11,7 @@ const LANE_HEIGHT = 44
 const ZOOM_MIN = 20
 const ZOOM_MAX = 200
 const ZOOM_STEP = 20
+const MIN_BAR_PX = 28
 const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom))
 const fingerGap = ({ touches }: TouchEvent) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
 const LEGEND = ['menunggu_konfirmasi', 'terjadwal', 'berjalan', 'selesai'] as const
@@ -30,7 +31,9 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
   const [zoom, setZoom] = useState(100)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pinch = useRef<{ gap: number; zoom: number } | null>(null)
-  const layout = useMemo(() => layoutTimeline(items, date, nowIso), [items, date, nowIso])
+  // Batang selebar minimal 28 px (dashboard.css .tl-bar); pada zoom kecil itu lebih dari 15 menit. 128 px per jam: lebar jam terkecil di CSS.
+  const minBarMinutes = Math.ceil(MIN_BAR_PX / ((128 * zoom) / 100 / 60))
+  const layout = useMemo(() => layoutTimeline(items, date, nowIso, minBarMinutes), [items, date, nowIso, minBarMinutes])
   const spanHours = layout.endHour - layout.startHour
   const rowById = new Map(layout.rows.map((r) => [r.driverId, r]))
   const style = { '--tl-hours': spanHours, '--tl-zoom': zoom / 100 } as CSSProperties

@@ -34,6 +34,17 @@ describe('layoutTimeline', () => {
     expect(edge.leftPct + edge.widthPct).toBeCloseTo(100)
   })
 
+  it('splits lanes by the displayed end of a minimum-width bar (JAPRI-203)', () => {
+    const a = booking({ id: 1, status: 'selesai', start_at: at(22, 58), end_at: at(22, 58), completed_at: at(22, 58) })
+    const b = booking({ id: 2, status: 'selesai', start_at: at(23, 22), end_at: at(23, 22), completed_at: at(23, 22) })
+    expect(layoutTimeline(item(a, b), DAY, null).rows[0].lanes).toHaveLength(1)
+    // zoom 20%: 28 px = 66 menit, jadi dua batang 24 menit terpisah saling menimpa
+    expect(layoutTimeline(item(a, b), DAY, null, 66).rows[0].lanes).toHaveLength(2)
+    // zoom 100% dan 200%: 28 px kurang dari 15 menit, pembagian lajur tidak berubah
+    expect(layoutTimeline(item(a, b), DAY, null, 14).rows[0].lanes).toHaveLength(1)
+    expect(layoutTimeline(item(a, b), DAY, null, 7).rows[0].lanes).toHaveLength(1)
+  })
+
   it('omits a booking entirely outside the window', () => {
     const layout = layoutTimeline(item(booking({ id: 1, start_at: at(0, 10), end_at: at(0, 50) })), DAY, null)
     expect(layout.rows[0].lanes).toHaveLength(0)
