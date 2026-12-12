@@ -272,3 +272,18 @@ def test_create_admin_validates_allows_several_and_rejects_duplicate_email(conn,
 
 def test_password_hash_is_argon2id(conn, admin_id):
     assert conn.execute("SELECT password_hash FROM admin").fetchone()[0].startswith("$argon2id$")
+
+
+def test_lockout_ipv6_per_prefiks_64_dan_ipv4_mapped(client, admin_id, settings):
+    from app.auth import lock_key
+    assert lock_key("2001:db8:1:2:aaaa::1") == lock_key("2001:db8:1:2:bbbb:cccc:dddd:eeee") == "2001:db8:1:2::/64"
+    assert lock_key("2001:db8:1:3::1") != lock_key("2001:db8:1:2::1")
+    assert lock_key("::ffff:10.0.0.9") == lock_key("10.0.0.9") == "10.0.0.9" and lock_key("tidak-ip") == "tidak-ip"
+    for i in range(settings.login_max_failures):
+        login(client, password="salah-salah-salah", ip=f"2001:db8:1:2::{i + 1}")  # satu /64, alamat berbeda
+    assert login(client, ip="2001:db8:1:2:ffff::9").status_code == 429
+    assert login(client, ip="2001:db8:1:3::1").status_code == 200  # /64 lain
+    for _ in range(settings.login_max_failures):
+        login(client, password="salah-salah-salah", ip="::ffff:10.7.7.7")
+    assert login(client, ip="10.7.7.7").status_code == 429  # IPv4-mapped = IPv4
+    assert login(client, ip="10.7.7.8").status_code == 200
