@@ -20,15 +20,6 @@ _SELECT = (
 _SHOWN = "b.deleted_at IS NULL AND b.status IN ('active', 'completed')"
 # Timeline dan jadwal memakai akhir sebenarnya (PRD 16 R6); butuh :now.
 _ACTUAL_OVERLAP = "b.start_at < :range_end AND " + bookings.ACTUAL_END + " > :range_start"
-# Riwayat memuat semua status kecuali pending. terjadwal dan berjalan dibelah dari active, sama dengan bookings.derive.
-_HISTORY_ALL = "b.status IN ('active', 'completed', 'cancelled')"
-_NOT_DELETED = "b.deleted_at IS NULL"
-_HISTORY_STATUS = {
-    "terjadwal": "b.status = 'active' AND b.start_at > :now",
-    "berjalan": "b.status = 'active' AND b.start_at <= :now",
-    "selesai": "b.status = 'completed'",
-    "dibatalkan": "b.status = 'cancelled'",
-}
 
 
 def _bad(code, message, field=None):
@@ -289,22 +280,6 @@ def open_bookings(conn, now, driver_id):
         "driver": {k: driver[k] for k in ("id", "name", "vehicle_type", "vehicle_plate")},
         "bookings": [_booking(r, now) for r in rows],
     }
-
-
-def history(conn, now, day_from, day_to, driver_id, status, page, page_size):
-    where = [_NOT_DELETED, _HISTORY_ALL if status is None else _HISTORY_STATUS[status]]
-    params = {"now": to_db(now)} if status in ("terjadwal", "berjalan") else {}
-    if driver_id is not None:
-        _require_driver(conn, driver_id)
-        where.append("b.driver_id = :driver_id")
-        params["driver_id"] = driver_id
-    if day_from is not None:
-        where.append(bookings.EFFECTIVE_END + " > :range_start")
-        params["range_start"] = to_db(wib_day_range_utc(day_from)[0])
-    if day_to is not None:
-        where.append("b.start_at < :range_end")
-        params["range_end"] = to_db(wib_day_range_utc(day_to)[1])
-    return _page(conn, now, where, params, " ORDER BY b.start_at DESC, b.id DESC", page, page_size)
 
 
 def driver_options(conn):

@@ -154,25 +154,3 @@ def get_drivers(conn=Depends(get_public_conn)):
 @public_router.get("/drivers/{driver_id}/open-bookings", response_model=OpenBookings)
 def get_open_bookings(driver_id: int, conn=Depends(get_public_conn), now=Depends(get_now)):
     return public.open_bookings(conn, now, driver_id)
-
-
-@public_router.get("/history", response_model=BookingPage)
-def get_history(
-    driver_id: Optional[int] = None,
-    from_: Optional[date] = Query(None, alias="from"),
-    to: Optional[date] = None,
-    status: Optional[Literal["terjadwal", "berjalan", "selesai", "dibatalkan"]] = None,
-    page: int = Query(1, ge=1, le=100_000),
-    page_size: int = Query(20, ge=1),
-    conn=Depends(get_public_conn),
-    settings=Depends(get_settings),
-    now=Depends(get_now),
-):
-    if from_ is not None:
-        public.check_date(from_, "from")
-    if to is not None:
-        public.check_date(to, "to")
-    if from_ is not None and to is not None:
-        public.check_range(from_, to, settings.public_max_range_days)
-    public.check_page(settings, page_size)
-    return public.history(conn, now, from_, to, driver_id, status, page, page_size)

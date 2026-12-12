@@ -151,7 +151,6 @@ def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn)
     assert changed.status_code == 409 and changed.json()["error"]["code"] == "booking_closed"  # PRD 19 U13
     assert client.delete(f"/api/admin/history/{booking}", headers=h).status_code == 204
     assert client.get(f"/api/admin/bookings/{booking}").status_code == 404
-    assert client.get("/api/public/history").json()["total"] == 0
     assert client.delete(f"/api/admin/history/{booking}", headers=h).status_code == 404
     assert [r[0] for r in conn.execute("SELECT action FROM audit_log WHERE entity_type = 'booking' ORDER BY id")] == [
         "create", "delete"]

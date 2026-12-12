@@ -123,20 +123,19 @@ def test_booking_menunggu_konfirmasi_hanya_muncul_di_dashboard(client, world):
     for url, params in (
         ("/schedule", {"from": "2026-11-01", "to": "2026-11-30"}),
         (f"/drivers/{world.andi}/open-bookings", {}),
-        ("/history", {}),
     ):
         assert PENDING_DEST not in get(client, url, **params).text, url
     assert get(client, f"/drivers/{world.andi}/open-bookings").json()["bookings"][0]["id"] == world.andi_next
 
 
-def test_booking_dibatalkan_hanya_muncul_di_riwayat(client, world):
+def test_booking_dibatalkan_tidak_muncul_di_api_publik(client, world):
     for url, params in (
         ("/dashboard", {}),
         ("/schedule", {"from": "2026-11-01", "to": "2026-11-30"}),
         (f"/drivers/{world.andi}/open-bookings", {}),
     ):
         assert CANCELLED_DEST not in get(client, url, **params).text, url
-    assert CANCELLED_DEST in get(client, "/history").text
+    assert get(client, "/history").status_code == 404  # riwayat tidak publik (FR-6)
 
 
 def test_rentang_tanpa_hari_ini_tidak_punya_status_live(client, world):
@@ -193,53 +192,6 @@ def test_lima_riwayat_terbaru_hanya_selesai_urut_waktu_mulai_menurun(client, con
     assert {b["status"] for b in recent} == {"selesai"}
 
 
-def test_riwayat_filter_status_tanggal_driver_dan_halaman(client, world):
-    allr = get(client, "/history").json()
-    assert allr["total"] == 9 and {b["status"] for b in allr["items"]} == {"terjadwal", "berjalan", "selesai", "dibatalkan"}
-    assert ids(allr["items"]) == [
-        world.budi_tomorrow, world.andi_next, world.andi_cancelled, world.dedi_run, world.citra_run, world.budi_late,
-        world.budi_early, world.andi_done, world.dedi_old,
-    ]
-    starts = [b["start_at"] for b in allr["items"]]
-    assert starts == sorted(starts, reverse=True)
-    assert ids(get(client, "/history", status="terjadwal").json()["items"]) == [world.budi_tomorrow, world.andi_next]
-    assert ids(get(client, "/history", status="berjalan").json()["items"]) == [
-        world.dedi_run, world.citra_run, world.budi_late, world.budi_early]
-    assert ids(get(client, "/history", status="selesai").json()["items"]) == [world.andi_done, world.dedi_old]
-    assert ids(get(client, "/history", status="dibatalkan").json()["items"]) == [world.andi_cancelled]
-    assert ids(get(client, "/history", status="selesai", driver_id=world.dedi).json()["items"]) == [world.dedi_old]
-    assert ids(get(client, "/history", status="berjalan", driver_id=world.budi).json()["items"]) == [
-        world.budi_late, world.budi_early]
-    assert get(client, "/history", **{"from": "2026-11-23", "to": "2026-11-23"}).json()["total"] == 7
-    assert ids(get(client, "/history", to="2026-11-05").json()["items"]) == [world.dedi_old]
-    assert get(client, "/history", **{"from": "2026-11-02"}).json()["total"] == 8
-    p1 = get(client, "/history", page=1, page_size=2).json()
-    p2 = get(client, "/history", page=2, page_size=2).json()
-    assert (p1["total"], len(p1["items"]), len(p2["items"])) == (9, 2, 2)
-    assert get(client, "/history", page=9).json()["items"] == []
-
-
-def test_riwayat_batas_terjadwal_dan_berjalan_ada_di_jam_mulai(client, conn, admin_id, division_id, world):
-    exact = add_booking(conn, admin_id, division_id, world.andi, "2026-11-23 10:00", "2026-11-23 10:30")
-    later = add_booking(conn, admin_id, division_id, world.andi, "2026-11-23 10:01", "2026-11-23 10:30")
-    assert exact in ids(get(client, "/history", status="berjalan").json()["items"])
-    assert later in ids(get(client, "/history", status="terjadwal").json()["items"])
-    assert exact not in ids(get(client, "/history", status="terjadwal").json()["items"])
-    assert later not in ids(get(client, "/history", status="berjalan").json()["items"])
-
-
-def test_riwayat_semua_status_tidak_membocorkan_pending_atau_field_baru(client, world):
-    item_keys = {"id", "driver", "requester_name", "division", "destination", "notes", "schedule_type", "start_at",
-                 "end_at", "completed_at", "status", "overdue", "segments"}
-    for params in ({}, {"status": "terjadwal"}, {"status": "berjalan"}, {"status": "selesai"}, {"status": "dibatalkan"}):
-        body = get(client, "/history", **params)
-        assert PENDING_DEST not in body.text, params
-        assert {b["status"] for b in body.json()["items"]} <= {"terjadwal", "berjalan", "selesai", "dibatalkan"}
-        assert all(set(b) == item_keys for b in body.json()["items"])
-        for forbidden in (PHONE, TG_USERNAME, TG_NAME, ADMIN_NAME):
-            assert forbidden not in body.text, (params, forbidden)
-
-
 def test_riwayat_driver_nonaktif_tetap_bisa_dicari(client, world):
     options = {o["id"]: o for o in get(client, "/drivers").json()["items"]}
     assert set(options) == {world.andi, world.budi, world.citra, world.dedi}
@@ -270,18 +222,6 @@ def test_rincian_booking_driver_hanya_active_dan_driver_aktif(client, world):
 @pytest.mark.parametrize(
     "url, params, status, code",
     [
-        ("/history", {"page_size": 101}, 422, "page_size_too_large"),
-        ("/history", {"page_size": 0}, 422, "validation_error"),
-        ("/history", {"page": 0}, 422, "validation_error"),
-        ("/history", {"page": 10**30}, 422, "validation_error"),
-        ("/history", {"from": "2026-11-05", "to": "2026-11-01"}, 422, "invalid_range"),
-        ("/history", {"from": "2025-01-01", "to": "2026-11-01"}, 422, "range_too_long"),
-        ("/history", {"status": "pending"}, 422, "validation_error"),
-        ("/history", {"status": "menunggu_konfirmasi"}, 422, "validation_error"),
-        ("/history", {"status": "active"}, 422, "validation_error"),
-        ("/history", {"driver_id": 9999}, 404, "not_found"),
-        ("/history", {"from": "0001-01-01"}, 422, "date_out_of_bounds"),
-        ("/history", {"to": "9999-12-31"}, 422, "date_out_of_bounds"),
         ("/schedule", {"from": "2026-11-01"}, 422, "validation_error"),
         ("/schedule", {"from": "2026-11-01", "to": "2026-11-02", "page_size": 500}, 422, "page_size_too_large"),
         ("/schedule", {"from": "2026-01-01", "to": "2027-01-02"}, 422, "range_too_long"),
@@ -304,7 +244,6 @@ def test_masukan_salah_ditolak_dengan_galat_jelas(client, url, params, status, c
 def test_batas_tepat_masih_diterima(client, world):
     assert get(client, "/schedule", **{"from": "2026-01-01", "to": "2027-01-01", "page_size": 100}).status_code == 200
     assert get(client, "/dashboard", **{"from": "2026-11-01", "to": "2026-12-01"}).status_code == 200
-    assert get(client, "/history", page_size=100).status_code == 200
 
 
 PUBLIC_URLS = [
@@ -314,12 +253,6 @@ PUBLIC_URLS = [
     "/drivers",
     "/drivers/{andi}/open-bookings",
     "/drivers/{budi}/open-bookings",
-    "/history",
-    "/history?status=terjadwal",
-    "/history?status=berjalan",
-    "/history?status=selesai",
-    "/history?status=dibatalkan",
-    "/history?driver_id={dedi}",
 ]
 FORBIDDEN_KEYS = {"phone", "telegram", "chat_id", "email", "telegram_username", "telegram_name", "audit", "created_by"}
 
@@ -445,13 +378,6 @@ def test_konfigurasi_publik_dari_environment():
         Settings.from_env({"JAPRI_PUBLIC_MAX_PAGE_SIZE": "0"})
 
 
-def test_batas_ukuran_halaman_mengikuti_konfigurasi(settings, conn, clock, notifier):
-    app = create_app(dataclasses.replace(settings, public_max_page_size=10), clock, notifier)
-    c = TestClient(app, base_url="https://testserver")
-    assert get(c, "/history", page_size=10).status_code == 200
-    assert get(c, "/history", page_size=11).json()["error"]["code"] == "page_size_too_large"
-
-
 def test_booking_tanpa_jam_selesai_di_api_publik(client, conn, admin_id, division_id, world):
     eka = add_driver(conn, "Eka", plate="B 5 XX")
     bounded = add_booking(conn, admin_id, division_id, eka, "2026-11-23 09:00", "2026-11-23 11:00")
@@ -466,15 +392,6 @@ def test_booking_tanpa_jam_selesai_di_api_publik(client, conn, admin_id, divisio
     assert open_run in ids(get(client, "/schedule", **{"from": "2026-12-10", "to": "2026-12-11"}).json()["items"])
     assert bounded not in ids(get(client, "/schedule", **{"from": "2026-12-10", "to": "2026-12-11"}).json()["items"])
     assert get(client, f"/drivers/{eka}/open-bookings").json()["bookings"][1]["end_at"] is None
-
-
-def test_riwayat_booking_tanpa_jam_selesai_berakhir_saat_ditutup(client, conn, admin_id, division_id, world):
-    eka = add_driver(conn, "Eka", plate="B 5 XX")
-    closed = add_booking(conn, admin_id, division_id, eka, "2026-11-23 08:00", None, status="completed")
-    conn.execute("UPDATE booking SET completed_at = ? WHERE id = ?", (wib("2026-11-23 09:30"), closed))
-    assert closed in ids(get(client, "/history", **{"from": "2026-11-23", "to": "2026-11-23"}).json()["items"])
-    assert closed not in ids(get(client, "/history", **{"from": "2026-11-24", "to": "2026-11-30"}).json()["items"])
-    assert closed in ids(get(client, "/history", status="selesai").json()["items"])
 
 
 def test_kartu_driver_memuat_perjalanan_hari_ini_terbaru_di_atas(client, world):
@@ -514,7 +431,6 @@ def test_booking_selesai_tetap_ada_sampai_hari_berganti(client, clock, world):
     assert ids(nextday["trips"]) == [world.andi_next] and nextday["trips"][0]["status"] == "berjalan"
     assert nextday["trip_total"] == 1 and world.andi_done not in ids(nextday["trips"])
     assert ids(card(body, world.budi)["trips"]) == [world.budi_tomorrow, world.budi_late, world.budi_early]
-    assert world.andi_done in ids(get(client, "/history", status="selesai").json()["items"])  # tetap ada di Riwayat
 
 
 def test_perjalanan_dihitung_pada_hari_mulai_dan_hanya_untuk_hari_ini(client, conn, admin_id, division_id, world):
