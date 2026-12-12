@@ -52,6 +52,8 @@ export interface DashboardData {
     total_trips: number
   }
   drivers: DriverCardData[]
+  // Kontak Grab Bisnis untuk pengunjung; null atau tidak ada bila belum diatur.
+  grab_contact?: { display_name: string } | null
   timeline: {
     start_date: string
     end_date: string
@@ -129,7 +131,7 @@ export interface AdminBooking extends Omit<PublicBooking, 'status' | 'driver'> {
   cancelled_by: 'admin' | 'driver' | null
   // Hanya ada di API admin, tidak pernah di halaman publik.
   cancel_reason: string | null
-  created_by: { id: number; name: string } | null
+  created_by: { id: number; name: string; role?: 'admin' | 'employee' } | null
   created_at: string
   updated_at: string
   completed_at: string | null

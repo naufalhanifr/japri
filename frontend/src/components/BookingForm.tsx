@@ -11,16 +11,15 @@ import {
   batchItem,
   bookingPayload,
   changedBookingFields,
-  changeLabels,
   datesBetween,
   emptyBooking,
   END_TIMES,
   NOTES_MAX,
-  dayRange,
   isMultiDay,
   MAX_BATCH_DAYS,
   overlapParams,
-  previewLines,
+  previewMessage,
+  scheduleChanged as scheduleEdited,
   scheduleComplete,
   shortDay,
   slotsFor,
@@ -42,6 +41,7 @@ import { Button } from './Button'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Icon } from './Icon'
 import { Popup } from './Popup'
+import { useAuth } from '../auth/AuthContext'
 import { useResource } from '../hooks/useResource'
 import { formatClock, formatLongDate } from '../lib/date'
 
@@ -173,6 +173,8 @@ export function BookingForm({
     todayHours !== null && formatClock(new Date().toISOString()) >= todayHours.end
   if (fullDayClosed && values.schedule_type === 'full_day') setValues((c) => ({ ...c, schedule_type: 'per_jam' }))
 
+  // Penolakan server yang pesannya siap tampil (FR-43).
+  const [rejected, setRejected] = useState<string | null>(null)
   const [weekly, setWeekly] = useState<ReturnType<typeof weeklyRejection>>(null)
   // U21: nama driver pada penolakan jadwal bentrok.
   const [clash, setClash] = useState<string | null>(null)
@@ -193,7 +195,9 @@ export function BookingForm({
   // Status dibaca ulang saat kirim. Gagal membaca tidak menghalangi: server tetap menolak jadwal bentrok.
   const needsRunningConfirm = async (targets: BookingFormValues[]) => {
     // Pesanan lintas hari lama dihitung hari ini bila rentangnya mencakup hari ini.
-    const todays = targets.filter((day) => day.start_date === today || (day.start_date < today && day.end_date >= today)).map((day) => Number(day.driver_id))
+    // Pesanan yang sedang diubah dan sudah Berjalan sendiri yang membuat driver Sedang Jalan: tidak perlu konfirmasi.
+    const ownRunning = booking?.status === 'berjalan' ? booking.driver.id : null
+    const todays = targets.filter((day) => day.start_date === today || (day.start_date < today && day.end_date >= today)).map((day) => Number(day.driver_id)).filter((id) => id !== ownRunning)
     if (todays.length === 0) return false
     try {
       const data = await fetchDashboard(new AbortController().signal)
@@ -374,6 +378,9 @@ export function BookingForm({
       } else if (error instanceof ApiError && error.code === 'booking_cancelled') {
         setCancelledElsewhere(true)
         onConflict?.()
+      } else if (error instanceof ApiError && error.code === 'driver_change_running') {
+        setRejected(error.message)
+        onConflict?.()
       } else if (fieldError) {
         setErrors(fieldError)
         focusFirst(fieldError)
@@ -400,44 +407,36 @@ export function BookingForm({
   const error = (field: keyof BookingFormValues) =>
     errors[field] ? <FieldError id={`${id(field)}-error`}>{errors[field]!}</FieldError> : null
 
-  // Pratinjau mengikuti pesan server: ganti driver berarti "Jadwal Baru" untuk driver baru (03 API, PATCH booking).
+  // Pratinjau mengikuti pesan server (backend/app/messages.py). Ganti driver berarti "Konfirmasi Pesanan" untuk driver baru (03 API, PATCH booking).
   const driverChanged = original !== null && values.driver_id !== original.driver_id
-  const changed = original && !driverChanged ? changeLabels(changedBookingFields(values, original)) : []
-  // Booking baru dan booking yang pindah driver meminta /oke driver; booking menunggu konfirmasi yang diubah juga (messages.py).
-  const asksConfirm = !booking || driverChanged || booking.status === 'menunggu_konfirmasi'
-  const previewTitle = !booking || driverChanged
-    ? 'Konfirmasi Pesanan'
-    : asksConfirm
-      ? 'Jadwal diubah, mohon konfirmasi'
-      : 'Jadwal diubah'
-  const previewExtra = [
-    ...(changed.length > 0 ? [`Berubah: ${changed.join(', ')}`] : []),
-    ...(asksConfirm ? ['Balas /oke untuk menerima jadwal ini.'] : []),
-  ]
+  // Pesanan baru, pindah driver, menunggu konfirmasi, atau jadwal Terjadwal yang diubah (FR-43) meminta /oke driver.
+  const asksConfirm = !booking || driverChanged || booking.status === 'menunggu_konfirmasi' || (booking.status === 'terjadwal' && original !== null && scheduleEdited(values, original))
+  const previewTitle = !booking || driverChanged ? 'Konfirmasi Pesanan' : asksConfirm ? 'Jadwal Diubah, Mohon Konfirmasi' : 'Jadwal Diubah'
   const categoryName = (value: string) => currentOptions?.categories.find((c) => String(c.id) === value)?.name ?? '-'
-  const newPreview = (v: BookingFormValues) => {
-    const p = bookingPayload(v)
-    const full = v.schedule_type === 'full_day'
-    const dayHours = workHours?.date === v.start_date ? workHours : undefined
-    return [
-      `Driver: ${drivers.find((driver) => String(driver.id) === v.driver_id)?.name ?? '-'}`,
-      `Hari: ${v.start_date ? dayRange(v) : '-'}`,
-      full && !dayHours ? 'Jam: jam kerja' : `Jam: ${full ? dayHours?.start : v.start_time} sampai ${full ? dayHours?.end : ('end_time' in p && p.end_time ? p.end_time : 'selesai')}`,
-      `Pemesan: ${v.requester_name.trim()} (${division?.name ?? '-'})`,
-      `Kategori Tujuan: ${categoryName(v.category_id)}`,
-      `Tujuan: ${v.destination.trim()}`,
-      `Catatan: ${v.notes.trim() || '-'}`,
-    ]
-  }
-  const previews = (booking ? [{ key: 'ubah', v: values, lines: previewLines(values, division?.name ?? '', workHours, categoryName(values.category_id)) }]
-    : days.map((v) => ({ key: v.start_date, v, lines: newPreview(v) })))
+  const divisionName = (value: string) => divisions.find((d) => String(d.id) === value)?.name ?? '-'
+  const auth = useAuth().state
+  const viewer = auth.status === 'admin' ? { name: auth.admin.display_name, role: 'admin' as const } : auth.status === 'employee' ? { name: auth.employee.display_name, role: 'pegawai' as const } : { name: 'Admin', role: 'admin' as const }
+  const creator = booking?.created_by ? { name: booking.created_by.name, role: booking.created_by.role === 'employee' ? 'pegawai' as const : booking.created_by.role === 'admin' ? 'admin' as const : viewer.role } : viewer
+  const previewOf = (v: BookingFormValues) => previewMessage({
+    title: previewTitle,
+    asks: asksConfirm,
+    v,
+    now: { driver: drivers.find((driver) => String(driver.id) === v.driver_id)?.name ?? '-', division: divisionName(v.division_id), category: categoryName(v.category_id) },
+    creator,
+    hours: workHours?.date === v.start_date ? workHours : undefined,
+    before: original && !driverChanged ? { v: original, names: { driver: '', division: divisionName(original.division_id), category: categoryName(original.category_id) } } : undefined,
+  })
+  const previews = (booking ? [{ key: 'ubah', v: values }] : days.map((v) => ({ key: v.start_date, v })))
     .filter(({ v }) => scheduleComplete(v) && v.destination.trim() && v.requester_name.trim())
+    .map(({ key, v }) => ({ key, lines: previewOf(v) }))
+  // FR-43: driver pesanan Sedang Jalan tidak bisa diganti; server tetap menolak dengan driver_change_running.
+  const driverLocked = booking?.status === 'berjalan'
   // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
   const driverOptions: SelectOption[] = drivers.map((d) => ({
     value: String(d.id),
     label: d.name,
     detail: d.vehicle_type,
-    disabled: !d.linked && d.id !== booking?.driver.id,
+    disabled: (!d.linked && d.id !== booking?.driver.id) || (driverLocked && d.id !== booking?.driver.id),
     badge: d.linked ? undefined : <span className="field__hint">Belum terhubung</span>,
   }))
   // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
@@ -477,7 +476,7 @@ export function BookingForm({
       <>
         <Field label="Driver" htmlFor={fid('driver_id')}>
           <SelectField {...custom('driver_id')} value={v.driver_id} options={driverOptions} placeholder="Pilih Driver"
-            footer="Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram." onChange={put('driver_id')} />
+            footer={driverLocked ? 'Driver tidak bisa diganti selama pesanan Sedang Jalan.' : 'Hanya driver Aktif, tidak Cuti, dan sudah terhubung ke Telegram.'} onChange={put('driver_id')} />
           {err('driver_id')}
         </Field>
 
@@ -646,8 +645,8 @@ export function BookingForm({
             <p className="field__hint">Pratinjau, Bukan Data Nyata</p>
             {previews.map(({ key, lines }) => (
               <div key={key} className="message-preview__bubble">
-                <p className="message-preview__title">{previewTitle}</p>
-                {[...lines, ...previewExtra].map((line) => <p key={line}>{line}</p>)}
+                <p className="message-preview__title">{lines[0]}</p>
+                {lines.slice(1).map((line, index) => (line === '---' ? <hr key={index} /> : line === '' ? <br key={index} /> : <p key={index}>{line}</p>))}
               </div>
             ))}
           </div>
@@ -674,6 +673,12 @@ export function BookingForm({
         <ConfirmDialog title="Pesanan Ditolak" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setWeekly(null)}>
           <p>Driver {weekly.driver} sudah punya pesanan kategori "{weekly.category}" pada {formatLongDate(weekly.date)}. Kategori yang sama tidak bisa dipesan di hari lain pada minggu kerja itu.</p>
           <p>{booking ? 'Perubahan tidak disimpan.' : 'Tidak ada pesanan yang dibuat.'} Pilih driver, kategori, atau tanggal lain.</p>
+        </ConfirmDialog>
+      )}
+      {rejected && (
+        <ConfirmDialog title="Perubahan Ditolak" cancelLabel="Tutup" busy={false} error={null} onCancel={() => setRejected(null)}>
+          <p>{rejected}</p>
+          <p>Perubahan tidak disimpan.</p>
         </ConfirmDialog>
       )}
       {clash && (

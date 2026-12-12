@@ -107,10 +107,16 @@ describe('Dashboard (S1)', () => {
 
   it('words the Standby hint by role: visitors contact Alvin, signed-in users use Pesan Driver, drivers get no card line', async () => {
     const user = userEvent.setup()
-    stubApi(() => json(dashboard({ drivers: [card(1)] })))
+    stubApi(() => json(dashboard({ drivers: [card(1)], grab_contact: { display_name: 'Alvin' } })))
     const guest = renderAt()
     expect(await screen.findByText('Hubungi Alvin lewat telegram atau Login untuk memesan.')).toBeInTheDocument()
     guest.unmount()
+
+    stubApi(() => json(dashboard({ drivers: [card(1)] })))
+    const noContact = renderAt()
+    expect(await screen.findByText('Login untuk memesan.')).toBeInTheDocument()
+    expect(screen.queryByText(/Hubungi/)).not.toBeInTheDocument()
+    noContact.unmount()
 
     authState = { status: 'employee', employee: { must_change_password: false } }
     const employee = renderAt()

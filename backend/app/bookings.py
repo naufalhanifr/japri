@@ -34,10 +34,10 @@ MIN_DATE = date(2000, 1, 1)
 MAX_DATE = date(2100, 12, 31)
 STATUS_LABELS = {
     "terjadwal": "Terkonfirmasi",  # PRD 18 T8: hanya label tampilan, nilai kode dan API tetap "terjadwal"
-    "berjalan": "Berjalan",
+    "berjalan": "Sedang Jalan",
     "selesai": "Selesai",
     "dibatalkan": "Dibatalkan",
-    "menunggu_konfirmasi": "Menunggu konfirmasi",
+    "menunggu_konfirmasi": "Menunggu Konfirmasi",
 }
 _AUDIT_FIELDS = (
     "driver_id", "requester_name", "requester_employee_id", "division_id", "destination", "category_id", "location_id", "notes", "schedule_type", "start_at", "end_at",
@@ -127,7 +127,7 @@ def view(row, now):
         "overdue": overdue,
         "source": row["source"],
         "ack_at": _iso(row["ack_at"]),
-        "created_by": {"id": row["created_by_admin_id"], "name": row["admin_name"]},
+        "created_by": {"id": row["created_by_admin_id"], "name": row["admin_name"], "role": row["creator_role"]},
         "created_at": to_wib_iso(row["created_at"]),
         "updated_at": to_wib_iso(row["updated_at"]),
         "completed_at": _iso(row["completed_at"]),
@@ -221,7 +221,7 @@ def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam"
         windows = [(d, *work_hours(d)) for d in _each_day(start_date, end_date)]
     else:
         if start_time is not None or end_time is not None:
-            raise _invalid("time_per_day", "Pesanan lebih dari satu hari memakai jam per hari (day_slots).", "start_time")
+            raise _invalid("time_per_day", "Pesanan lebih dari satu hari memakai jam sendiri untuk tiap hari.", "start_time")
         if not day_slots:
             raise _invalid("day_slots_required", "Isi jam mulai dan selesai untuk tiap hari.", "day_slots")
         by_day = {slot["date"]: slot for slot in day_slots}
@@ -512,6 +512,13 @@ def reject_multi_day(segments):
         raise _invalid("multi_day_replaced", "Pesanan lebih dari satu hari dibuat per tanggal.", "end_date")
 
 
+def open_pending(conn, now, driver_id=None):
+    """Pesanan Menunggu Konfirmasi yang jadwalnya belum lewat, terdekat dulu."""
+    rows = conn.execute(_SELECT + " WHERE b.status = 'pending' AND b.deleted_at IS NULL AND (? IS NULL OR b.driver_id = ?) "
+                        "ORDER BY b.start_at, b.id", (driver_id, driver_id)).fetchall()
+    return [r for r in rows if last_end(r) > to_db(now)]
+
+
 def _prepare(now, data):
     start_at, end_at, segments = schedule(
         data["start_date"], data.get("start_time"), data.get("end_date"), data.get("end_time"), data["schedule_type"],
@@ -662,9 +669,16 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
             elif location_name:
                 after["destination"] = before["destination"]
             driver_changed = after["driver_id"] != before["driver_id"]
+            if driver_changed and row["status"] == "active" and row["start_at"] <= to_db(now):
+                raise AppError(409, "driver_change_running",
+                               "Driver pesanan yang sedang berjalan tidak bisa diganti. Selesaikan atau batalkan pesanan ini, lalu buat pesanan baru.")
+            # FR-43: ubah tanggal atau jam pesanan Terkonfirmasi (belum mulai) juga minta /oke ulang.
+            rescheduled = row["status"] == "active" and row["start_at"] > to_db(now) and (
+                seg_changed or any(after[k] != before[k] for k in ("start_at", "end_at")))
             if driver_changed:
                 _require_bookable_driver(conn, after["driver_id"])
-                # Driver baru harus menerima sendiri (default Q3): booking kembali menunggu konfirmasi.
+            if driver_changed or rescheduled:
+                # Driver baru atau jadwal baru harus diterima sendiri (default Q3): booking kembali menunggu konfirmasi.
                 after["status"], after["ack_at"] = "pending", None
             # Hanya bila pemanggil menggeser mulai; menghitung ulang jam Full day booking lama tidak dianggap pemindahan.
             if after["start_at"] != before["start_at"] and (
@@ -800,6 +814,8 @@ def confirm(conn, actor, now, notifier, booking_id, owner_driver_id=None):
         if owner_driver_id is not None and row["driver_id"] != owner_driver_id:
             raise AppError(404, "not_found", "Pesanan tidak ditemukan.")
         if row["status"] == "pending":
+            if last_end(row) <= to_db(now):  # FR-22: jadwal yang sudah lewat tidak bisa diterima
+                raise AppError(409, "booking_schedule_passed", "Jadwal pesanan ini sudah lewat, jadi tidak bisa diterima.")
             segments = segments_of(conn, booking_id)
             _reject_weekly_duplicate(conn, row["driver_id"], row["division_id"], row["category_id"], row["start_at"],
                                      row["end_at"], booking_id, segments, pending_locks=False)
@@ -857,7 +873,8 @@ def _history_span(data, now, day_slots=None):
     start_at, end_at, segments = schedule(data["start_date"], data.get("start_time"), data.get("end_date"),
                                           data.get("end_time"), data["schedule_type"], day_slots)
     _require_ends(data["status"], segments or [(start_at, end_at)])
-    if end_at is not None and end_at > to_db(now):
+    # Tanpa jam selesai berlaku sampai 24:00 hari mulai, jadi perjalanan hari ini atau esok belum berakhir (FR-42).
+    if _span_end(*(segments[-1] if segments else (start_at, end_at))) > to_db(now):
         raise _bad_request("end_in_future", "Riwayat hanya untuk perjalanan yang sudah berakhir.", "end_date")
     return start_at, end_at, segments
 

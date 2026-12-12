@@ -103,7 +103,7 @@ def test_tolak_dan_jadwal(setup, conn, tclient, tg):
         return tg.sent[-1]["text"]
 
     driver_says(tclient, "/jadwal")
-    assert last().index("24 Nov") < last().index("1 Des") and "Menunggu konfirmasi" in last()
+    assert last().index("24 Nov") < last().index("1 Des") and "Menunggu Konfirmasi" in last()
     driver_says(tclient, "/tolak")
     assert last() == messages.TOLAK_NEED_REASON
     driver_says(tclient, "/tolak sakit")

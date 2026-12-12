@@ -38,7 +38,7 @@ def test_create_success_audit_and_hook(session, conn, admin_id, driver, division
     assert r.status_code == 201
     r = r.json()
     b = r["booking"]
-    assert (b["status"], b["status_label"], b["overdue"], b["source"]) == ("menunggu_konfirmasi", "Menunggu konfirmasi", False, "web")
+    assert (b["status"], b["status_label"], b["overdue"], b["source"]) == ("menunggu_konfirmasi", "Menunggu Konfirmasi", False, "web")
     assert b["ack_at"] is None and b["cancelled_by"] is None and b["cancel_reason"] is None
     assert (b["start_at"], b["end_at"]) == ("2026-11-23T14:00:00+07:00", "2026-11-23T16:00:00+07:00")
     assert (b["division"], b["driver"]["name"], b["created_by"]["id"], b["notes"]) == ("Operasional", "Budi Santoso", admin_id, "Bawa berkas")
@@ -392,8 +392,8 @@ def test_list_default_today_filters_labels_and_pagination(session, conn, driver,
     items = client.get("/api/admin/bookings").json()["items"]
     by_id = {i["id"]: (i["status"], i["status_label"]) for i in items}
     assert by_id == {
-        sched["id"]: ("terjadwal", "Terkonfirmasi"), run["id"]: ("berjalan", "Berjalan"), done["id"]: ("selesai", "Selesai"),
-        gone["id"]: ("dibatalkan", "Dibatalkan"), pend: ("menunggu_konfirmasi", "Menunggu konfirmasi"),
+        sched["id"]: ("terjadwal", "Terkonfirmasi"), run["id"]: ("berjalan", "Sedang Jalan"), done["id"]: ("selesai", "Selesai"),
+        gone["id"]: ("dibatalkan", "Dibatalkan"), pend: ("menunggu_konfirmasi", "Menunggu Konfirmasi"),
     }
     assert [i["start_at"] for i in items] == sorted(i["start_at"] for i in items)
     only = client.get("/api/admin/bookings", params=[("status", "berjalan"), ("status", "menunggu_konfirmasi")]).json()
@@ -420,10 +420,10 @@ def test_edit_updates_audits_and_hooks(session, conn, driver, division_id, notif
     r = client.patch(f"/api/admin/bookings/{b['id']}", json={"destination": "Kantor Pusat", "end_time": "17:00", "notes": "x"}, headers=hdr(csrf))
     assert r.status_code == 200
     got = r.json()["booking"]
-    assert (got["destination"], got["end_at"], got["status"]) == ("Kantor Pusat", "2026-11-23T17:00:00+07:00", "terjadwal")
+    assert (got["destination"], got["end_at"], got["status"]) == ("Kantor Pusat", "2026-11-23T17:00:00+07:00", "menunggu_konfirmasi")  # FR-43
     rows = audit_rows(conn)
     assert [x["action"] for x in rows] == ["create", "update"]
-    assert json.loads(rows[1]["changed_fields"]) == ["destination", "end_at", "notes"]
+    assert json.loads(rows[1]["changed_fields"]) == ["ack_at", "destination", "end_at", "notes", "status"]
     assert json.loads(rows[1]["before_json"])["destination"] == "Bandara Halim"
     assert notifier.kinds == ["booking_updated", "booking_updated"]  # pribadi dan grup (ARD 32 M4)
     cleared = client.patch(f"/api/admin/bookings/{b['id']}", json={"notes": ""}, headers=hdr(csrf)).json()["booking"]

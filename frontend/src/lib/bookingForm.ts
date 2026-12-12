@@ -189,21 +189,80 @@ export function overlapParams(v: BookingFormValues) {
 // "Senin, 23 Nov": hari lengkap, bulan tiga huruf, tanpa tahun (S5, S6).
 export const shortDay = (date: string) => formatLongDate(date).replace(/ \d{4}$/, '').replace(/(\d+ \w{3})\w*$/, '$1')
 
-// Baris pratinjau pesan konfirmasi ke driver di S5. Mengikuti teks server (backend/app/messages.py).
 // "Senin, 23 Nov – Selasa, 24 Nov" untuk booking lintas hari; satu hari tetap satu tanggal.
 export const dayRange = (v: Pick<BookingFormValues, 'start_date' | 'end_date'>) =>
   v.end_date && v.end_date !== v.start_date ? `${shortDay(v.start_date)} – ${shortDay(v.end_date)}` : shortDay(v.start_date)
 
-export function previewLines(v: BookingFormValues, divisionName: string, hours?: Pick<WorkHours, 'start' | 'end'>, categoryName = '-'): string[] {
-  const day = dayRange(v)
-  const when = isFullDay(v)
-    ? [`${day} · Full day${hours ? ` (${hours.start}–${hours.end})` : ''}`]
-    : isMultiDay(v)
-      ? [day, ...slotsFor(v).map((slot) => `${shortDay(slot.date)} · ${slot.start_time}${endClock(slot.end_time) ? `–${slot.end_time}` : ' sampai selesai'}`)]
-      : [endClock(v.end_time) ? `${day} · ${v.start_time}–${v.end_time}` : `${day} · ${v.start_time} sampai selesai`]
-  const lines = [...when, `Pemesan: ${v.requester_name.trim()}${divisionName ? ` (${divisionName})` : ''}`, `Kategori Tujuan: ${categoryName}`, `Tujuan: ${v.destination.trim()}`]
-  if (v.notes.trim()) lines.push(`Catatan: ${v.notes.trim()}`)
-  return lines
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const ASK_OKE = 'Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak.'
+
+export interface PreviewNames { driver: string; division: string; category: string }
+
+// Jam seperti di pesan bot: "09:00 - 10:00", "09:00 - selesai", Full Day memakai jam kerja.
+function hoursText(v: BookingFormValues, hours?: Pick<WorkHours, 'start' | 'end'>): string {
+  if (isFullDay(v)) return hours ? `${hours.start} - ${hours.end}` : 'jam kerja'
+  return `${v.start_time} - ${endClock(v.end_time) || 'selesai'}`
+}
+
+function slotText(v: BookingFormValues, hours?: Pick<WorkHours, 'start' | 'end'>): string {
+  const [y1, m1, d1] = v.start_date.split('-').map(Number)
+  const first = `${d1} ${SHORT_MONTHS[m1 - 1]} ${y1}`
+  if (!v.end_date || v.end_date === v.start_date) return `${first} ${hoursText(v, hours)}`
+  const [y2, m2, d2] = v.end_date.split('-').map(Number)
+  const last = isFullDay(v) && hours ? hours.end : endClock(v.end_time) || 'selesai'
+  return `${first} ${isFullDay(v) && hours ? hours.start : v.start_time} - ${d2} ${SHORT_MONTHS[m2 - 1]} ${y2} ${last}`
+}
+
+const SCHEDULE_FIELDS = ['schedule_type', 'start_date', 'end_date', 'start_time', 'end_time', 'day_slots']
+// Tanggal atau jam berubah (FR-43): pesanan Terjadwal kembali meminta /oke driver.
+export const scheduleChanged = (after: BookingFormValues, before: BookingFormValues) =>
+  Object.keys(changedBookingFields(after, before)).some((k) => SCHEDULE_FIELDS.includes(k))
+
+// Baris "Berubah:" seperti change_lines di backend/app/messages.py.
+function changeLines(before: BookingFormValues, after: BookingFormValues, was: PreviewNames, now: PreviewNames, hours?: Pick<WorkHours, 'start' | 'end'>): string[] {
+  const pairs: [string, string, string][] = []
+  if (before.requester_name.trim() !== after.requester_name.trim()) pairs.push(['Pemesan', before.requester_name.trim(), after.requester_name.trim()])
+  if (before.division_id !== after.division_id) pairs.push(['Divisi', was.division, now.division])
+  if (before.destination.trim() !== after.destination.trim()) pairs.push(['Tujuan', before.destination.trim(), after.destination.trim()])
+  if (before.category_id !== after.category_id) pairs.push(['Kategori', was.category, now.category])
+  if (scheduleChanged(after, before)) {
+    pairs.push(['Jadwal', slotText(before, hours), slotText(after, hours)])
+  }
+  if (before.notes.trim() !== after.notes.trim()) pairs.push(['Catatan', before.notes.trim() || '-', after.notes.trim() || '-'])
+  return pairs.map(([label, old, next]) => `Berubah: ${label} dari ${old} jadi ${next}`)
+}
+
+export interface PreviewInput {
+  title: string
+  asks: boolean
+  v: BookingFormValues
+  now: PreviewNames
+  creator: { name: string; role: 'admin' | 'pegawai' }
+  hours?: Pick<WorkHours, 'start' | 'end'>
+  // Perubahan terhadap nilai awal, hanya untuk pratinjau Ubah.
+  before?: { v: BookingFormValues; names: PreviewNames }
+}
+
+// Pratinjau pesan ke driver. Mengikuti _booking_notice di backend/app/messages.py: judul, garis, isi, Pembuat, ajakan.
+export function previewMessage({ title, asks, v, now, creator, hours, before }: PreviewInput): string[] {
+  const days = v.end_date && v.end_date !== v.start_date && !(isFullDay(v) && v.end_date === v.start_date)
+    ? `${formatLongDate(v.start_date)} sampai ${formatLongDate(v.end_date)}`
+    : formatLongDate(v.start_date)
+  return [
+    title,
+    '---',
+    `Driver: ${now.driver}`,
+    `Hari: ${days}`,
+    `Jam: ${hoursText(v, hours)}`,
+    `Pemesan: ${v.requester_name.trim()} (${now.division})`,
+    `Kategori Tujuan: ${now.category}`,
+    `Tujuan: ${v.destination.trim()}`,
+    `Catatan: ${v.notes.trim() || '-'}`,
+    ...(before ? changeLines(before.v, v, before.names, now, hours) : []),
+    '---',
+    `Pembuat: ${creator.name} (${creator.role})`,
+    ...(asks ? ['', ASK_OKE] : []),
+  ]
 }
 
 // Ganti tanggal mulai. Tanggal selesai ikut bila tadinya sama dengan tanggal mulai (perjalanan sehari), atau bila tertinggal sebelum tanggal baru.
@@ -279,23 +338,4 @@ export function changedBookingFields(values: BookingFormValues, original: Bookin
   const next = bookingPayload(values) as AnyPayload
   const before = bookingPayload(original) as AnyPayload
   return Object.fromEntries(Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(before[k])).map((k) => [k, next[k]])) as Partial<Payload>
-}
-
-// Sama dengan FIELD_LABELS di backend/app/messages.py, untuk baris "Berubah:" di pratinjau T3.
-const CHANGE_LABELS: Record<string, string> = {
-  requester_name: 'Pemesan',
-  division_id: 'Divisi',
-  category_id: 'Kategori',
-  destination: 'Tujuan',
-  notes: 'Catatan',
-  schedule_type: 'Jenis jadwal',
-  start_date: 'Jadwal',
-  end_date: 'Jadwal',
-  start_time: 'Jadwal',
-  end_time: 'Jadwal',
-  day_slots: 'Jadwal',
-}
-
-export function changeLabels(changes: Partial<Payload>): string[] {
-  return [...new Set(Object.keys(changes).map((k) => CHANGE_LABELS[k]).filter((l): l is string => Boolean(l)))]
 }

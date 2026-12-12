@@ -45,6 +45,17 @@
             "title": "Generated At",
             "type": "string"
           },
+          "grab_contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GrabContact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nama admin kontak Grab Bisnis (hanya nama), null bila belum diatur."
+          },
           "range": {
             "$ref": "#/components/schemas/DashboardRange"
           },
@@ -68,7 +79,8 @@
           "summary",
           "drivers",
           "timeline",
-          "recent_history"
+          "recent_history",
+          "grab_contact"
         ],
         "title": "Dashboard",
         "type": "object"
@@ -290,6 +302,19 @@
           "items"
         ],
         "title": "DriverOptions",
+        "type": "object"
+      },
+      "GrabContact": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "GrabContact",
         "type": "object"
       },
       "OpenBookings": {
@@ -643,121 +668,6 @@
           }
         },
         "summary": "Get Open Bookings"
-      }
-    },
-    "/api/public/history": {
-      "get": {
-        "operationId": "get_history_api_public_history_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "driver_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Driver Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "From"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "date",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "To"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "terjadwal",
-                    "berjalan",
-                    "selesai",
-                    "dibatalkan"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "maximum": 100000,
-              "minimum": 1,
-              "title": "Page",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "page_size",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "minimum": 1,
-              "title": "Page Size",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BookingPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get History"
       }
     },
     "/api/public/schedule": {

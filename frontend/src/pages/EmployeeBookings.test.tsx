@@ -190,3 +190,14 @@ it('filters history by status across all server pages', async () => {
   await choose('Status', 'Selesai')
   expect(await screen.findByText('Kantor Nadia')).toBeInTheDocument()
 })
+
+it('lets an employee mark an own running booking as done (JAPRI-194 B1)', async () => {
+  const fetcher = stubApi((url, init) => {
+    if (url.pathname === '/api/employee/bookings/1/complete' && init?.method === 'POST') return json(adminBooking(1))
+    return url.pathname === '/api/employee/bookings' ? json({ items: [adminBooking(1, { status: 'berjalan', requester_employee_id: 1 })], page: 1, page_size: 10, total: 1 }) : null
+  })
+  renderAt('/pegawai/riwayat')
+  await userEvent.click(await screen.findByRole('button', { name: /^Tandai Selesai pesanan/ }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Tandai Selesai' }))
+  await waitFor(() => expect(fetcher.mock.calls.some(([input]) => String(input) === '/api/employee/bookings/1/complete')).toBe(true))
+})

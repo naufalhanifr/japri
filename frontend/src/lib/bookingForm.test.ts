@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   bookingPayload,
   changedBookingFields,
-  changeLabels,
   dayRange,
   emptyBooking,
   END_TIMES,
@@ -10,7 +9,8 @@ import {
   START_TIMES,
   timeChoices,
   overlapParams,
-  previewLines,
+  previewMessage,
+  scheduleChanged,
   withStartDate,
   scheduleComplete,
   validateBooking,
@@ -109,17 +109,32 @@ describe('scheduleComplete and overlapParams', () => {
   })
 })
 
-describe('previewLines', () => {
-  it('matches the confirmation request the driver receives', () => {
-    expect(previewLines(filled, 'Keuangan')).toEqual(['Senin, 23 Nov · 13:00–16:00', 'Pemesan: Sari (Keuangan)', 'Kategori Tujuan: -', 'Tujuan: Bandara Soekarno-Hatta'])
-    expect(previewLines({ ...filled, end_time: OPEN_END }, '')[0]).toBe('Senin, 23 Nov · 13:00 sampai selesai')
-    expect(previewLines({ ...filled, schedule_type: 'full_day', notes: 'Bawa papan nama.' }, 'Keuangan', { start: '07:30', end: '16:30' }, 'Rapat')).toEqual([
-      'Senin, 23 Nov · Full day (07:30–16:30)',
-      'Pemesan: Sari (Keuangan)',
-      'Kategori Tujuan: Rapat',
-      'Tujuan: Bandara Soekarno-Hatta',
-      'Catatan: Bawa papan nama.',
+describe('previewMessage', () => {
+  const now = { driver: 'Budi', division: 'Keuangan', category: 'Rapat' }
+  const creator = { name: 'Alvin', role: 'admin' as const }
+  it('matches the confirmation request the bot sends', () => {
+    expect(previewMessage({ title: 'Konfirmasi Pesanan', asks: true, v: filled, now, creator })).toEqual([
+      'Konfirmasi Pesanan', '---', 'Driver: Budi', 'Hari: Senin, 23 November 2026', 'Jam: 13:00 - 16:00',
+      'Pemesan: Sari (Keuangan)', 'Kategori Tujuan: Rapat', 'Tujuan: Bandara Soekarno-Hatta', 'Catatan: -',
+      '---', 'Pembuat: Alvin (admin)', '', 'Balas /oke untuk menerima jadwal ini, atau /tolak dan alasannya untuk menolak.',
     ])
+  })
+  it('shows open end, full day hours and the day range like the server', () => {
+    const lines = (v: typeof filled, hours?: { start: string; end: string }) => previewMessage({ title: 'T', asks: false, v, now, creator, hours })
+    expect(lines({ ...filled, end_time: OPEN_END })).toContain('Jam: 13:00 - selesai')
+    expect(lines({ ...filled, schedule_type: 'full_day' }, { start: '07:30', end: '16:30' })).toContain('Jam: 07:30 - 16:30')
+    expect(lines({ ...filled, end_date: '2026-11-24' })).toContain('Hari: Senin, 23 November 2026 sampai Selasa, 24 November 2026')
+  })
+  it('lists changes as "dari ... jadi ..." and asks /oke only when told', () => {
+    const lines = previewMessage({ title: 'Jadwal Diubah', asks: false, v: { ...filled, end_time: '17:30', destination: 'Halim' }, now, creator,
+      before: { v: filled, names: now } })
+    expect(lines).toContain('Berubah: Tujuan dari Bandara Soekarno-Hatta jadi Halim')
+    expect(lines).toContain('Berubah: Jadwal dari 23 Nov 2026 13:00 - 16:00 jadi 23 Nov 2026 13:00 - 17:30')
+    expect(lines).not.toContain('')
+  })
+  it('detects schedule changes only', () => {
+    expect(scheduleChanged({ ...filled, end_time: '17:30' }, filled)).toBe(true)
+    expect(scheduleChanged({ ...filled, destination: 'Halim' }, filled)).toBe(false)
   })
   it('labels the work hours for the form note', () => {
     expect(workHoursLabel({ start: '07:30', end: '16:30' })).toBe('07.30–16.30')
@@ -152,11 +167,10 @@ describe('editing helpers', () => {
     expect(valuesFromBooking(source)).toMatchObject({ driver_id: '3', start_date: '2026-11-23', start_time: '13:00', end_time: '16:00', notes: '' })
     expect(valuesFromBooking({ ...source, end_at: null }).end_time).toBe(OPEN_END)
   })
-  it('sends only changed fields and labels them like the server', () => {
+  it('sends only changed fields', () => {
     const original = valuesFromBooking(source)
     const changes = changedBookingFields({ ...original, end_time: '17:30', destination: 'Halim' }, original)
     expect(changes).toEqual({ end_time: '17:30', destination: 'Halim' })
-    expect(changeLabels(changes)).toEqual(['Tujuan', 'Jadwal'])
     expect(changedBookingFields(original, original)).toEqual({})
   })
   it('clears the end time by sending both end fields as null', () => {

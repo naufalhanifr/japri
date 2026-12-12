@@ -24,10 +24,13 @@ export function Dashboard() {
   const chatBase = auth.status === 'admin' ? '/api/admin/drivers' : auth.status === 'employee' && !auth.employee.must_change_password ? '/api/employee/drivers' : null
   // Teks Standby menurut peran (dok 09, JAPRI-185); driver tidak memesan, jadi kartunya tanpa kalimat.
   const booker = auth.status === 'admin' || auth.status === 'employee'
-  const standbyCard = booker ? 'Bisa dipesan lewat menu Pesan Driver.' : auth.status === 'driver' ? undefined : 'Hubungi Alvin lewat telegram atau Login untuk memesan.'
+  // Nama kontak Grab Bisnis datang dari server (05 §6.2 {kontak}); belum diatur berarti teks tanpa nama.
+  const contactName = state.status === 'ready' ? state.data.grab_contact?.display_name : undefined
+  const visitorHint = contactName ? `Hubungi ${contactName} lewat telegram atau Login untuk memesan.` : 'Login untuk memesan.'
+  const standbyCard = booker ? 'Bisa dipesan lewat menu Pesan Driver.' : auth.status === 'driver' ? undefined : visitorHint
   const standbyDetail = booker
     ? 'Driver bisa dipesan lewat menu Pesan Driver.'
-    : auth.status === 'driver' ? 'Driver bisa dipesan.' : 'Driver bisa dipesan. Hubungi Alvin lewat telegram atau Login untuk memesan.'
+    : auth.status === 'driver' ? 'Driver bisa dipesan.' : `Driver bisa dipesan. ${visitorHint}`
   const [opened, setOpened] = useState<{ driverId: number; trigger: HTMLElement | null } | null>(null)
 
   const data = state.status === 'ready' ? state.data : null
