@@ -4,7 +4,7 @@ export type IconName =
   | 'running' | 'standby' | 'cuti' | 'scheduled' | 'done' | 'cancelled' | 'overdue'
   | 'info' | 'calendar' | 'prev' | 'next' | 'menu' | 'close' | 'lock' | 'logout' | 'offline'
   | 'link' | 'blocked' | 'car' | 'chevron' | 'trip' | 'user-check' | 'calendar-x'
-  | 'dashboard' | 'users' | 'tag' | 'clock' | 'history' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders' | 'sort'
+  | 'dashboard' | 'users' | 'tag' | 'clock' | 'route' | 'user' | 'eye' | 'eye-off' | 'search' | 'edit' | 'trash' | 'key' | 'check' | 'sliders' | 'sort'
 
 const SOLID = { fill: 'currentColor' }
 const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'butt' as const, strokeLinejoin: 'miter' as const }
@@ -93,12 +93,13 @@ const GLYPHS: Record<IconName, ReactNode> = {
       <path d="M8 4.6V8l2.3 1.5" {...LINE} strokeWidth={1.5} />
     </>
   ),
-  // Menu Pesanan (Figma Sidebar): lingkaran terpotong seperempat dengan jarum jam.
-  history: (
-    <>
-      <path d="M13.5 8A5.5 5.5 0 1 1 7.93 2.5L8 8z" {...LINE} strokeWidth={1.5} />
-      <path d="M8 4.8v3.5l2.2 1.3" {...LINE} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-    </>
+  // Menu Pesanan (Figma DS 7621:273): ikon route Lucide, grid 24 dikecilkan ke 16 px.
+  route: (
+    <g transform="scale(0.66667)" {...LINE} strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="6" cy="19" r="3" />
+      <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+      <circle cx="18" cy="5" r="3" />
+    </g>
   ),
   user: (
     <>
