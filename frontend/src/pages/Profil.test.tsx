@@ -59,6 +59,7 @@ describe('Profil', () => {
     await user.type(npp, '100999')
     await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }))
     expect(await screen.findByText('NPP sudah dipakai akun lain.')).toBeInTheDocument()
+    expect(screen.getByLabelText('NPP')).toHaveFocus()
   })
 
   it('checks the new password locally and keeps a wrong current password out of the expired-session flow', async () => {
@@ -71,6 +72,7 @@ describe('Profil', () => {
     await user.type(section.getByLabelText('Konfirmasi Password Baru', { selector: 'input' }), 'beda-sekali-ya')
     await user.click(section.getByRole('button', { name: 'Ganti Password' }))
     expect(await section.findByText('Konfirmasi tidak sama dengan password baru.')).toBeInTheDocument()
+    expect(section.getByLabelText('Konfirmasi Password Baru', { selector: 'input' })).toHaveFocus()
 
     await user.clear(section.getByLabelText('Konfirmasi Password Baru', { selector: 'input' }))
     await user.type(section.getByLabelText('Konfirmasi Password Baru', { selector: 'input' }), 'password-baru-12')

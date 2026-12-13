@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { useFocusInvalid } from '../hooks/useFocusInvalid'
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { Field, FieldError } from './Fields'
@@ -27,6 +28,7 @@ export function PasswordChangeForm({ currentLabel = 'Password Saat Ini' }: { cur
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const id = (name: string) => `${base}-${name}`
+  const formRef = useFocusInvalid(errors)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -60,7 +62,7 @@ export function PasswordChangeForm({ currentLabel = 'Password Saat Ini' }: { cur
   })
 
   return (
-    <form className="profile-form" onSubmit={submit} noValidate>
+    <form ref={formRef} className="profile-form" onSubmit={submit} noValidate>
       {failed && <Banner tone="danger" title="Password Belum Diganti">Password belum diganti. Periksa koneksi, lalu coba lagi.</Banner>}
       <Field label={currentLabel} htmlFor={id('current')}>
         <PasswordField {...props('current')} autoComplete="current-password" value={current} onChange={setCurrent} />
