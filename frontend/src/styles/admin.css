@@ -1007,6 +1007,11 @@
   .booking-table td[data-label="Aksi"] { min-width: 0; overflow: visible; }
 }
 
+/* Tabel bertanggal di bawah 1280: min-width = jumlah kolom tetap (784) + Tujuan 160 + garis tepi 2, sisanya bergulir di wadah. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .booking-table:has(.col-date) { min-width: 946px; }
+}
+
 /* Empat ikon (Detail, Ubah, Batalkan, Tandai Selesai) tetap satu baris: 4 x 40 + 3 x 8 + padding sel 16. */
 @media (min-width: 1280px) {
   .booking-table:has(.col-date) th.col-aksi { width: 200px; }
