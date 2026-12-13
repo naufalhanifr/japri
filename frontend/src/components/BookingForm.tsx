@@ -24,6 +24,7 @@ import {
   shortDay,
   slotsFor,
   START_TIMES,
+  categoryEmptyText,
   driverBlock,
   timeChoices,
   validateBooking,
@@ -519,7 +520,7 @@ export function BookingForm({
               value={v.category_id}
               options={categories}
               placeholder="Pilih atau ketik kategori"
-              emptyText={values.division_id ? 'Kategori tidak ditemukan.' : 'Pilih pemesan dulu.'}
+              emptyText={categoryEmptyText(Boolean(values.division_id))}
               onChange={put('category_id')}
               onCreate={creating || !values.division_id ? undefined : (name) => void createCategory(name, put('category_id'))}
             />

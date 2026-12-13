@@ -3,7 +3,7 @@ import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, type Hi
 import { ApiError } from '../api/client'
 import type { AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, emptyBooking, END_TIMES, isMultiDay, OPEN_END, slotsFor, START_TIMES, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, categoryEmptyText, emptyBooking, END_TIMES, isMultiDay, OPEN_END, slotsFor, START_TIMES, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 import { DaySlotFields } from './DaySlotFields'
@@ -89,7 +89,7 @@ export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
       </Field>
 
       <Field label="Kategori Tujuan" htmlFor={id('category_id')}>
-        <SelectField id={id('category_id')} labelId={`${id('category_id')}-label`} invalid={Boolean(errors.category_id)} value={values.category_id} placeholder="Pilih kategori"
+        <SelectField id={id('category_id')} labelId={`${id('category_id')}-label`} invalid={Boolean(errors.category_id)} value={values.category_id} placeholder="Pilih kategori" emptyText={categoryEmptyText(Boolean(values.division_id))}
           options={categoryList.map((c) => ({ value: String(c.id), label: c.name }))} onChange={(v) => set('category_id', v)} />
         {err('category_id')}
       </Field>

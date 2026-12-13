@@ -67,6 +67,9 @@ export function driverBlock(linked: boolean, state: string | null | undefined): 
   return state === 'cuti' ? 'Sedang Cuti' : null
 }
 
+// Isi dropdown Kategori yang kosong: kategori bergantung pada divisi pemesan.
+export const categoryEmptyText = (hasRequester: boolean) => (hasRequester ? 'Kategori tidak ditemukan.' : 'Pilih pemesan dulu.')
+
 export const INVALID_TIME = 'Jam tidak valid. Pakai format 24 jam, misalnya 09:00.'
 export const END_REQUIRED = 'Pilih jam selesai atau Sampai Selesai.'
 
