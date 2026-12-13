@@ -217,4 +217,16 @@ describe('Escape inside a dialog (JAPRI-210 T9)', () => {
     expect(box).toHaveAttribute('aria-expanded', 'false')
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it('also closes the dropdown when focus is elsewhere, as in Safari where tapping a button does not focus it', async () => {
+    const onClose = vi.fn()
+    render(<Popup title="Sheet" onClose={onClose}><Select /></Popup>)
+    const box = screen.getByRole('combobox', { name: 'Divisi' })
+    await userEvent.click(box)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    fireEvent(screen.getByRole('dialog', { hidden: true }), new Event('cancel', { cancelable: true }))
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
+  })
 })

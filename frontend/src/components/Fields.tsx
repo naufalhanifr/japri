@@ -44,6 +44,27 @@ function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>
   }, [open, rootRef, popupRef])
 }
 
+// Escape saat dropdown terbuka hanya menutup dropdown, walau fokus tidak di isiannya: Safari tidak memberi fokus ke
+// tombol yang diketuk, jadi keydown tidak sampai ke isian dan dialog induk ikut tertutup (JAPRI-210 T9).
+function useEscapeClose(open: boolean, close: () => void) {
+  const closeRef = useRef(close)
+  useEffect(() => {
+    closeRef.current = close
+  })
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      markEscapeHandled()
+      closeRef.current()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open])
+}
+
 // Menutup hanya saat ketuk di luar: tekan dan lepas di tempat yang sama. Gulir sentuh berakhir sebagai pointercancel
 // atau bergeser jauh, jadi tidak dihitung sebagai ketuk.
 const TAP_SLOP = 10
@@ -138,6 +159,7 @@ export function SelectField({
   const popupRef = useRef<HTMLDivElement>(null)
   usePopupPlacement(open, rootRef, popupRef)
   useOutsideTap(open, rootRef, () => setOpen(false))
+  useEscapeClose(open, () => setOpen(false))
   const selected = options.find((o) => o.value === value)
 
   // Daftar panjang (jam 15 menit): opsi aktif selalu terlihat saat membuka dan saat memakai panah.
@@ -274,6 +296,7 @@ export function ComboField({
   }
   // Tidak menutup lewat onBlur: di layar sentuh blur datang sebelum klik pilihan dan popup hilang sebelum tap terbaca.
   useOutsideTap(open, comboRef, close)
+  useEscapeClose(open, dismiss)
   const choose = (index: number) => {
     const option = matches[index]
     if (!option || option.disabled) return
