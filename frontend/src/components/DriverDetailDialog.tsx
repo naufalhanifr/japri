@@ -2,6 +2,7 @@ import type { DriverCardData, PublicBooking } from '../api/types'
 import { formatLongDate, wibParts } from '../lib/date'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
+import { isUnlinked, UNLINKED_TEXT } from '../lib/drivers'
 import { StatusBadge } from './StatusBadge'
 import { TripCard } from './TripCard'
 import { Popup } from './Popup'
@@ -27,7 +28,7 @@ export function DriverDetailDialog({ card, onClose, standbyText, chatHref }: Pro
           <p className="detail__name">{driver.name}</p>
           <p className="detail__vehicle">{driver.vehicle_type} · {driver.vehicle_plate}</p>
         </div>
-        {state && <StatusBadge kind={state} />}
+        {state && <StatusBadge kind={isUnlinked(card) ? 'nonaktif' : state} />}
       </div>
 
       <div className="detail__content">
@@ -37,7 +38,7 @@ export function DriverDetailDialog({ card, onClose, standbyText, chatHref }: Pro
             <p>
               {state === 'cuti'
                 ? 'Driver ini sedang cuti dan tidak bisa dipesan.'
-                : card.bookable === false ? null : standbyText}
+                : isUnlinked(card) ? UNLINKED_TEXT : standbyText}
             </p>
           </div>
         ) : (

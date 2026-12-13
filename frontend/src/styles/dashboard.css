@@ -81,6 +81,12 @@
   font-weight: var(--jp-weight-bold);
 }
 
+/* Figma kartu Jadwal Hari Ini (122:40625): judul kartu 16/20. */
+.panel__title--card {
+  font-size: 16px;
+  line-height: 20px;
+}
+
 .state-panel {
   display: flex;
   flex-direction: column;
@@ -278,26 +284,25 @@ button.driver-card:hover {
   gap: var(--jp-space-4);
 }
 
-/* Legenda menempel di bawah tombol zoom (32 px), sehingga jaraknya 4 px dari judul tanpa menimpa tombol. */
-.tl-head + .legend {
-  margin-top: calc(-1 * var(--jp-space-4));
-}
-
 .tl-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--jp-space-3);
+  min-height: 32px;
 }
 
+/* Figma W1 (122:40718): 124 x 32, tombol 32, nilai 44 px. */
 .tl-zoom {
   display: flex;
   align-items: center;
   gap: var(--jp-space-2);
+  font-size: var(--jp-font-body);
+  line-height: var(--jp-font-line-body);
 }
 
 .tl-zoom__value {
-  min-width: 5ch;
+  min-width: 44px;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -307,7 +312,8 @@ button.driver-card:hover {
   height: 32px;
   padding: 0;
   border: 1px solid var(--jp-line-strong);
-  border-radius: var(--jp-radius-control);
+  border-radius: 8px;
+  font-weight: var(--jp-weight-medium);
   background: var(--jp-card);
   color: var(--jp-ink);
   font: inherit;
@@ -354,6 +360,11 @@ button.driver-card:hover {
   border-top: 1px solid var(--jp-line);
 }
 
+/* Garis atas baris ikut dalam tinggi 56 px seperti di Figma, jadi baris berurutan bertumpuk 1 px. */
+.tl-row:not(.tl-row--axis) + .tl-row {
+  margin-top: -1px;
+}
+
 .tl-row::after {
   content: "";
 }
@@ -391,7 +402,9 @@ button.driver-card:hover {
 }
 
 .tl-label__name {
-  font-weight: var(--jp-weight-medium);
+  font-size: var(--jp-font-caption);
+  line-height: var(--jp-font-line-caption);
+  font-weight: var(--jp-weight-bold);
   overflow-wrap: anywhere;
 }
 
@@ -405,7 +418,7 @@ button.driver-card:hover {
 }
 
 .tl-track--axis {
-  height: 36px;
+  height: 32px;
   background-image: none;
   z-index: 1;
 }
@@ -449,12 +462,12 @@ button.driver-card:hover {
 
 .tl-leave {
   position: absolute;
-  inset: var(--tl-inset);
+  inset: 8px var(--tl-inset);
   display: flex;
   align-items: center;
   background: var(--jp-cuti-bg);
   color: var(--jp-cuti-fg);
-  border-radius: var(--jp-radius-small);
+  border-radius: 8px;
   font-weight: var(--jp-weight-medium);
 }
 
@@ -478,8 +491,8 @@ button.driver-card:hover {
 
 .tl-bar {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 6px;
+  bottom: 6px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -489,7 +502,7 @@ button.driver-card:hover {
   overflow: hidden;
   text-align: left;
   border: 1px solid transparent;
-  border-radius: var(--jp-radius-small);
+  border-radius: 8px;
   font-size: var(--jp-font-caption);
   line-height: var(--jp-font-line-caption);
   z-index: 1;

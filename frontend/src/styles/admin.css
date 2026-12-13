@@ -394,11 +394,12 @@
 }
 
 .booking-table th {
-  padding: var(--jp-space-2) var(--jp-space-4);
+  padding: var(--jp-space-4);
   white-space: nowrap;
   border-bottom: 1px solid var(--jp-line);
   color: var(--jp-ink2);
   font-size: var(--jp-font-caption);
+  line-height: 16px;
   font-weight: var(--jp-weight-regular);
   text-align: left;
 }
@@ -985,7 +986,6 @@
   .booking-table th,
   .booking-table td { overflow: hidden; text-overflow: ellipsis; padding-left: var(--jp-space-3); padding-right: var(--jp-space-3); }
   .cell-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .booking-table th { white-space: normal; }
   .booking-table th.col-no { width: 52px; }
   .booking-table th.col-date { width: 110px; }
   .booking-table th.col-time { width: 120px; }
@@ -994,12 +994,27 @@
   /* Tabel bertanggal punya banyak kolom: ikon aksi dua per baris sampai layar lebar. */
   .booking-table th.col-aksi { width: 196px; }
   .booking-table:has(.col-date) th.col-aksi { width: 112px; }
+  /* Tabel bertanggal (9 kolom): padding sel 8 px dan Kategori Tujuan 120 px agar kepala kolom satu baris (48 px, Figma 41:309). */
+  .booking-table:has(.col-date) th,
+  .booking-table:has(.col-date) td { padding-left: var(--jp-space-2); padding-right: var(--jp-space-2); }
+  .booking-table:has(.col-date) th.col-no { width: 44px; }
+  .booking-table:has(.col-date) th.col-date { width: 98px; }
+  .booking-table:has(.col-date) th.col-time { width: 104px; }
+  .booking-table:has(.col-date) th.col-status { width: 154px; }
+  .booking-table th.col-category { width: 120px; }
+  .booking-table th.col-driver { width: 68px; }
+  .booking-table th.col-requester { width: 84px; }
   .booking-table td[data-label="Aksi"] { min-width: 0; overflow: visible; }
 }
 
-/* Empat ikon (Detail, Ubah, Batalkan, Tandai Selesai) tetap satu baris: 4 x 40 + 3 x 8 + padding sel 32. */
+/* Tabel bertanggal di bawah 1280: min-width = jumlah kolom tetap (784) + Tujuan 160 + garis tepi 2, sisanya bergulir di wadah. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .booking-table:has(.col-date) { min-width: 946px; }
+}
+
+/* Empat ikon (Detail, Ubah, Batalkan, Tandai Selesai) tetap satu baris: 4 x 40 + 3 x 8 + padding sel 16. */
 @media (min-width: 1280px) {
-  .booking-table:has(.col-date) th.col-aksi { width: 224px; }
+  .booking-table:has(.col-date) th.col-aksi { width: 200px; }
   .booking-table:has(.col-date) td.col-aksi .booking-table__actions { flex-wrap: nowrap; }
 }
 
@@ -1023,7 +1038,8 @@
 .check-row input { width: 18px; height: 18px; accent-color: var(--jp-ink); }
 
 /* Kepala kolom yang bisa diurutkan (PRD 20 V7). */
-.sort-th { display: inline-flex; align-items: center; gap: var(--jp-space-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sort-th__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sort-th { max-width: 100%; display: inline-flex; align-items: center; gap: var(--jp-space-1); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .sort-th.is-asc, .sort-th.is-desc { color: var(--jp-ink); font-weight: var(--jp-weight-medium); }
 .sort-th.is-asc .icon { transform: rotate(180deg); }
 

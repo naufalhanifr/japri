@@ -3,6 +3,11 @@ import type { AdminDriver } from '../api/types'
 
 export type DriverAction = 'edit' | 'telegram' | 'leave_start' | 'leave_end' | 'deactivate' | 'activate'
 
+// Kartu Standby yang belum tertaut Telegram tidak bisa dipesan: lencana Nonaktif dan alasannya, untuk semua peran (JAPRI-207).
+// Driver Cuti dan Sedang Jalan tetap memakai keadaannya sendiri.
+export const UNLINKED_TEXT = 'Driver belum menghubungkan ke Telegram.'
+export const isUnlinked = (card: { bookable?: boolean; state: string | null }) => card.bookable === false && card.state === 'standby'
+
 // Hanya driver aktif yang perlu terhubung: driver nonaktif tidak menerima booking.
 export const needsTelegram = (driver: AdminDriver) => driver.is_active && !driver.telegram.linked
 

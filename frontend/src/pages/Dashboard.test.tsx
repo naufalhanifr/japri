@@ -105,20 +105,33 @@ describe('Dashboard (S1)', () => {
   })
 
 
-  it('shows only the Standby badge for a driver who cannot be booked, for every role (JAPRI-197)', async () => {
+  it('shows Nonaktif with the Telegram reason for a Standby driver who is not linked, for every role (JAPRI-207)', async () => {
     const user = userEvent.setup()
-    stubApi(() => json(dashboard({ drivers: [card(1, { bookable: false })] })))
+    stubApi(() => json(dashboard({ drivers: [card(1, { bookable: false }), card(2, { bookable: false, state: 'cuti' })] })))
     const guest = renderAt()
     await screen.findAllByText('Driver 1')
+    const first = screen.getByRole('button', { name: /Driver 1/ })
+    expect(within(first).getByText('Nonaktif')).toBeInTheDocument()
+    // Kartu ringkasan Standby tidak menghitung driver Nonaktif.
+    expect(within(screen.getByText('Standby', { selector: 'dt' }).parentElement!).getByText('0')).toBeInTheDocument()
+    expect(within(first).getByText('Driver belum menghubungkan ke Telegram.')).toBeInTheDocument()
     expect(screen.queryByText(/Login untuk memesan|Hubungi/)).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /Driver 1/ }))
-    expect(screen.queryByText(/Driver bisa dipesan/)).not.toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /Driver 2/ })).getByText('Cuti')).toBeInTheDocument()
+    await user.click(first)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Nonaktif')).toBeInTheDocument()
+    expect(within(dialog).getByText('Driver belum menghubungkan ke Telegram.')).toBeInTheDocument()
     guest.unmount()
 
     authState = { status: 'employee', employee: { must_change_password: false } }
     renderAt()
-    await screen.findAllByText('Driver 1')
-    expect(screen.queryByText(/Pesan Driver/)).not.toBeInTheDocument()
+    expect(within(await screen.findByRole('button', { name: /Driver 1/ })).getByText('Driver belum menghubungkan ke Telegram.')).toBeInTheDocument()
+  })
+
+  it('tells a visitor to log in on a bookable Standby driver (JAPRI-207)', async () => {
+    stubApi(() => json(dashboard({ drivers: [card(1, { bookable: true })] })))
+    renderAt()
+    expect(await screen.findByText('Login untuk memesan.')).toBeInTheDocument()
   })
 
   it('words the Standby hint by role: visitors contact Alvin, signed-in users use Pesan Driver, drivers get no card line', async () => {

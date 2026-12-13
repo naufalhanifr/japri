@@ -2,6 +2,7 @@ import type { DriverCardData } from '../api/types'
 import { formatWhen } from '../lib/date'
 import { bookingFacts, FactText } from './BookingFacts'
 import { Avatar } from './Avatar'
+import { isUnlinked, UNLINKED_TEXT } from '../lib/drivers'
 import { StatusBadge } from './StatusBadge'
 
 interface Props {
@@ -56,7 +57,7 @@ function LiveBody({ card, standbyText }: { card: DriverCardData; standbyText?: s
     <span className="driver-card__body">
       {state && (
         <span className="driver-card__badges">
-          <StatusBadge kind={state} />
+          <StatusBadge kind={isUnlinked(card) ? 'nonaktif' : state} />
         </span>
       )}
       {state === 'sedang_jalan' && current && (
@@ -73,7 +74,7 @@ function LiveBody({ card, standbyText }: { card: DriverCardData; standbyText?: s
           {more > 0 && <span className="driver-card__line">+{more} pesanan berjalan lainnya</span>}
         </span>
       )}
-      {state === 'standby' && standbyText && card.bookable !== false && <span className="driver-card__line">{standbyText}</span>}
+      {state === 'standby' && (isUnlinked(card) ? UNLINKED_TEXT : standbyText) && <span className="driver-card__line">{isUnlinked(card) ? UNLINKED_TEXT : standbyText}</span>}
       {state === 'cuti' && <span className="driver-card__line">Sedang Cuti</span>}
     </span>
   )

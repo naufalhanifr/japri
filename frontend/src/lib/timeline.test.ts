@@ -7,18 +7,20 @@ const at = (h: number, m = 0, date = DAY) => `${date}T${String(h).padStart(2, '0
 const item = (...bookings: ReturnType<typeof booking>[]) => [{ driver_id: 1, bookings }]
 
 describe('layoutTimeline', () => {
-  it('always spans 01:00-24:00 whatever the data (D9)', () => {
+  it('always spans 00:00-24:00 whatever the data (D9)', () => {
     const layout = layoutTimeline(item(booking({ id: 1, start_at: at(9), end_at: at(10) })), DAY, null)
-    expect([layout.startHour, layout.endHour]).toEqual([1, 24])
-    expect(layout.hours).toHaveLength(24)
-    expect(layout.rows[0].lanes[0][0].leftPct).toBeCloseTo(((9 - 1) / 23) * 100)
-    expect(layout.rows[0].lanes[0][0].widthPct).toBeCloseTo((1 / 23) * 100)
+    expect([layout.startHour, layout.endHour]).toEqual([0, 24])
+    expect(layout.hours).toHaveLength(25)
+    expect(layout.rows[0].lanes[0][0].leftPct).toBeCloseTo((9 / 24) * 100)
+    expect(layout.rows[0].lanes[0][0].widthPct).toBeCloseTo((1 / 24) * 100)
   })
 
-  it('clips bookings that start before 01:00 or end after 24:00 and marks the cut', () => {
-    const early = layoutTimeline(item(booking({ id: 1, start_at: at(0), end_at: at(3) })), DAY, null).rows[0].lanes[0][0]
+  it('clips bookings that start before 00:00 or end after 24:00 and marks the cut', () => {
+    const early = layoutTimeline(item(booking({ id: 1, start_at: at(22, 0, '2026-11-23'), end_at: at(3) })), DAY, null).rows[0].lanes[0][0]
     expect(early).toMatchObject({ leftPct: 0, clippedStart: true, clippedEnd: false })
-    expect(early.widthPct).toBeCloseTo((2 / 23) * 100)
+    expect(early.widthPct).toBeCloseTo((3 / 24) * 100)
+    const midnight = layoutTimeline(item(booking({ id: 1, start_at: at(0), end_at: at(3) })), DAY, null).rows[0].lanes[0][0]
+    expect(midnight).toMatchObject({ leftPct: 0, clippedStart: false })
     const late = layoutTimeline(item(booking({ id: 1, start_at: at(22), end_at: at(2, 0, '2026-11-25') })), DAY, null).rows[0].lanes[0][0]
     expect(late).toMatchObject({ clippedStart: false, clippedEnd: true })
     expect(late.leftPct + late.widthPct).toBeCloseTo(100)
@@ -28,7 +30,7 @@ describe('layoutTimeline', () => {
     const done = booking({ id: 1, status: 'selesai', start_at: at(9, 30), end_at: at(10), completed_at: at(9, 30) })
     const lanes = layoutTimeline(item(done), DAY, null).rows[0].lanes
     expect(lanes).toHaveLength(1)
-    expect(lanes[0][0].widthPct).toBeCloseTo((15 / 60 / 23) * 100)
+    expect(lanes[0][0].widthPct).toBeCloseTo((15 / 60 / 24) * 100)
     const lateDay = booking({ id: 2, status: 'selesai', start_at: at(23, 59), end_at: at(23, 59), completed_at: at(23, 59) })
     const edge = layoutTimeline(item(lateDay), DAY, null).rows[0].lanes[0][0]
     expect(edge.leftPct + edge.widthPct).toBeCloseTo(100)
@@ -45,15 +47,15 @@ describe('layoutTimeline', () => {
     expect(layoutTimeline(item(a, b), DAY, null, 7).rows[0].lanes).toHaveLength(1)
   })
 
-  it('omits a booking entirely outside the window', () => {
-    const layout = layoutTimeline(item(booking({ id: 1, start_at: at(0, 10), end_at: at(0, 50) })), DAY, null)
+  it('omits a booking that is not on the selected day', () => {
+    const layout = layoutTimeline(item(booking({ id: 1, start_at: at(10, 0, '2026-11-25'), end_at: at(11, 0, '2026-11-25') })), DAY, null)
     expect(layout.rows[0].lanes).toHaveLength(0)
   })
 
   it('runs an open-ended booking from its start to the right edge with an open end', () => {
     const open = layoutTimeline(item(booking({ id: 1, start_at: at(13), end_at: null })), DAY, null).rows[0].lanes[0][0]
     expect(open).toMatchObject({ clippedStart: false, clippedEnd: true, dayInfo: null })
-    expect(open.leftPct).toBeCloseTo(((13 - 1) / 23) * 100)
+    expect(open.leftPct).toBeCloseTo((13 / 24) * 100)
     expect(open.leftPct + open.widthPct).toBeCloseTo(100)
     expect(layoutTimeline(item(booking({ id: 1, start_at: at(13), end_at: null })), '2026-11-23', null).rows[0].lanes).toHaveLength(0)
   })
@@ -87,25 +89,25 @@ describe('layoutTimeline', () => {
 
   it('places the now-line only on the selected date and inside the window', () => {
     const data = item(booking({ id: 1, start_at: at(9), end_at: at(10) }))
-    expect(layoutTimeline(data, DAY, at(12, 30))?.nowPct).toBeCloseTo(50)
-    expect(layoutTimeline(data, DAY, at(0, 30)).nowPct).toBeNull()
+    expect(layoutTimeline(data, DAY, at(12, 30))?.nowPct).toBeCloseTo((12.5 / 24) * 100)
+    expect(layoutTimeline(data, DAY, at(0, 30)).nowPct).toBeCloseTo((0.5 / 24) * 100)
     expect(layoutTimeline(data, DAY, at(15, 0, '2026-11-25')).nowPct).toBeNull()
     expect(layoutTimeline(data, DAY, null).nowPct).toBeNull()
   })
 
   it('berhenti di selesai sebenarnya, lebih awal atau lewat jadwal (R6)', () => {
     const early = layoutTimeline(item(booking({ id: 1, status: 'selesai', start_at: at(9), end_at: at(11), completed_at: at(10) })), DAY, null).rows[0].lanes[0][0]
-    expect(early.leftPct + early.widthPct).toBeCloseTo(((10 - 1) / 23) * 100)
+    expect(early.leftPct + early.widthPct).toBeCloseTo((10 / 24) * 100)
     const late = layoutTimeline(item(booking({ id: 1, status: 'selesai', start_at: at(9), end_at: at(11), completed_at: at(12) })), DAY, null).rows[0].lanes[0][0]
-    expect(late.leftPct + late.widthPct).toBeCloseTo(((12 - 1) / 23) * 100)
+    expect(late.leftPct + late.widthPct).toBeCloseTo((12 / 24) * 100)
   })
 
   it('memanjang sampai sekarang bila berjalan dan lewat jadwal, tetapi tidak sebelum jadwal', () => {
     const now = at(12, 30)
     const overrun = layoutTimeline(item(booking({ id: 1, status: 'berjalan', overdue: true, start_at: at(9), end_at: at(11) })), DAY, now).rows[0].lanes[0][0]
-    expect(overrun.leftPct + overrun.widthPct).toBeCloseTo(((12.5 - 1) / 23) * 100)
+    expect(overrun.leftPct + overrun.widthPct).toBeCloseTo((12.5 / 24) * 100)
     const onTime = layoutTimeline(item(booking({ id: 1, status: 'berjalan', start_at: at(9), end_at: at(11) })), DAY, now).rows[0].lanes[0][0]
-    expect(onTime.leftPct + onTime.widthPct).toBeCloseTo(((11 - 1) / 23) * 100)
+    expect(onTime.leftPct + onTime.widthPct).toBeCloseTo((11 / 24) * 100)
   })
 })
 

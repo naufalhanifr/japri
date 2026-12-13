@@ -12,28 +12,28 @@ const DASHBOARD: NavItem = { to: '/', label: 'Dashboard', icon: 'dashboard', end
 const ADMIN_LINKS: NavItem[] = [
   DASHBOARD,
   { to: '/admin/booking', label: 'Pesan Driver', icon: 'calendar' },
-  { to: '/riwayat', label: 'Pesanan', icon: 'history' },
+  { to: '/riwayat', label: 'Pesanan', icon: 'route' },
 ]
 // Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Pesan Driver, Kelola, Pesanan.
 const KELOLA: { to: string; label: string; superadminOnly?: boolean }[] = [
-  { to: '/admin/driver', label: 'Driver' },
-  { to: '/admin/pegawai', label: 'Pegawai' },
-  { to: '/admin/kategori', label: 'Kategori Tujuan' },
-  { to: '/admin/divisi', label: 'Divisi' },
   // Hanya superadmin (PRD 17 S8); disaring di AppShell.
   { to: '/admin/admin', label: 'Admin', superadminOnly: true },
+  { to: '/admin/driver', label: 'Driver' },
+  { to: '/admin/pegawai', label: 'Pegawai' },
+  { to: '/admin/divisi', label: 'Divisi' },
+  { to: '/admin/kategori', label: 'Kategori Tujuan' },
 ]
 const KELOLA_AFTER = '/admin/booking'
 const EMPLOYEE_LINKS: NavItem[] = [
   DASHBOARD,
   { to: '/pegawai/booking', label: 'Pesan Driver', icon: 'calendar' },
-  { to: '/pegawai/riwayat', label: 'Pesanan', icon: 'history' },
+  { to: '/pegawai/riwayat', label: 'Pesanan', icon: 'route' },
 ]
 
 // Driver hanya melihat (PRD 19 U1).
 const DRIVER_LINKS: NavItem[] = [
   DASHBOARD,
-  { to: '/driver/pesanan', label: 'Pesanan', icon: 'history' },
+  { to: '/driver/pesanan', label: 'Pesanan', icon: 'route' },
   { to: '/profil', label: 'Profil', icon: 'user' },
 ]
 

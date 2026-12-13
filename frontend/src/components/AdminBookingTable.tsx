@@ -22,7 +22,7 @@ const COLUMNS = [
   { key: 'destination', label: 'Tujuan' },
   { key: 'status', label: 'Status' },
 ]
-const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time', status: 'col-status' }
+const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time', driver: 'col-driver', requester: 'col-requester', category: 'col-category', status: 'col-status' }
 
 export function AdminBookingTable<A extends HistoryAction = BookingAction>({
   bookings,
