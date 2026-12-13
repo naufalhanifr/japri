@@ -16,12 +16,12 @@ const ADMIN_LINKS: NavItem[] = [
 ]
 // Menu induk Kelola (ARD 37 H8): submenu tanpa ikon; urutan di sidebar: Dashboard, Pesan Driver, Kelola, Pesanan.
 const KELOLA: { to: string; label: string; superadminOnly?: boolean }[] = [
-  { to: '/admin/driver', label: 'Driver' },
-  { to: '/admin/pegawai', label: 'Pegawai' },
-  { to: '/admin/kategori', label: 'Kategori Tujuan' },
-  { to: '/admin/divisi', label: 'Divisi' },
   // Hanya superadmin (PRD 17 S8); disaring di AppShell.
   { to: '/admin/admin', label: 'Admin', superadminOnly: true },
+  { to: '/admin/driver', label: 'Driver' },
+  { to: '/admin/pegawai', label: 'Pegawai' },
+  { to: '/admin/divisi', label: 'Divisi' },
+  { to: '/admin/kategori', label: 'Kategori Tujuan' },
 ]
 const KELOLA_AFTER = '/admin/booking'
 const EMPLOYEE_LINKS: NavItem[] = [
