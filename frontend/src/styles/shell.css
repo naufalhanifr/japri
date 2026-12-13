@@ -432,3 +432,35 @@
     min-height: var(--jp-size-control-mobile);
   }
 }
+
+/* Saklar: visual tetap 44 x 24, area sentuh 44 px di layar sentuh (JAPRI-210 N2). */
+@media (pointer: coarse), (max-width: 639px) {
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: -10px 0;
+  }
+}
+
+/* HP: logo topbar 44 px (N2). */
+@media (max-width: 639px) {
+  .brand__logo {
+    width: var(--jp-size-control-mobile);
+    height: var(--jp-size-control-mobile);
+  }
+}
+
+/* Perangkat sentuh di lebar berapa pun (tablet 768): tombol dan sel kalender 44 px (N4). */
+@media (pointer: coarse) {
+  .btn,
+  .btn--small,
+  .icon-button,
+  .cal__day {
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .icon-button {
+    width: var(--jp-size-control-mobile);
+    height: var(--jp-size-control-mobile);
+  }
+}
