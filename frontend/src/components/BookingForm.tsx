@@ -24,6 +24,7 @@ import {
   shortDay,
   slotsFor,
   START_TIMES,
+  driverBlock,
   timeChoices,
   validateBooking,
   withStartDate,
@@ -435,13 +436,16 @@ export function BookingForm({
   // FR-43: driver pesanan Sedang Jalan tidak bisa diganti; server tetap menolak dengan driver_change_running.
   const driverLocked = booking?.status === 'berjalan'
   // Driver yang belum terhubung Telegram tidak bisa dipesan (422 driver_not_linked), kecuali sebagai driver booking yang sedang diubah.
-  const driverOptions: SelectOption[] = drivers.map((d) => ({
-    value: String(d.id),
-    label: d.name,
-    detail: d.vehicle_type,
-    disabled: (!d.linked && d.id !== booking?.driver.id) || (driverLocked && d.id !== booking?.driver.id),
-    badge: d.linked ? undefined : <span className="field__hint">Belum terhubung</span>,
-  }))
+  const driverOptions: SelectOption[] = drivers.map((d) => {
+    const reason = driverBlock(d.linked, stateOf.get(d.id))
+    return {
+      value: String(d.id),
+      label: d.name,
+      detail: d.vehicle_type,
+      disabled: (reason !== null && d.id !== booking?.driver.id) || (driverLocked && d.id !== booking?.driver.id),
+      badge: reason ? <span className="field__hint">{reason}</span> : undefined,
+    }
+  })
   // Booking milik driver yang kemudian Cuti atau nonaktif tetap bisa diubah tanpa mengganti driver.
   if (booking && !drivers.some((d) => d.id === booking.driver.id)) {
     driverOptions.unshift({ value: String(booking.driver.id), label: booking.driver.name, detail: booking.driver.vehicle_type })
@@ -515,7 +519,7 @@ export function BookingForm({
               value={v.category_id}
               options={categories}
               placeholder="Pilih atau ketik kategori"
-              emptyText="Kategori tidak ditemukan."
+              emptyText={values.division_id ? 'Kategori tidak ditemukan.' : 'Pilih pemesan dulu.'}
               onChange={put('category_id')}
               onCreate={creating || !values.division_id ? undefined : (name) => void createCategory(name, put('category_id'))}
             />
