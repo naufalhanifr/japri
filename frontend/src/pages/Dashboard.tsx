@@ -12,6 +12,7 @@ import { Timeline } from '../components/Timeline'
 import { useToast } from '../components/Toast'
 import { useDashboard } from '../hooks/useDashboard'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { isUnlinked } from '../lib/drivers'
 import { formatClock, formatLongDate, wibParts } from '../lib/date'
 
 // Dashboard selalu hari ini (ARD bagian 15): tanpa pemilih tanggal dan tanpa riwayat terbaru.
@@ -116,6 +117,8 @@ function DashboardBody({
     () => new Set(data.drivers.filter((c) => c.state === 'cuti').map((c) => c.driver.id)),
     [data.drivers],
   )
+  // Standby = kartu berlencana Standby; driver Nonaktif (belum tertaut Telegram) tidak dihitung (JAPRI-207).
+  const standbyCount = data.summary.standby == null ? 0 : data.drivers.filter((c) => c.state === 'standby' && !isUnlinked(c)).length
   const openCard = (card: DriverCardData, trigger: HTMLElement) => onOpen(card.driver.id, trigger)
 
   return (
@@ -123,7 +126,7 @@ function DashboardBody({
       <dl className="summary-grid">
         <SummaryCard label="Total Perjalanan Hari Ini" value={data.summary.total_trips} icon="trip" />
         <SummaryCard label="Sedang Jalan" value={data.summary.running ?? 0} icon="car" tone="running" />
-        <SummaryCard label="Standby" value={data.summary.standby ?? 0} icon="user-check" tone="standby" />
+        <SummaryCard label="Standby" value={standbyCount} icon="user-check" tone="standby" />
         <SummaryCard label="Cuti" value={data.summary.on_leave ?? 0} icon="calendar-x" tone="cuti" />
       </dl>
 
