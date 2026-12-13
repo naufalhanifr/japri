@@ -13,7 +13,7 @@ export function SortTh({ column, sort, onSort, className }: {
   return (
     <th scope="col" className={className} aria-sort={order === 'asc' ? 'ascending' : order === 'desc' ? 'descending' : undefined}>
       <button type="button" className={`sort-th${order ? ` is-${order}` : ''}`} onClick={() => onSort({ key: column.key, order: order === 'asc' ? 'desc' : 'asc' })}>
-        {column.label}
+        <span className="sort-th__label">{column.label}</span>
         <Icon name={order ? 'chevron' : 'sort'} size={14} />
       </button>
     </th>
