@@ -394,11 +394,12 @@
 }
 
 .booking-table th {
-  padding: var(--jp-space-2) var(--jp-space-4);
+  padding: var(--jp-space-4);
   white-space: nowrap;
   border-bottom: 1px solid var(--jp-line);
   color: var(--jp-ink2);
   font-size: var(--jp-font-caption);
+  line-height: 16px;
   font-weight: var(--jp-weight-regular);
   text-align: left;
 }
