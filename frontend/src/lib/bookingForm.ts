@@ -48,8 +48,8 @@ export function normalizeTime(raw: string, { open = false, midnight = false } = 
   const text = raw.trim()
   if (!text) return ''
   if (open && text.toLowerCase() === OPEN_END.toLowerCase()) return OPEN_END
-  // Bentuk yang dikenali saja: "9", "0900", "9:00", "09.00". "900" dan "123" ditolak, bukan ditebak.
-  const m = text.match(/^(\d{1,2})$|^(\d{2})(\d{2})$|^(\d{1,2})[:.](\d{2})$/)
+  // Bentuk yang dikenali saja: "9", "930", "0900", "9:00", "09.00". "9:5" dan "9.5" ditolak, bukan ditebak.
+  const m = text.match(/^(\d{1,2})$|^(\d{1,2})(\d{2})$|^(\d{1,2})[:.](\d{2})$/)
   if (!m) return null
   const hour = Number(m[1] ?? m[2] ?? m[4])
   const minute = Number(m[3] ?? m[5] ?? 0)
@@ -57,6 +57,18 @@ export function normalizeTime(raw: string, { open = false, midnight = false } = 
   if (hour === 24 && minute === 0 && midnight) return '24:00'
   return hour > 23 ? null : clock(hour * 60 + minute)
 }
+
+// Jam mulai paling awal (JAPRI-210 T5): 00:00 tidak ditawarkan dan ditolak saat diketik.
+export const EARLIEST_START = START_TIMES[0]
+export const START_TOO_EARLY = `Jam mulai paling awal ${EARLIEST_START}.`
+// Alasan driver tidak bisa dipilih di dropdown Driver (JAPRI-210 T4); null bila bisa. Belum tertaut didahulukan.
+export function driverBlock(linked: boolean, state: string | null | undefined): string | null {
+  if (!linked) return 'Belum terhubung'
+  return state === 'cuti' ? 'Sedang Cuti' : null
+}
+
+// Isi dropdown Kategori yang kosong: kategori bergantung pada divisi pemesan.
+export const categoryEmptyText = (hasRequester: boolean) => (hasRequester ? 'Kategori tidak ditemukan.' : 'Pilih pemesan dulu.')
 
 export const INVALID_TIME = 'Jam tidak valid. Pakai format 24 jam, misalnya 09:00.'
 export const END_REQUIRED = 'Pilih jam selesai atau Sampai Selesai.'
@@ -119,11 +131,13 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
     if (slots.some((slot) => !slot.start_time)) e.day_slots = 'Isi jam mulai untuk setiap hari.'
     else if (slots.some((slot) => !slot.end_time)) e.day_slots = 'Pilih jam selesai atau Sampai Selesai untuk setiap hari.'
     else if (slots.some((slot) => normalizeTime(slot.start_time) === null || normalizeTime(slot.end_time, { open: true, midnight: true }) === null)) e.day_slots = INVALID_TIME
+    else if (slots.some((slot) => (normalizeTime(slot.start_time) ?? '') < EARLIEST_START)) e.day_slots = START_TOO_EARLY
     else if (slots.some((slot) => endClock(slot.end_time) && slot.end_time <= slot.start_time)) e.day_slots = 'Jam selesai harus setelah jam mulai di setiap hari.'
     else if (checkPast && nowTime && v.start_date === today && slots[0].start_time < nowTime) e.day_slots = 'Jam mulai sudah lewat.'
   } else if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
     else if (normalizeTime(v.start_time) === null) e.start_time = INVALID_TIME
+    else if ((normalizeTime(v.start_time) ?? '') < EARLIEST_START) e.start_time = START_TOO_EARLY
     else if (checkPast && nowTime && v.start_date === today && v.start_time < nowTime) e.start_time = 'Jam mulai sudah lewat.'
     if (!v.end_time) e.end_time = END_REQUIRED
     else if (normalizeTime(v.end_time, { open: true, midnight: true }) === null) e.end_time = INVALID_TIME

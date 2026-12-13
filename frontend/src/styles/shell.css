@@ -398,3 +398,81 @@
   flex-wrap: wrap;
   gap: var(--jp-space-2);
 }
+
+/* HP dan perangkat sentuh di lebar berapa pun (JAPRI-210 T1, T3, R2; 05 §2.4): isian 16 px agar Safari iOS tidak memperbesar
+   halaman saat fokus, dan target sentuh 44 px. Tata letak (tabel jadi kartu dll.) tetap menurut lebar. */
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .tl-head {
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .tl-zoom__btn {
+    width: var(--jp-size-control-mobile);
+    height: var(--jp-size-control-mobile);
+  }
+
+  .pager__page {
+    min-width: var(--jp-size-control-mobile);
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .profile__button {
+    min-width: var(--jp-size-control-mobile);
+    min-height: var(--jp-size-control-mobile);
+    justify-content: center;
+  }
+
+  .profile__item,
+  .segmented label,
+  .topbar__login,
+  .field__input,
+  .btn,
+  .btn--small,
+  .cal__day {
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .tabs__tab {
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .icon-button,
+  .icon-action {
+    width: var(--jp-size-control-mobile);
+    height: var(--jp-size-control-mobile);
+  }
+
+  /* Tombol urut kepala kolom: tinggi tetap 16, area sentuh 44 lewat ::after (kepala kolom tetap 48 + garis). */
+  .sort-th {
+    position: relative;
+  }
+
+  .sort-th::after {
+    content: "";
+    position: absolute;
+    inset: -14px -4px;
+  }
+}
+
+/* Saklar: visual tetap 44 x 24, area sentuh 44 px di layar sentuh (JAPRI-210 N2). */
+@media (pointer: coarse), (max-width: 639px) {
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: -11px 0;
+  }
+}
+
+/* HP dan perangkat sentuh: logo topbar 44 px (N2). */
+@media (max-width: 639px), (pointer: coarse) {
+  .brand__logo {
+    width: var(--jp-size-control-mobile);
+    height: var(--jp-size-control-mobile);
+  }
+}

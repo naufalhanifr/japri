@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ComboField, DateField, SelectField } from './Fields'
+import { Popup } from './Popup'
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -187,7 +188,7 @@ describe('Popup mengikuti isian', () => {
   it('ikut bergeser bila posisi isian berubah tanpa event gulir atau resize', async () => {
     let top = 100
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const isRoot = this.classList.contains('select-field')
+      const isRoot = this.getAttribute('role') === 'combobox'
       return { x: 10, y: isRoot ? top : 0, left: 10, top: isRoot ? top : 0, width: 300, height: 44, right: 310, bottom: isRoot ? top + 44 : 0, toJSON: () => ({}) } as DOMRect
     })
     render(
@@ -200,5 +201,40 @@ describe('Popup mengikuti isian', () => {
     expect(popup.style.top).toBe('148px')
     top = 300
     await waitFor(() => expect(popup.style.top).toBe('348px'))
+  })
+})
+
+describe('SelectField kosong (JAPRI-210 N3)', () => {
+  it('shows the empty text instead of an empty popup', async () => {
+    render(<Labeled label="Kategori"><SelectField id="f" labelId="f-label" value="" placeholder="Pilih" options={[]} emptyText="Pilih pemesan dulu." onChange={() => {}} /></Labeled>)
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByText('Pilih pemesan dulu.')).toBeInTheDocument()
+  })
+})
+
+describe('Escape inside a dialog (JAPRI-210 T9)', () => {
+  it('closes only the open dropdown, not the dialog, even when Safari still fires cancel', async () => {
+    const onClose = vi.fn()
+    render(<Popup title="Sheet" onClose={onClose}><Select /></Popup>)
+    const box = screen.getByRole('combobox', { name: 'Divisi' })
+    box.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(box).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    fireEvent(screen.getByRole('dialog', { hidden: true }), new Event('cancel', { cancelable: true }))
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('also closes the dropdown when focus is elsewhere, as in Safari where tapping a button does not focus it', async () => {
+    const onClose = vi.fn()
+    render(<Popup title="Sheet" onClose={onClose}><Select /></Popup>)
+    const box = screen.getByRole('combobox', { name: 'Divisi' })
+    await userEvent.click(box)
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    fireEvent(screen.getByRole('dialog', { hidden: true }), new Event('cancel', { cancelable: true }))
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

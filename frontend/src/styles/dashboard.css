@@ -754,9 +754,8 @@ button.driver-card:hover {
   .page__actions:has(> :nth-child(2)) .btn,
   .filter-card__actions:has(> :nth-child(2)) .btn,
   .telegram-card__actions:has(> :nth-child(2)) .btn {
-    min-height: var(--jp-size-control);
+    min-height: var(--jp-size-control-mobile);
     padding: 0 var(--jp-space-3);
-    font-size: 13px;
   }
 }
 

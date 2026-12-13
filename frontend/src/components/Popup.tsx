@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { escapeHandled } from '../lib/escapeGuard'
 import { Icon } from './Icon'
 
 // Kerangka semua pop up (PRD 20 V6): judul, tombol tutup, isi, lalu `.detail__actions` dengan tombol utama terakhir.
@@ -49,7 +50,7 @@ export function Popup({
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault()
-        if (cancelable) close()
+        if (cancelable && !escapeHandled()) close()
       }}
       onClick={backdropCloses ? (event) => { if (event.target === event.currentTarget) close() } : undefined}
     >

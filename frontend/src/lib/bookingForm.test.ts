@@ -16,6 +16,7 @@ import {
   validateBooking,
   valuesFromBooking,
   workHoursLabel,
+  driverBlock,
   normalizeTime,
   type BookingFormValues,
 } from './bookingForm'
@@ -38,6 +39,14 @@ describe('validateBooking batas waktu', () => {
     expect(validateBooking({ ...base, start_time: '08:00' }, '2026-11-23', true, '09:30').start_time).toBe('Jam mulai sudah lewat.')
     expect(validateBooking({ ...base, start_time: '09:30' }, '2026-11-23', true, '09:30').start_time).toBeUndefined()
     expect(validateBooking({ ...base, start_date: '2026-11-24', start_time: '08:00' }, '2026-11-23', true, '09:30').start_time).toBeUndefined()
+  })
+  it('menolak jam mulai 0, 00, dan 24 (di luar 01:00 sampai 23:30)', () => {
+    const tomorrow = { ...base, start_date: '2026-11-24', end_date: '2026-11-24', end_time: '12:00' }
+    for (const typed of ['0', '00', '00:00', '00:30']) {
+      expect(validateBooking({ ...tomorrow, start_time: normalizeTime(typed) ?? typed }, '2026-11-23').start_time).toBe('Jam mulai paling awal 01:00.')
+    }
+    expect(validateBooking({ ...tomorrow, start_time: normalizeTime('24') ?? '24' }, '2026-11-23').start_time).toMatch(/tidak valid/)
+    expect(validateBooking({ ...tomorrow, start_time: '01:00' }, '2026-11-23').start_time).toBeUndefined()
   })
 })
 
@@ -223,17 +232,30 @@ describe('withStartDate', () => {
   })
 })
 
+describe('driverBlock (JAPRI-210 T4)', () => {
+  it('menjelaskan driver yang tidak bisa dipilih', () => {
+    expect(driverBlock(true, 'standby')).toBeNull()
+    expect(driverBlock(true, undefined)).toBeNull()
+    expect(driverBlock(true, 'cuti')).toBe('Sedang Cuti')
+    expect(driverBlock(false, 'cuti')).toBe('Belum terhubung')
+  })
+})
+
 describe('normalizeTime (PRD 18 T2)', () => {
   it('rapikan ketikan 24 jam menjadi HH:MM', () => {
     expect(normalizeTime('9')).toBe('09:00')
     expect(normalizeTime('0900')).toBe('09:00')
+    expect(normalizeTime('930')).toBe('09:30')
+    expect(normalizeTime('130')).toBe('01:30')
     expect(normalizeTime('09.00')).toBe('09:00')
     expect(normalizeTime(' 13:30 ')).toBe('13:30')
   })
   it('menolak jam yang tidak valid', () => {
     expect(normalizeTime('25:00')).toBeNull()
     expect(normalizeTime('12:60')).toBeNull()
-    expect(normalizeTime('123')).toBeNull()
+    expect(normalizeTime('9:5')).toBeNull()
+    expect(normalizeTime('9.5')).toBeNull()
+    expect(normalizeTime('975')).toBeNull()
     expect(normalizeTime('abc')).toBeNull()
     expect(normalizeTime('24:00')).toBeNull()
   })

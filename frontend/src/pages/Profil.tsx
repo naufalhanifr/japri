@@ -13,6 +13,7 @@ import { PasswordChangeForm } from '../components/PasswordChangeForm'
 import { TelegramCard } from '../components/TelegramCard'
 import { useToast } from '../components/Toast'
 import { useResource } from '../hooks/useResource'
+import { useFocusInvalid } from '../hooks/useFocusInvalid'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { NPP_PATTERN } from '../lib/loginForm'
 
@@ -94,6 +95,7 @@ function AdminData({ profile }: { profile: AdminProfile }) {
   const [name, setName] = useState(profile.display_name)
   const [email, setEmail] = useState(profile.email)
   const form = useProfileSave(updateAdminProfile, setProfile)
+  const formRef = useFocusInvalid(form.errors)
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const found: Errors = {}
@@ -105,7 +107,7 @@ function AdminData({ profile }: { profile: AdminProfile }) {
     void form.run(changes, found, 'email_exists', 'Email sudah dipakai akun lain.')
   }
   return (
-    <form className="profile-form" onSubmit={submit} noValidate>
+    <form ref={formRef} className="profile-form" onSubmit={submit} noValidate>
       {form.failed && <Banner tone="danger" title="Profil Belum Tersimpan">Profil belum tersimpan. Coba lagi.</Banner>}
       <Field label="Nama" htmlFor={`${base}-name`}>
         <input id={`${base}-name`} className="field__input" value={name} maxLength={100} aria-invalid={form.errors.name ? true : undefined} onChange={(e) => setName(e.target.value)} />
@@ -142,6 +144,7 @@ function EmployeeData({ profile }: { profile: EmployeeProfile }) {
   const [name, setName] = useState(profile.display_name)
   const [npp, setNpp] = useState(profile.npp)
   const form = useProfileSave(updateEmployeeProfile, setProfile)
+  const formRef = useFocusInvalid(form.errors)
   const divisionName = division.state.status === 'ready' ? division.state.data.items.find((d) => d.id === profile.division_id)?.name ?? '-' : 'Memuat...'
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -154,7 +157,7 @@ function EmployeeData({ profile }: { profile: EmployeeProfile }) {
     void form.run(changes, found, 'npp_exists', 'NPP sudah dipakai akun lain.')
   }
   return (
-    <form className="profile-form" onSubmit={submit} noValidate>
+    <form ref={formRef} className="profile-form" onSubmit={submit} noValidate>
       {form.failed && <Banner tone="danger" title="Profil Belum Tersimpan">Profil belum tersimpan. Coba lagi.</Banner>}
       <Field label="Nama" htmlFor={`${base}-name`}>
         <input id={`${base}-name`} className="field__input" value={name} maxLength={100} aria-invalid={form.errors.name ? true : undefined} onChange={(e) => setName(e.target.value)} />

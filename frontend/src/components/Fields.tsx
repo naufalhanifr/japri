@@ -3,27 +3,40 @@ import { MAX_RANGE_DAYS } from '../config'
 import { addDays, formatFieldDate, formatLongDate, formatShortDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
+import { markEscapeHandled } from '../lib/escapeGuard'
+import { placePopup } from '../lib/popupPlacement'
 
-// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog), selalu tepat di bawah isian aktif.
+// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog), selalu menempel di isian aktif.
 // Posisi dibaca ulang setiap frame selama terbuka: di iOS, keyboard menggeser visual viewport tanpa event gulir atau
-// resize yang bisa diandalkan, jadi posisi yang hanya dihitung saat buka tertinggal. Tidak membalik ke atas (menutupi
-// isian lain); tinggi daftar dibatasi ke ruang yang terlihat di bawah isian.
+// resize yang bisa diandalkan, jadi posisi yang hanya dihitung saat buka tertinggal. Membuka ke bawah; membalik ke atas
+// bila ruang bawah kurang dan atas lebih lega. Tinggi daftar dibatasi ke ruang yang terlihat (JAPRI-210 T2).
 function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>, popupRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     if (!open) return
     let frame = 0
     let last = ''
     const place = () => {
-      const rect = rootRef.current?.getBoundingClientRect()
+      // Jangkar = isian atau tombolnya sendiri, bukan pembungkus yang bisa lebih tinggi.
+      const anchor = rootRef.current?.querySelector<HTMLElement>('[role="combobox"]') ?? rootRef.current
+      const rect = anchor?.getBoundingClientRect()
       const popup = popupRef.current
       if (rect && popup) {
         const vv = window.visualViewport
-        const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
-        const room = Math.max(120, Math.floor(visibleBottom - rect.bottom - 12))
-        const key = `${rect.left}|${rect.bottom}|${rect.width}|${room}`
+        const top = vv ? vv.offsetTop : 0
+        const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+        const list = popup.querySelector('ul')
+        // Tinggi isi alami (tanpa batas ruang): daftar sampai 280 px ditambah bingkai dan catatan kaki.
+        const frame = list ? popup.offsetHeight - list.offsetHeight : 0
+        const need = list ? Math.min(280, list.scrollHeight) + frame : popup.offsetHeight
+        const { flip, room } = placePopup(rect, top, bottom, need, frame)
+        const key = `${rect.left}|${rect.top}|${rect.bottom}|${rect.width}|${room}|${flip}`
         if (key !== last) {
           last = key
-          Object.assign(popup.style, { position: 'fixed', left: `${rect.left}px`, width: `${rect.width}px`, right: 'auto', top: `${rect.bottom + 4}px`, bottom: 'auto' })
+          Object.assign(popup.style, {
+            position: 'fixed', left: `${rect.left}px`, width: `${rect.width}px`, right: 'auto', bottom: 'auto',
+            top: `${flip ? rect.top - 4 : rect.bottom + 4}px`,
+            transform: flip ? 'translateY(-100%)' : 'none',
+          })
           popup.style.setProperty('--popup-room', `${room}px`)
         }
       }
@@ -32,6 +45,27 @@ function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>
     place()
     return () => cancelAnimationFrame(frame)
   }, [open, rootRef, popupRef])
+}
+
+// Escape saat dropdown terbuka hanya menutup dropdown, walau fokus tidak di isiannya: Safari tidak memberi fokus ke
+// tombol yang diketuk, jadi keydown tidak sampai ke isian dan dialog induk ikut tertutup (JAPRI-210 T9).
+function useEscapeClose(open: boolean, close: () => void) {
+  const closeRef = useRef(close)
+  useEffect(() => {
+    closeRef.current = close
+  })
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      markEscapeHandled()
+      closeRef.current()
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open])
 }
 
 // Menutup hanya saat ketuk di luar: tekan dan lepas di tempat yang sama. Gulir sentuh berakhir sebagai pointercancel
@@ -111,6 +145,7 @@ export function SelectField({
   options,
   placeholder,
   footer,
+  emptyText,
   triggerClassName = 'field__input field__trigger',
   onChange,
 }: FieldA11y & {
@@ -118,6 +153,8 @@ export function SelectField({
   options: SelectOption[]
   placeholder: string
   footer?: string
+  // Teks bila tidak ada opsi.
+  emptyText?: string
   triggerClassName?: string
   onChange: (value: string) => void
 }) {
@@ -128,6 +165,7 @@ export function SelectField({
   const popupRef = useRef<HTMLDivElement>(null)
   usePopupPlacement(open, rootRef, popupRef)
   useOutsideTap(open, rootRef, () => setOpen(false))
+  useEscapeClose(open, () => setOpen(false))
   const selected = options.find((o) => o.value === value)
 
   // Daftar panjang (jam 15 menit): opsi aktif selalu terlihat saat membuka dan saat memakai panah.
@@ -160,7 +198,7 @@ export function SelectField({
       End: () => open && setActive(step(last + 1, -1)),
       Enter: () => (open ? choose(active) : show()),
       ' ': () => (open ? choose(active) : show()),
-      Escape: () => setOpen(false),
+      Escape: () => { if (open) markEscapeHandled(); setOpen(false) },
       Tab: () => open && !options[active]?.disabled && choose(active),
     }
     const run = keys[event.key]
@@ -192,6 +230,7 @@ export function SelectField({
       {open && (
         <div ref={popupRef} className="select-field__popup">
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
+            {options.length === 0 && emptyText && <li className="select-field__empty">{emptyText}</li>}
             {options.map((option, index) => (
               <li
                 key={option.value}
@@ -264,6 +303,7 @@ export function ComboField({
   }
   // Tidak menutup lewat onBlur: di layar sentuh blur datang sebelum klik pilihan dan popup hilang sebelum tap terbaca.
   useOutsideTap(open, comboRef, close)
+  useEscapeClose(open, dismiss)
   const choose = (index: number) => {
     const option = matches[index]
     if (!option || option.disabled) return
@@ -280,7 +320,7 @@ export function ComboField({
       ArrowDown: () => (open ? setActive((i) => Math.min(i + 1, matches.length - 1)) : setOpen(true)),
       ArrowUp: () => open && setActive((i) => Math.max(i - 1, 0)),
       Enter: () => (onFreeText && typed !== null && active < 0 ? close() : open && choose(active)),
-      Escape: dismiss,
+      Escape: () => { if (open) markEscapeHandled(); dismiss() },
       Tab: close,
     }
     const run = keys[event.key]
