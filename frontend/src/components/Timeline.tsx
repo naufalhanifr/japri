@@ -7,7 +7,8 @@ import { Icon } from './Icon'
 import { StatusBadge } from './StatusBadge'
 import { TimelineBar } from './TimelineBar'
 
-const LANE_HEIGHT = 44
+// Satu lajur setinggi baris Figma (56 px): batang 44 px dengan jarak 6 px di atas dan bawah.
+const LANE_HEIGHT = 56
 const ZOOM_MIN = 20
 const ZOOM_MAX = 200
 const ZOOM_STEP = 20
@@ -53,7 +54,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
   return (
     <section className="panel tl-panel" aria-labelledby="timeline-title">
       <div className="tl-head">
-        <h2 id="timeline-title" className="panel__title">Jadwal Hari Ini</h2>
+        <h2 id="timeline-title" className="panel__title panel__title--card">Jadwal Hari Ini</h2>
         <div className="tl-zoom">
           <button type="button" className="tl-zoom__btn" aria-label="Perkecil jadwal" disabled={zoom <= ZOOM_MIN} onClick={() => zoomBy(-ZOOM_STEP)}>−</button>
           <output className="tl-zoom__value" aria-label="Zoom jadwal">{zoom}%</output>
@@ -99,8 +100,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
             const lanes = row?.lanes ?? []
             const empty = lanes.length === 0
             const onLeave = onLeaveIds.has(driver.id)
-            // Jarak atas dan bawah sama dengan kiri dan kanan batang (4 px).
-            const height = Math.max(1, lanes.length) * LANE_HEIGHT + 4
+            const height = Math.max(1, lanes.length) * LANE_HEIGHT
             return (
               <div key={driver.id} className="tl-row">
                 <div className="tl-label">
@@ -118,7 +118,7 @@ export function Timeline({ drivers, items, onLeaveIds, date, nowIso, onOpen }: P
                   )}
                   {empty && !onLeave && <span className="visually-hidden">Tidak Ada Jadwal Hari Ini</span>}
                   {lanes.map((lane, laneIndex) => (
-                    <div key={laneIndex} className="tl-lane" style={{ top: 4 + laneIndex * LANE_HEIGHT, height: LANE_HEIGHT - 4 }}>
+                    <div key={laneIndex} className="tl-lane" style={{ top: laneIndex * LANE_HEIGHT, height: LANE_HEIGHT }}>
                       {lane.map((bar) => (
                         <TimelineBar key={bar.booking.id} bar={bar} onOpen={onOpen} />
                       ))}

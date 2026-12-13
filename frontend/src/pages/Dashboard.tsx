@@ -145,7 +145,7 @@ function DashboardBody({
 
       {data.drivers.length === 0 ? (
         <section className="panel" aria-labelledby="timeline-empty-title">
-          <h2 id="timeline-empty-title" className="panel__title">Jadwal Hari Ini</h2>
+          <h2 id="timeline-empty-title" className="panel__title panel__title--card">Jadwal Hari Ini</h2>
           <p className="panel__empty">Jadwal muncul setelah ada driver dan pesanan.</p>
         </section>
       ) : (
