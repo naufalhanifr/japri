@@ -3,11 +3,13 @@ import { MAX_RANGE_DAYS } from '../config'
 import { addDays, formatFieldDate, formatLongDate, formatShortDate } from '../lib/date'
 import { DateRangePopover } from './DateRangePopover'
 import { Icon } from './Icon'
+import { markEscapeHandled } from '../lib/escapeGuard'
+import { placePopup } from '../lib/popupPlacement'
 
-// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog), selalu tepat di bawah isian aktif.
+// Popup `fixed` agar tidak terpotong kontainer yang bisa digulir (dialog), selalu menempel di isian aktif.
 // Posisi dibaca ulang setiap frame selama terbuka: di iOS, keyboard menggeser visual viewport tanpa event gulir atau
-// resize yang bisa diandalkan, jadi posisi yang hanya dihitung saat buka tertinggal. Tidak membalik ke atas (menutupi
-// isian lain); tinggi daftar dibatasi ke ruang yang terlihat di bawah isian.
+// resize yang bisa diandalkan, jadi posisi yang hanya dihitung saat buka tertinggal. Membuka ke bawah; membalik ke atas
+// bila ruang bawah kurang dan atas lebih lega. Tinggi daftar dibatasi ke ruang yang terlihat (JAPRI-210 T2).
 function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>, popupRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     if (!open) return
@@ -18,12 +20,20 @@ function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>
       const popup = popupRef.current
       if (rect && popup) {
         const vv = window.visualViewport
-        const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight
-        const room = Math.max(120, Math.floor(visibleBottom - rect.bottom - 12))
-        const key = `${rect.left}|${rect.bottom}|${rect.width}|${room}`
+        const top = vv ? vv.offsetTop : 0
+        const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
+        const list = popup.querySelector('ul')
+        // Tinggi isi alami (tanpa batas ruang): daftar sampai 280 px ditambah bingkai dan catatan kaki.
+        const need = list ? Math.min(280, list.scrollHeight) + (popup.offsetHeight - list.offsetHeight) : popup.offsetHeight
+        const { flip, room } = placePopup(rect, top, bottom, need)
+        const key = `${rect.left}|${rect.top}|${rect.bottom}|${rect.width}|${room}|${flip}`
         if (key !== last) {
           last = key
-          Object.assign(popup.style, { position: 'fixed', left: `${rect.left}px`, width: `${rect.width}px`, right: 'auto', top: `${rect.bottom + 4}px`, bottom: 'auto' })
+          Object.assign(popup.style, {
+            position: 'fixed', left: `${rect.left}px`, width: `${rect.width}px`, right: 'auto', bottom: 'auto',
+            top: `${flip ? rect.top - 4 : rect.bottom + 4}px`,
+            transform: flip ? 'translateY(-100%)' : 'none',
+          })
           popup.style.setProperty('--popup-room', `${room}px`)
         }
       }
@@ -160,7 +170,7 @@ export function SelectField({
       End: () => open && setActive(step(last + 1, -1)),
       Enter: () => (open ? choose(active) : show()),
       ' ': () => (open ? choose(active) : show()),
-      Escape: () => setOpen(false),
+      Escape: () => { if (open) markEscapeHandled(); setOpen(false) },
       Tab: () => open && !options[active]?.disabled && choose(active),
     }
     const run = keys[event.key]
@@ -280,7 +290,7 @@ export function ComboField({
       ArrowDown: () => (open ? setActive((i) => Math.min(i + 1, matches.length - 1)) : setOpen(true)),
       ArrowUp: () => open && setActive((i) => Math.max(i - 1, 0)),
       Enter: () => (onFreeText && typed !== null && active < 0 ? close() : open && choose(active)),
-      Escape: dismiss,
+      Escape: () => { if (open) markEscapeHandled(); dismiss() },
       Tab: close,
     }
     const run = keys[event.key]

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ComboField, DateField, SelectField } from './Fields'
+import { Popup } from './Popup'
 
 function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -200,5 +201,20 @@ describe('Popup mengikuti isian', () => {
     expect(popup.style.top).toBe('148px')
     top = 300
     await waitFor(() => expect(popup.style.top).toBe('348px'))
+  })
+})
+
+describe('Escape inside a dialog (JAPRI-210 T9)', () => {
+  it('closes only the open dropdown, not the dialog, even when Safari still fires cancel', async () => {
+    const onClose = vi.fn()
+    render(<Popup title="Sheet" onClose={onClose}><Select /></Popup>)
+    const box = screen.getByRole('combobox', { name: 'Divisi' })
+    box.focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(box).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    fireEvent(screen.getByRole('dialog', { hidden: true }), new Event('cancel', { cancelable: true }))
+    expect(box).toHaveAttribute('aria-expanded', 'false')
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

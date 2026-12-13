@@ -3,6 +3,7 @@ import {
   clampDate, monthHasDates, monthOf, monthTitle, monthWeeks, moveFocus, shiftMonth, WEEKDAYS, type DayKey,
 } from '../lib/calendar'
 import { formatLongDate, formatRangeLabel, formatShortDate, inclusiveDays, validateRange } from '../lib/date'
+import { markEscapeHandled } from '../lib/escapeGuard'
 import { Button } from './Button'
 import { Icon } from './Icon'
 
@@ -50,6 +51,7 @@ export function DateRangePopover({
       if (event.key !== 'Escape') return
       // Di dalam <dialog>, Escape juga menutup dialog; cukup Kalender yang ditutup.
       event.preventDefault()
+      markEscapeHandled()
       close()
     }
     const onPointer = (event: PointerEvent) => {
