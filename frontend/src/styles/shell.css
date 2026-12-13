@@ -438,10 +438,25 @@
     min-height: var(--jp-size-control-mobile);
   }
 
+  .tabs__tab {
+    min-height: var(--jp-size-control-mobile);
+  }
+
   .icon-button,
   .icon-action {
     width: var(--jp-size-control-mobile);
     height: var(--jp-size-control-mobile);
+  }
+
+  /* Tombol urut kepala kolom: tinggi tetap 16, area sentuh 44 lewat ::after (kepala kolom tetap 48 + garis). */
+  .sort-th {
+    position: relative;
+  }
+
+  .sort-th::after {
+    content: "";
+    position: absolute;
+    inset: -14px -4px;
   }
 }
 
