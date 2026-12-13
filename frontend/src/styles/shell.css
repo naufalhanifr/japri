@@ -398,3 +398,37 @@
   flex-wrap: wrap;
   gap: var(--jp-space-2);
 }
+
+/* HP (JAPRI-210 T1, T3; 05 §2.4): isian 16 px agar Safari iOS tidak memperbesar halaman saat fokus, dan target sentuh 44 px. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .tl-head {
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .tl-zoom__btn {
+    width: var(--jp-size-control-mobile);
+    height: var(--jp-size-control-mobile);
+  }
+
+  .pager__page {
+    min-width: var(--jp-size-control-mobile);
+    min-height: var(--jp-size-control-mobile);
+  }
+
+  .profile__button {
+    min-width: var(--jp-size-control-mobile);
+    min-height: var(--jp-size-control-mobile);
+    justify-content: center;
+  }
+
+  .profile__item,
+  .segmented label {
+    min-height: var(--jp-size-control-mobile);
+  }
+}
