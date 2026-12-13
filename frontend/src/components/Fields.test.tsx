@@ -188,7 +188,7 @@ describe('Popup mengikuti isian', () => {
   it('ikut bergeser bila posisi isian berubah tanpa event gulir atau resize', async () => {
     let top = 100
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const isRoot = this.classList.contains('select-field')
+      const isRoot = this.getAttribute('role') === 'combobox'
       return { x: 10, y: isRoot ? top : 0, left: 10, top: isRoot ? top : 0, width: 300, height: 44, right: 310, bottom: isRoot ? top + 44 : 0, toJSON: () => ({}) } as DOMRect
     })
     render(
@@ -201,6 +201,14 @@ describe('Popup mengikuti isian', () => {
     expect(popup.style.top).toBe('148px')
     top = 300
     await waitFor(() => expect(popup.style.top).toBe('348px'))
+  })
+})
+
+describe('SelectField kosong (JAPRI-210 N3)', () => {
+  it('shows the empty text instead of an empty popup', async () => {
+    render(<Labeled label="Kategori"><SelectField id="f" labelId="f-label" value="" placeholder="Pilih" options={[]} emptyText="Pilih pemesan dulu." onChange={() => {}} /></Labeled>)
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(screen.getByText('Pilih pemesan dulu.')).toBeInTheDocument()
   })
 })
 

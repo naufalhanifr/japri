@@ -26,6 +26,19 @@ describe('placePopup', () => {
     expect(result.room).toBe(300 - 12)
   })
 
+  it('keeps the whole popup, footer included, on screen when flipped (390x504, field at y 252)', () => {
+    const frame = 55
+    const result = placePopup({ top: 252, bottom: 296 }, 0, 504, 280 + frame, frame)
+    expect(result.flip).toBe(true)
+    expect(252 - 4 - (result.room + frame)).toBeGreaterThanOrEqual(0)
+  })
+
+  it('keeps the popup under the field when it opens below', () => {
+    const result = placePopup({ top: 100, bottom: 144 }, 0, 400, 500, 55)
+    expect(result.flip).toBe(false)
+    expect(144 + 4 + result.room + 55).toBeLessThanOrEqual(400)
+  })
+
   it('never returns less than the minimum room', () => {
     expect(placePopup({ top: 5, bottom: 49 }, 0, 60, 280).room).toBe(72)
   })

@@ -16,7 +16,9 @@ function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>
     let frame = 0
     let last = ''
     const place = () => {
-      const rect = rootRef.current?.getBoundingClientRect()
+      // Jangkar = isian atau tombolnya sendiri, bukan pembungkus yang bisa lebih tinggi.
+      const anchor = rootRef.current?.querySelector<HTMLElement>('[role="combobox"]') ?? rootRef.current
+      const rect = anchor?.getBoundingClientRect()
       const popup = popupRef.current
       if (rect && popup) {
         const vv = window.visualViewport
@@ -24,8 +26,9 @@ function usePopupPlacement(open: boolean, rootRef: RefObject<HTMLElement | null>
         const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight
         const list = popup.querySelector('ul')
         // Tinggi isi alami (tanpa batas ruang): daftar sampai 280 px ditambah bingkai dan catatan kaki.
-        const need = list ? Math.min(280, list.scrollHeight) + (popup.offsetHeight - list.offsetHeight) : popup.offsetHeight
-        const { flip, room } = placePopup(rect, top, bottom, need)
+        const frame = list ? popup.offsetHeight - list.offsetHeight : 0
+        const need = list ? Math.min(280, list.scrollHeight) + frame : popup.offsetHeight
+        const { flip, room } = placePopup(rect, top, bottom, need, frame)
         const key = `${rect.left}|${rect.top}|${rect.bottom}|${rect.width}|${room}|${flip}`
         if (key !== last) {
           last = key
@@ -142,6 +145,7 @@ export function SelectField({
   options,
   placeholder,
   footer,
+  emptyText,
   triggerClassName = 'field__input field__trigger',
   onChange,
 }: FieldA11y & {
@@ -149,6 +153,8 @@ export function SelectField({
   options: SelectOption[]
   placeholder: string
   footer?: string
+  // Teks bila tidak ada opsi.
+  emptyText?: string
   triggerClassName?: string
   onChange: (value: string) => void
 }) {
@@ -224,6 +230,7 @@ export function SelectField({
       {open && (
         <div ref={popupRef} className="select-field__popup">
           <ul id={listId} role="listbox" aria-labelledby={labelId} className="select-field__list">
+            {options.length === 0 && emptyText && <li className="select-field__empty">{emptyText}</li>}
             {options.map((option, index) => (
               <li
                 key={option.value}
