@@ -48,3 +48,19 @@ def test_header_lama_kata_sandi_sementara_tetap_diterima():
     book.save(out)
     assert employee_import.parse(out.getvalue(), DIVISIONS)[0][1] == "A-1"
     assert employee_import.parse(workbook(["A-1", "Ani", "Umum", "password-aman-123"]), DIVISIONS)[0][1] == "A-1"
+
+
+def test_xml_rusak_jadi_422_import_file_invalid():
+    import zipfile
+    good = workbook(["A-1", "Ani", "Umum", "password-aman-123"])
+    for member, mutate in (("xl/worksheets/sheet1.xml", lambda b: b[:len(b) // 2]),
+                           ("xl/workbook.xml", lambda b: b[:len(b) // 2]),
+                           ("[Content_Types].xml", lambda b: b'<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]>' + b.replace(b"</Types>", b"&a;</Types>"))):
+        out = BytesIO()
+        with zipfile.ZipFile(BytesIO(good)) as src, zipfile.ZipFile(out, "w") as dst:
+            for item in src.infolist():
+                data = src.read(item.filename)
+                dst.writestr(item, mutate(data) if item.filename == member else data)
+        with pytest.raises(AppError) as caught:
+            employee_import.parse(out.getvalue(), DIVISIONS)
+        assert (caught.value.status, caught.value.code) == (422, "import_file_invalid"), member

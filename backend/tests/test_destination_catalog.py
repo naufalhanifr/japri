@@ -197,3 +197,12 @@ def test_admin_kategori_nama_sama_ditolak_409_setelah_trim_dan_beda_huruf(sessio
     for name in ("Bandara", "  Bandara  ", "BANDARA"):
         r = client.post("/api/admin/destination-options/category", json={"division_id": division, "name": name}, headers=hdrs)
         assert r.status_code == 409 and r.json()["error"]["code"] == "destination_option_exists"
+
+
+def test_pegawai_kategori_nama_sama_idempoten_trim_dan_beda_huruf(session, conn, division_id):
+    from app import destination_catalog
+    first, created = destination_catalog.create_category_once(conn, division_id, "Bandara")
+    assert created is True
+    for name in ("bandara", "  BANDARA ", "Bandara"):
+        again, created = destination_catalog.create_category_once(conn, division_id, name)
+        assert created is False and again["id"] == first["id"]
