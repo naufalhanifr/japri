@@ -1,3 +1,4 @@
+import re
 from datetime import date, time
 from typing import Annotated, Literal, Optional
 
@@ -26,7 +27,15 @@ Notes = Annotated[
 ]
 ScheduleType = Literal["per_jam", "full_day"]
 # "24:00" hanya sah sebagai jam selesai (PRD 20 V3); diteruskan sebagai time.max.
-EndTime = Annotated[Optional[time], BeforeValidator(lambda v: time.max if v == "24:00" else v)]
+def _clock(value):
+    """Jam hanya `HH:MM` dengan menit 00 atau 30; detik atau menit lain ditolak (JAPRI-212 F9)."""
+    if isinstance(value, str) and not re.fullmatch(r"\d{2}:(00|30)", value):
+        raise ValueError("Jam harus berformat HH:MM dengan menit 00 atau 30.")
+    return value
+
+
+StartTime = Annotated[time, BeforeValidator(_clock)]
+EndTime = Annotated[Optional[time], BeforeValidator(lambda v: time.max if v == "24:00" else _clock(v))]
 SortKey = Literal[tuple(bookings.SORT_KEYS)]
 CancelReason = Annotated[
     Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]], BeforeValidator(_blank_to_none)
@@ -37,7 +46,7 @@ class DaySlot(BaseModel):
     """Jam satu hari pada pesanan lintas hari (PRD 17 S4)."""
     model_config = ConfigDict(extra="forbid")
     date: date
-    start_time: time
+    start_time: StartTime
     end_time: EndTime = None  # kosong: hari itu belum ada jam selesai, tidak memblokir (PRD 18 T3)
 
 
@@ -57,7 +66,7 @@ class BookingIn(BaseModel):
     schedule_type: ScheduleType
     start_date: date
     end_date: Optional[date] = None
-    start_time: Optional[time] = None
+    start_time: Optional[StartTime] = None
     end_time: EndTime = None
     day_slots: DaySlots = None
 
@@ -72,7 +81,7 @@ class BatchItem(BaseModel):
     location_id: Optional[int] = None
     notes: Notes = None
     schedule_type: ScheduleType
-    start_time: Optional[time] = None
+    start_time: Optional[StartTime] = None
     end_time: EndTime = None
 
 
@@ -102,7 +111,7 @@ class BookingPatch(BaseModel):
     schedule_type: ScheduleType = None
     start_date: date = None
     end_date: Optional[date] = None
-    start_time: time = None
+    start_time: StartTime = None
     end_time: EndTime = None
     day_slots: DaySlots = None
 
@@ -168,8 +177,11 @@ def delete_division(division_id: int, conn=Depends(get_conn)):
 @router.get("/history/export")
 def export_history(month: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"), driver_id: Optional[int] = None,
                    conn=Depends(get_conn), now=Depends(get_now)):
-    first = date(int(month[:4]), int(month[5:]), 1)
-    bookings.check_date(first, "month")
+    year = int(month[:4])
+    if not bookings.MIN_DATE.year <= year <= bookings.MAX_DATE.year:
+        raise AppError(422, "date_out_of_bounds", f"Bulan ekspor harus antara {bookings.MIN_DATE:%Y-%m} dan {bookings.MAX_DATE:%Y-%m}.",
+                       [{"field": "month", "reason": "date_out_of_bounds"}])
+    first = date(year, int(month[5:]), 1)
     return Response(content=export.month_workbook(conn, now, first, driver_id),
                     media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="riwayat-{month}.xlsx"'})
@@ -218,7 +230,7 @@ def overlap_check(
     driver_id: int,
     start_date: date,
     end_date: Optional[date] = None,
-    start_time: Optional[time] = None,
+    start_time: Optional[StartTime] = None,
     end_time: EndTime = None,
     schedule_type: ScheduleType = "per_jam",
     exclude_booking_id: Optional[int] = None,

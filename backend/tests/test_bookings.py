@@ -67,8 +67,8 @@ def test_past_date_and_earlier_hour_today_rejected_future_hour_allowed(session, 
     body = booking_body(driver["id"], division_id)
     assert error(post(session, {**body, "start_date": "2026-11-22", "end_date": "2026-11-22"})) == (422, "start_in_past")
     assert error(post(session, {**body, **RUNNING})) == (422, "start_in_past")
-    assert error(post(session, {**body, "start_time": "09:59", "end_time": "11:00"})) == (422, "start_in_past")
-    assert post(session, {**body, "start_time": "10:01", "end_time": "11:00"}).status_code == 201
+    assert error(post(session, {**body, "start_time": "09:30", "end_time": "11:00"})) == (422, "start_in_past")
+    assert post(session, {**body, "start_time": "10:30", "end_time": "11:00"}).status_code == 201
 
 
 def test_full_day_today_allowed_after_work_start_but_past_date_rejected(session, driver, division_id):
@@ -201,7 +201,7 @@ def test_edit_rejects_overlap_only_when_schedule_or_driver_changes(session, conn
         "created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'per_jam', '2026-11-23T07:30:00Z', "
         "'2026-11-23T08:30:00Z', 'active', 1, '2026-11-23T00:00:00Z', '2026-11-23T00:00:00Z')", (driver["id"], division_id)).lastrowid
     assert patch(legacy, {"notes": "Tetap bisa diedit"}).status_code == 200
-    assert error(patch(legacy, {"end_time": "15:45"})) == (409, "booking_overlap")
+    assert error(patch(legacy, {"end_time": "16:00"})) == (409, "booking_overlap")
     other = make_driver(session, name="Lain", vehicle_plate="B 2 A")
     make_booking(session, other["id"], division_id)
     assert error(patch(a["id"], {"driver_id": other["id"]})) == (409, "booking_overlap")
@@ -266,8 +266,8 @@ def test_no_artificial_limit_on_how_many_or_how_long_bookings_are_when_they_do_n
     ]
     assert len(set(made)) == 22
     whole_day = make_booking(session, driver["id"], division_id, start_date="2026-11-24", end_date="2026-11-24",
-                             start_time="01:00", end_time="23:59")["booking"]
-    assert whole_day["start_at"] == "2026-11-24T01:00:00+07:00" and whole_day["end_at"] == "2026-11-24T23:59:00+07:00"
+                             start_time="01:00", end_time="23:30")["booking"]
+    assert whole_day["start_at"] == "2026-11-24T01:00:00+07:00" and whole_day["end_at"] == "2026-11-24T23:30:00+07:00"
     others = [
         make_booking(session, driver["id"], division_id, start_date=f"2026-12-{d:02}", end_date=f"2026-12-{d:02}")["booking"]["id"]
         for d in range(1, 29)
@@ -736,3 +736,13 @@ def test_jam_mulai_0100_diterima_dan_lintas_tengah_malam_tetap_jalan(session, dr
                            {"date": "2026-11-27", "start_time": "08:00", "end_time": "10:00"}])
     r = client.post("/api/admin/bookings", json=bad, headers=hdr(csrf))
     assert r.status_code == 422 and r.json()["error"]["message"] == "Jam mulai paling awal 01:00."
+
+
+@pytest.mark.parametrize("field,value", [("start_time", "09:00:30"), ("start_time", "09:15"), ("end_time", "11:45"),
+                                         ("end_time", "11:00:00")])
+def test_jam_hanya_hhmm_menit_00_atau_30(session, driver, division_id, field, value):
+    client, csrf = session
+    body = booking_body(driver["id"], division_id, start_time="09:00", end_time="11:00")
+    body[field] = value
+    r = client.post("/api/admin/bookings", json=body, headers=hdr(csrf))
+    assert r.status_code == 422 and r.json()["error"]["details"][0]["field"] == field

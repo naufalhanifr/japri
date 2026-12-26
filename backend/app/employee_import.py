@@ -9,6 +9,7 @@ from .errors import AppError
 from .timeutil import to_db
 
 HEADERS = ("npp", "nama", "divisi", "kata sandi sementara")
+COLUMN_LABELS = ("NPP", "Nama", "Divisi", "Kata sandi sementara")
 MAX_BYTES = 2_000_000
 MAX_ROWS = 1000
 MAX_UNCOMPRESSED = 10_000_000
@@ -19,6 +20,8 @@ def template():
     sheet = workbook.active
     sheet.title = "Pegawai"
     sheet.append(HEADERS)
+    for column in "AD":  # teks, supaya angka 0 di depan NPP dan sandi tidak hilang
+        sheet.column_dimensions[column].number_format = "@"
     output = BytesIO()
     workbook.save(output)
     return output.getvalue()
@@ -52,8 +55,11 @@ def parse(data, divisions):
         for number, values in enumerate(rows, start=2):
             if all(value is None for value in values):
                 continue
-            if any(not isinstance(value, str) or not value.strip() for value in values):
-                _invalid(number, "import_row_invalid", "Semua kolom pegawai wajib diisi sebagai teks.")
+            for label, value in zip(COLUMN_LABELS, values):
+                if value is None or isinstance(value, str) and not value.strip():
+                    _invalid(number, "import_row_invalid", f"Kolom {label} pada baris {number} wajib diisi.")
+                if not isinstance(value, str):
+                    _invalid(number, "import_row_invalid", f"Kolom {label} pada baris {number} harus berupa teks.")
             npp, name, division_name = (value.strip() for value in values[:3])
             password = values[3]
             division_id = divisions.get(division_name.casefold())
@@ -68,7 +74,7 @@ def parse(data, divisions):
             seen.add(npp)
             result.append((number, npp, name, division_id, password_hash))
         if not result:
-            _invalid(2, "import_row_invalid", "File tidak berisi pegawai.")
+            raise AppError(422, "import_row_invalid", "File tidak berisi pegawai.")
         return result
     finally:
         workbook.close()

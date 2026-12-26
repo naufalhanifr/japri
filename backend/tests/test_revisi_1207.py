@@ -139,10 +139,16 @@ def test_history_crud_is_silent_audited_soft_and_exported(setup, tapp, tg, conn)
     booking = made.json()["id"]
     assert made.json()["status"] == "selesai" and made.json()["completed_at"] == "2026-11-02T10:00:00+07:00"
 
-    for month, expected in (("2026-10", 1), ("2026-11", 2), ("2026-12", 0)):  # satu baris per hari (PRD 17 S4)
+    for month, expected in (("2026-10", 1), ("2026-11", 2)):  # satu baris per hari (PRD 17 S4)
         r = client.get("/api/admin/history/export", params={"month": month})
         sheet = load_workbook(BytesIO(r.content)).active
         assert sheet.max_row - 1 == expected, month
+    empty = client.get("/api/admin/history/export", params={"month": "2026-12"})
+    assert (empty.status_code, empty.json()["error"]["code"]) == (404, "export_empty")
+    assert empty.json()["error"]["message"] == "Belum ada pesanan di bulan ini."
+    for month in ("1999-12", "2101-01", "0000-05"):
+        r = client.get("/api/admin/history/export", params={"month": month})
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "date_out_of_bounds"), month
     sheet = load_workbook(BytesIO(client.get("/api/admin/history/export", params={"month": "2026-11"}).content)).active
     assert sheet["I2"].value == "=HYPERLINK(1)" and sheet["I2"].data_type == "s"
 

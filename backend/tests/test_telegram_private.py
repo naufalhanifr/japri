@@ -278,8 +278,8 @@ def test_done_button_for_scheduled_or_pending_booking_changes_nothing(setup, tcl
 
 def test_selesai_boundary_is_start_at_or_before_now(setup, tclient, tg, conn, clock):
     session, driver, division_id = setup
-    exact = make_booking(session, driver["id"], division_id, start_time="10:00", end_time="10:01")["booking"]
-    later = make_booking(session, driver["id"], division_id, start_time="10:01", end_time="11:00")["booking"]
+    exact = make_booking(session, driver["id"], division_id, start_time="10:00", end_time="10:30")["booking"]
+    later = make_booking(session, driver["id"], division_id, start_time="10:30", end_time="11:00")["booking"]
     post_update(tclient, callback_update(f"done:{later['id']}"))
     assert status_of(conn, later["id"]) == "active"
     post_update(tclient, callback_update(f"done:{exact['id']}"))

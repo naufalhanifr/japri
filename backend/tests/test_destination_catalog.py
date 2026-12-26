@@ -31,7 +31,7 @@ def test_catalog_is_scoped_to_division_and_location_name_is_authoritative(sessio
         "/api/admin/destination-options/category",
         json={"division_id": division_id, "name": "kreden"}, headers=hdr(csrf),
     )
-    assert again.status_code == 200 and again.json()["name"] == "Kreden"  # sama seperti pegawai (ARD 32 M3)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "destination_option_exists"  # F8; pegawai tetap idempoten
     assert client.post(
         "/api/admin/destination-options/category",
         json={"division_id": division_id, "name": "   "}, headers=hdr(csrf),
@@ -187,3 +187,13 @@ def test_completed_booking_still_counts_and_active_edit_is_checked(session, conn
     changed = client.patch(f"/api/admin/bookings/{ids[1]}", json={"category_id": category}, headers=hdr(csrf))
     assert changed.status_code == 409 and changed.json()["error"]["code"] == "weekly_category_limit"
     assert conn.execute("SELECT category_id FROM booking WHERE id = ?", (ids[1],)).fetchone()[0] == other
+
+
+def test_admin_kategori_nama_sama_ditolak_409_setelah_trim_dan_beda_huruf(session, division_id):
+    client, csrf = session
+    hdrs, division = hdr(csrf), division_id
+    assert client.post("/api/admin/destination-options/category", json={"division_id": division, "name": "Bandara"},
+                       headers=hdrs).status_code == 201
+    for name in ("Bandara", "  Bandara  ", "BANDARA"):
+        r = client.post("/api/admin/destination-options/category", json={"division_id": division, "name": name}, headers=hdrs)
+        assert r.status_code == 409 and r.json()["error"]["code"] == "destination_option_exists"

@@ -94,7 +94,7 @@ def test_jam_selesai_24_00(setup, tclient, tapp, tg):
 
 def test_riwayat_satu_baris_per_tanggal_dan_urut_kolom(setup, tclient, conn, clock):
     (client, csrf), driver, _ = setup
-    booking = _create(setup, tclient, start_time="20:45", end_time="22:00")
+    booking = _create(setup, tclient, start_time="20:30", end_time="22:00")
     other = _create(setup, tclient, start_time="12:00", end_time="13:00", destination="Aaa")
     # 7 Des 20:45 - 8 Des 06:08 versi jam tes: selesai ditandai esok paginya.
     conn.execute("UPDATE booking SET status = 'completed', completed_at = '2026-11-23T23:08:00Z' WHERE id = ?",
@@ -103,7 +103,7 @@ def test_riwayat_satu_baris_per_tanggal_dan_urut_kolom(setup, tclient, conn, clo
     body = client.get("/api/admin/bookings", params=params).json()
     assert body["total"] == 3
     rows = [(i["id"], i["row_date"], i["row_start_at"][11:16], i["row_end_at"][11:16]) for i in body["items"]]
-    assert rows == [(other["id"], "2026-11-23", "12:00", "13:00"), (booking["id"], "2026-11-23", "20:45", "00:00"),
+    assert rows == [(other["id"], "2026-11-23", "12:00", "13:00"), (booking["id"], "2026-11-23", "20:30", "00:00"),
                     (booking["id"], "2026-11-24", "00:00", "06:08")]
     page2 = client.get("/api/admin/bookings", params={**params, "page": 2, "page_size": 2}).json()
     assert page2["total"] == 3 and [i["row_date"] for i in page2["items"]] == ["2026-11-24"]
@@ -111,7 +111,7 @@ def test_riwayat_satu_baris_per_tanggal_dan_urut_kolom(setup, tclient, conn, clo
     by_destination = client.get("/api/admin/bookings", params={**params, "sort": "destination"}).json()["items"]
     assert by_destination[0]["id"] == other["id"]
     desc = client.get("/api/admin/bookings", params={**params, "sort": "time", "order": "desc"}).json()["items"]
-    assert [i["row_start_at"][11:16] for i in desc] == ["20:45", "12:00", "00:00"]
+    assert [i["row_start_at"][11:16] for i in desc] == ["20:30", "12:00", "00:00"]
     assert client.get("/api/admin/bookings", params={**params, "sort": "b.id; DROP"}).status_code == 422
 
     sheet = load_workbook(BytesIO(client.get("/api/admin/history/export", params={"month": "2026-11"}).content)).active

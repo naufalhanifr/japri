@@ -303,7 +303,7 @@ def test_employee_creates_category_in_own_division_only(session, conn, division_
     other_row = conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Rahasia')", (other,))
     assert "Rahasia" not in str(maya.get(path).json())
     assert admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
-                      json={"division_id": division_id, "name": "kreden"}).status_code == 200
+                      json={"division_id": division_id, "name": " KREDEN "}).status_code == 409
     assert other_row.lastrowid
 
 
