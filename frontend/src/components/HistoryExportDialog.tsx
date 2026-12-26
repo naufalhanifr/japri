@@ -28,7 +28,11 @@ export function HistoryExportDialog({ today, drivers, onDone, onCancel }: {
     setBusy(true)
     try {
       const response = await fetch(historyExportUrl(month, driverId), { credentials: 'same-origin' })
-      if (!response.ok) throw new Error(`status ${response.status}`)
+      if (!response.ok) {
+        const body = await response.json().catch(() => null)
+        const message = response.status === 404 || response.status === 422 ? body?.error?.message : null
+        throw new Error(typeof message === 'string' ? message : '')
+      }
       const url = URL.createObjectURL(await response.blob())
       const link = document.createElement('a')
       link.href = url
@@ -37,8 +41,8 @@ export function HistoryExportDialog({ today, drivers, onDone, onCancel }: {
       // Safari membatalkan unduhan bila URL dicabut sebelum unduhan dimulai.
       setTimeout(() => URL.revokeObjectURL(url), 1000)
       onDone()
-    } catch {
-      setFailure('Ekspor belum bisa diunduh. Coba lagi.')
+    } catch (error) {
+      setFailure(error instanceof Error && error.message ? error.message : 'Ekspor belum bisa diunduh. Coba lagi.')
       setBusy(false)
     }
   }

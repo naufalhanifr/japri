@@ -41,7 +41,7 @@ export function EmployeeImport({ onImported, onClose }: { onImported: (created: 
     <section className="panel" aria-labelledby={`${base}-title`}>
       <div className="section__titles">
         <h2 id={`${base}-title`} className="panel__title">Impor dari Excel</h2>
-        <p className="section__desc">Template: npp, nama, divisi, kata sandi sementara. Maksimal 2 MB dan 1.000 baris. Semua baris ditolak bila ada satu baris bermasalah.</p>
+        <p className="section__desc">Template: npp, nama, divisi, password sementara. Maksimal 2 MB dan 1.000 baris. Semua baris ditolak bila ada satu baris bermasalah.</p>
       </div>
       <a className="text-link" href="/api/admin/employees/import-template" download>Unduh Template Excel</a>
       {failed && <Banner tone="danger" title="Impor Belum Berhasil">Impor belum berhasil. Periksa koneksi, lalu coba lagi.</Banner>}

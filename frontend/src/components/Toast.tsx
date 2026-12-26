@@ -12,7 +12,8 @@ interface ToastItem {
 
 const ICONS: Record<ToastKind, IconName> = { success: 'done', error: 'overdue', info: 'info' }
 
-const ToastContext = createContext<(message: string, kind?: ToastKind) => void>(() => {})
+type Show = ((message: string, kind?: ToastKind) => void) & { clear: () => void }
+const ToastContext = createContext<Show>(Object.assign(() => {}, { clear: () => {} }))
 
 export const TOAST_DURATION_MS = 5000
 
@@ -26,10 +27,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const dismiss = useCallback((id: number) => setItems((list) => list.filter((t) => t.id !== id)), [])
   const show = useCallback(
-    (message: string, kind: ToastKind = 'success') => setItems((list) => [...list, { id: nextId++, message, kind }]),
+    (message: string, kind: ToastKind = 'success') => setItems([{ id: nextId++, message, kind }]),
     [],
   )
-  const value = useMemo(() => show, [show])
+  const value = useMemo(() => Object.assign(show, { clear: () => setItems([]) }), [show])
 
   return (
     <ToastContext.Provider value={value}>

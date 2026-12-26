@@ -31,10 +31,12 @@ def verify_dummy(password):
 
 
 def validate_new_password(password):
+    if not password.strip():
+        raise ValueError("Password tidak boleh kosong atau hanya spasi.")
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"Kata sandi minimal {MIN_PASSWORD_LENGTH} karakter.")
+        raise ValueError(f"Password minimal {MIN_PASSWORD_LENGTH} karakter.")
     if len(password) > MAX_PASSWORD_LENGTH:
-        raise ValueError(f"Kata sandi maksimal {MAX_PASSWORD_LENGTH} karakter.")
+        raise ValueError(f"Password maksimal {MAX_PASSWORD_LENGTH} karakter.")
 
 
 def new_token():

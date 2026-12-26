@@ -116,7 +116,7 @@ describe('Riwayat Booking', () => {
   it('filters by driver and status from the URL', async () => {
     const calls = stubApi()
     renderAt('/riwayat?driver=2&status=selesai')
-    await screen.findByText('Tidak Ada Riwayat untuk Filter Ini')
+    await screen.findByText('Tidak Ada Pesanan untuk Filter Ini')
     const query = bookingCalls(calls)[0].searchParams
     expect([query.get('driver_id'), query.get('status')]).toEqual(['2', 'selesai'])
   })

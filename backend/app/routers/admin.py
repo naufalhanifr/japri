@@ -61,7 +61,7 @@ class PasswordIn(BaseModel):
 
 def _admin_body(identity):
     return {"id": identity.id, "email": identity.email, "display_name": identity.display_name,
-            "is_superadmin": identity.is_superadmin}
+            "is_superadmin": identity.is_superadmin, "must_change_password": identity.must_change_password}
 
 
 def _driver_body(identity):

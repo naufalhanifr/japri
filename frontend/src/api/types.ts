@@ -68,6 +68,8 @@ export interface AdminProfile {
   email: string
   display_name: string
   is_superadmin: boolean
+  // Dari /api/admin/me dan login: sandi sementara wajib diganti.
+  must_change_password?: boolean
   // Dari GET/PATCH /api/admin/profile.
   telegram_link?: string | null
   is_grab_contact?: boolean

@@ -278,8 +278,8 @@ def test_done_button_for_scheduled_or_pending_booking_changes_nothing(setup, tcl
 
 def test_selesai_boundary_is_start_at_or_before_now(setup, tclient, tg, conn, clock):
     session, driver, division_id = setup
-    exact = make_booking(session, driver["id"], division_id, start_time="10:00", end_time="10:01")["booking"]
-    later = make_booking(session, driver["id"], division_id, start_time="10:01", end_time="11:00")["booking"]
+    exact = make_booking(session, driver["id"], division_id, start_time="10:00", end_time="10:30")["booking"]
+    later = make_booking(session, driver["id"], division_id, start_time="10:30", end_time="11:00")["booking"]
     post_update(tclient, callback_update(f"done:{later['id']}"))
     assert status_of(conn, later["id"]) == "active"
     post_update(tclient, callback_update(f"done:{exact['id']}"))
@@ -288,10 +288,10 @@ def test_selesai_boundary_is_start_at_or_before_now(setup, tclient, tg, conn, cl
 
 def test_selesai_near_midnight_uses_utc_instants_not_wib_dates(setup, tclient, tg, conn):
     session, driver, division_id = setup
-    # 00:30 WIB 24 Nov = 17:30Z 23 Nov. Sekarang 10:00 WIB 23 Nov, jadi besok dini hari belum mulai.
+    # 01:30 WIB 24 Nov = 18:30Z 23 Nov. Sekarang 10:00 WIB 23 Nov, jadi besok dini hari belum mulai.
     b = make_booking(session, driver["id"], division_id, start_date="2026-11-24", end_date="2026-11-24",
-                     start_time="00:30", end_time="01:30")["booking"]
-    assert conn.execute("SELECT start_at FROM booking WHERE id = ?", (b["id"],)).fetchone()[0] == "2026-11-23T17:30:00Z"
+                     start_time="01:30", end_time="02:30")["booking"]
+    assert conn.execute("SELECT start_at FROM booking WHERE id = ?", (b["id"],)).fetchone()[0] == "2026-11-23T18:30:00Z"
     post_update(tclient, callback_update(f"done:{b['id']}"))
     assert status_of(conn, b["id"]) == "active"
 
@@ -327,3 +327,16 @@ def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, 
 def test_help_lists_the_three_commands(setup, tclient, tg):
     post_update(tclient, message_update("halo"))
     assert last_private(tg) == "Kirim /jadwal untuk melihat jadwal, /oke untuk menerima pesanan, /tolak dan alasannya untuk menolak, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."
+
+
+def test_selesai_pada_menit_ganjil_lewat_web_dan_bot(setup, tclient, tapp, tg, conn, clock):
+    session, driver, division_id = setup
+    by_bot = make_booking(session, driver["id"], division_id, start_time="08:00", end_time="09:00")["booking"]
+    by_web = make_booking(session, driver["id"], division_id, start_time="09:00", end_time=None, end_date=None)["booking"]
+    clock.advance(minutes=17)  # 10:17 WIB: jam aktual bebas, bukan kelipatan 30 menit
+    post_update(tclient, callback_update(f"done:{by_bot['id']}"))
+    r = session[0].post(f"/api/admin/bookings/{by_web['id']}/complete", headers=hdr(session[1]))
+    assert r.status_code == 200, r.text
+    rows = conn.execute("SELECT status, completed_at FROM booking WHERE id IN (?, ?)", (by_bot["id"], by_web["id"])).fetchall()
+    assert [tuple(x) for x in rows] == [("completed", "2026-11-23T03:17:00Z")] * 2
+    assert conn.execute("SELECT end_at FROM booking WHERE id = ?", (by_web["id"],)).fetchone()[0] == "2026-11-23T03:17:00Z"

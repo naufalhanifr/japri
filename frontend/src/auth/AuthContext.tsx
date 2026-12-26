@@ -6,6 +6,7 @@ import { fetchEmployeeMe, logoutEmployee } from '../api/employee'
 import { setCsrfToken, setPasswordChangeHandler, setSessionLostHandler } from '../api/session'
 import { isAbortError } from '../api/client'
 import type { AdminProfile, DriverProfile, EmployeeProfile } from '../api/types'
+import type { Role } from '../lib/roleRoutes'
 
 export type AuthState =
   | { status: 'loading' }
@@ -28,6 +29,20 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | null>(null)
 
+// Akun dengan password sementara: semua halaman diarahkan ke ganti password (JAPRI-213 F6).
+export function needsPasswordChange(state: AuthState): boolean {
+  if (state.status === 'admin') return state.mustChangePassword === true
+  if (state.status === 'employee') return state.employee.must_change_password
+  if (state.status === 'driver') return state.driver.must_change_password
+  return false
+}
+
+export function authRole(state: AuthState): Role | null {
+  return state.status === 'admin' || state.status === 'employee' || state.status === 'driver' ? state.status : null
+}
+
+const adminState = (admin: AdminProfile): AuthState => ({ status: 'admin', admin, mustChangePassword: admin.must_change_password === true })
+
 export function useAuth(): AuthValue {
   const value = useContext(AuthContext)
   if (!value) throw new Error('useAuth harus dipakai di dalam AuthProvider')
@@ -40,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const controller = new AbortController()
     fetchAdminMe(controller.signal).then(
-      (admin) => setState({ status: 'admin', admin }),
+      (admin) => setState(adminState(admin)),
       async (error) => {
         if (isAbortError(error)) return
         try { setState({ status: 'employee', employee: await fetchEmployeeMe(controller.signal) }) }
@@ -71,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (identifier: string, password: string) => {
     const result = await loginAccount(identifier, password)
-    if (result.role === 'admin') setState({ status: 'admin', admin: result.account })
+    if (result.role === 'admin') setState(adminState(result.account))
     else if (result.role === 'employee') setState({ status: 'employee', employee: result.account })
     // Balasan login tidak memuat kendaraan; profil lengkap dari /driver/me.
     else setState({ status: 'driver', driver: await fetchDriverMe() })

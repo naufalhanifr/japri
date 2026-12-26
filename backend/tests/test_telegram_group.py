@@ -187,3 +187,11 @@ def test_overlapping_group_command_is_rejected_with_reply(grp, tclient, tg, conn
     post_update(tclient, group_update(CMD))
     assert counts(conn) == before
     assert tg.to(GROUP_ID)[-1]["text"] == "Budi Santoso sudah punya pesanan pada waktu itu. Pilih jam lain atau driver lain."
+
+
+@pytest.mark.parametrize("text", ["besok 14:15-16:00", "besok 14:00-16:10"])
+def test_menit_bukan_kelipatan_30_ditolak_di_bot(grp, tclient, tg, conn, text):
+    post_update(tclient, group_update(f"/budi Bandara Halim; {text}; Maya; Operasional"))
+    assert bookings(conn) == []
+    [reply] = tg.to(GROUP_ID)
+    assert "Jam harus kelipatan 30 menit, misalnya 09:00 atau 09:30." in reply["text"]

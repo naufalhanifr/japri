@@ -3,7 +3,7 @@ import { createHistory, fetchCategories, fetchDivisions, fetchEmployees, type Hi
 import { ApiError } from '../api/client'
 import type { AdminDriver } from '../api/types'
 import { useResource } from '../hooks/useResource'
-import { bookingPayload, categoryEmptyText, emptyBooking, END_TIMES, isMultiDay, OPEN_END, slotsFor, START_TIMES, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
+import { bookingPayload, categoryEmptyText, emptyBooking, END_TIMES, isMultiDay, OPEN_END, slotsFor, START_TIMES, timeFieldError, validateBooking, withStartDate, type BookingFormErrors, type BookingFormValues } from '../lib/bookingForm'
 import { ComboField, DateField, Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 import { DaySlotFields } from './DaySlotFields'
@@ -40,7 +40,7 @@ export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
 
   const submit = async () => {
     // Riwayat boleh tanggal lampau, jadi cek mulai-lewat dimatikan; tanggal selesai tidak boleh melewati hari ini.
-    const found: Errors = validateBooking(values, today, false)
+    const found: Errors = validateBooking(values, today, false, '', { anyMinute: true })
     // Riwayat selesai wajib punya jam selesai di tiap hari; dibatalkan boleh kosong (PRD 18 T3).
     const finished = values.status === 'selesai'
     if (finished && values.schedule_type === 'per_jam' && !isMultiDay(values) && values.end_time === OPEN_END) found.end_time = 'Isi jam selesai.'
@@ -61,6 +61,7 @@ export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
       onSaved()
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'end_in_future') setErrors({ end_date: 'Tanggal selesai belum boleh di masa depan. Riwayat hanya untuk perjalanan yang sudah lewat.' })
+      else if (caught instanceof ApiError && timeFieldError(caught.code, caught.details)) setErrors(timeFieldError(caught.code, caught.details)!)
       else setFailure('Riwayat belum tersimpan. Isian Anda tetap ada. Coba lagi.')
       setBusy(false)
     }
@@ -132,7 +133,7 @@ export function HistoryFormDialog({ drivers, today, onSaved, onCancel }: {
       </Field>
 
       <Field label="Tanggal Selesai" htmlFor={id('end_date')}>
-        <DateField id={id('end_date')} labelId={`${id('end_date')}-label`} invalid={Boolean(errors.end_date)} value={values.end_date} today={today} minDate={values.start_date || today}
+        <DateField id={id('end_date')} labelId={`${id('end_date')}-label`} invalid={Boolean(errors.end_date)} value={values.end_date} today={today} minDate={values.start_date || today} maxDate={today}
           onChange={(v) => set('end_date', v)} />
         {err('end_date')}
       </Field>

@@ -13,6 +13,7 @@ import {
   scheduleChanged,
   withStartDate,
   scheduleComplete,
+  timeFieldError,
   validateBooking,
   valuesFromBooking,
   workHoursLabel,
@@ -47,6 +48,36 @@ describe('validateBooking batas waktu', () => {
     }
     expect(validateBooking({ ...tomorrow, start_time: normalizeTime('24') ?? '24' }, '2026-11-23').start_time).toMatch(/tidak valid/)
     expect(validateBooking({ ...tomorrow, start_time: '01:00' }, '2026-11-23').start_time).toBeUndefined()
+  })
+})
+
+describe('validateBooking menit 00/30 (JAPRI-213 N2)', () => {
+  const base = { ...emptyBooking('2026-11-23'), driver_id: '1', requester_employee_id: '1', division_id: '1', category_id: '1', destination: 'X', start_date: '2026-11-24', end_date: '2026-11-24', end_time: '12:00' }
+  const step = 'Jam harus kelipatan 30 menit, misalnya 09:00 atau 09:30.'
+
+  it.each(['09:15', '09:45', '10:10'])('menolak jam mulai %s dengan teks server', (time) => {
+    expect(validateBooking({ ...base, start_time: time }, '2026-11-23').start_time).toBe(step)
+  })
+  it('menolak jam selesai ganjil, menerima 09:30 dan 24:00', () => {
+    expect(validateBooking({ ...base, start_time: '09:00', end_time: '12:10' }, '2026-11-23').end_time).toBe(step)
+    expect(validateBooking({ ...base, start_time: '09:30', end_time: '24:00' }, '2026-11-23')).toEqual({})
+  })
+  it('jam lama yang tidak diubah tetap lolos, yang diubah tidak', () => {
+    const original = { ...base, start_time: '09:15', end_time: '12:10' }
+    expect(validateBooking(original, '2026-11-23', false, '', { original })).toEqual({})
+    expect(validateBooking({ ...original, start_time: '09:20' }, '2026-11-23', false, '', { original }).start_time).toBe(step)
+  })
+  it('riwayat lampau bebas menit', () => {
+    expect(validateBooking({ ...base, start_time: '09:10', end_time: '10:05' }, '2026-11-23', false, '', { anyMinute: true })).toEqual({})
+  })
+  it('lintas hari memakai teks yang sama', () => {
+    const multi = { ...base, end_date: '2026-11-25', day_slots: [{ date: '2026-11-24', start_time: '09:15', end_time: '12:00' }, { date: '2026-11-25', start_time: '09:00', end_time: '12:00' }] }
+    expect(validateBooking(multi, '2026-11-23').day_slots).toBe(step)
+  })
+  it('memetakan 422 server ke isian jam', () => {
+    expect(timeFieldError('validation_error', [{ field: 'end_time', reason: 'time_step_invalid' }])).toEqual({ end_time: step })
+    expect(timeFieldError('validation_error', [{ field: 'start_time', reason: 'start_too_early' }])).toEqual({ start_time: 'Jam mulai paling awal 01:00.' })
+    expect(timeFieldError('validation_error', [{ field: 'name', reason: 'x' }])).toBeNull()
   })
 })
 

@@ -7,6 +7,7 @@ from openpyxl import Workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 from . import bookings
+from .errors import AppError
 from .timeutil import WIB, from_db, to_db, wib_day_range_utc
 
 HEADERS = ("Driver", "Tanggal mulai", "Tanggal selesai", "Jam mulai", "Jam selesai aktual", "Pemesan", "Divisi",
@@ -36,6 +37,8 @@ def month_workbook(conn, now, first_day, driver_id=None):
                           _end_clock(start, actual), _text(row["requester_name"]), _text(row["division_name"]),
                           _text(row["category_name"]), _text(row["destination"]), _text(row["notes"]), status])
             _format_row(sheet)
+    if sheet.max_row == 1:
+        raise AppError(404, "export_empty", "Belum ada pesanan di bulan ini.")
     for index, width in enumerate((20, 14, 15, 11, 18, 20, 16, 18, 30, 30, 12)):
         sheet.column_dimensions[chr(ord("A") + index)].width = width
     output = BytesIO()

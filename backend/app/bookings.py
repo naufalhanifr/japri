@@ -171,7 +171,19 @@ def _end_parts(end):
     return end.date(), end.time()
 
 
-def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
+def _check_clock(value, field, *, start, current=None, minutes=True):
+    """Aturan jam di satu tempat untuk semua pintu (API dan bot): menit 00/30, mulai paling awal 01:00.
+    Jam yang sama dengan jam pesanan sekarang (`current`) tidak diperiksa: pesanan lama boleh diubah tanpa menyentuh jam.
+    `minutes=False` (riwayat: jam aktual) membebaskan aturan menit."""
+    if current is not None and value == current:
+        return
+    if start and value < time(1, 0):
+        raise _invalid("start_too_early", "Jam mulai paling awal 01:00.", field)
+    if minutes and value != time.max and value.minute not in (0, 30):
+        raise _invalid("time_step_invalid", "Jam harus kelipatan 30 menit, misalnya 09:00 atau 09:30.", field)
+
+
+def span(start_date, start_time, end_date, end_time, schedule_type="per_jam", current=None, minutes=True):
     """Tanggal dan jam WIB dari admin menjadi (start, end) UTC. `end` None berarti jam selesai belum diketahui.
 
     full_day: jam selalu jam kerja menurut hari, jadi jam dari klien ditolak. per_jam: jam selesai dan tanggal
@@ -188,6 +200,10 @@ def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
     else:
         if start_time is None:
             raise _invalid("required", "Jam mulai wajib diisi.", "start_time")
+        current = current or {}
+        _check_clock(start_time, "start_time", start=True, current=current.get("start_time"), minutes=minutes)
+        if end_time is not None:
+            _check_clock(end_time, "end_time", start=False, current=current.get("end_time"), minutes=minutes)
         if (end_date is None) != (end_time is None):
             raise _invalid("end_incomplete", "Tanggal selesai dan jam selesai diisi bersama atau dikosongkan bersama.", "end_time")
     start = datetime.combine(start_date, start_time.replace(second=0, microsecond=0), tzinfo=WIB)
@@ -200,13 +216,13 @@ def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
     return to_db(start), to_db(end)
 
 
-def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam", day_slots=None):
+def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam", day_slots=None, current=None, minutes=True):
     """Jadwal lengkap (start_at, end_at, segmen). Segmen None untuk satu hari; untuk lintas hari daftar (start, end)
     per hari (PRD 17 S4). Full day memakai jam kerja tiap hari; per jam memakai `day_slots`, satu entri per tanggal."""
     if end_date is None or end_date == start_date:
         if day_slots:
             raise _invalid("day_slots_not_allowed", "Jam per hari hanya untuk pesanan lebih dari satu hari.", "day_slots")
-        start_at, end_at = span(start_date, start_time, end_date, end_time, schedule_type)
+        start_at, end_at = span(start_date, start_time, end_date, end_time, schedule_type, current, minutes)
         return start_at, end_at, None
     check_date(start_date, "start_date")
     check_date(end_date, "end_date")
@@ -224,6 +240,12 @@ def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam"
             raise _invalid("time_per_day", "Pesanan lebih dari satu hari memakai jam sendiri untuk tiap hari.", "start_time")
         if not day_slots:
             raise _invalid("day_slots_required", "Isi jam mulai dan selesai untuk tiap hari.", "day_slots")
+        old = (current or {}).get("day_slots", {})
+        for slot in day_slots:
+            old_start, old_end = old.get(slot["date"], (None, None))
+            _check_clock(slot["start_time"], "day_slots", start=True, current=old_start, minutes=minutes)
+            if slot["end_time"] is not None:
+                _check_clock(slot["end_time"], "day_slots", start=False, current=old_end, minutes=minutes)
         by_day = {slot["date"]: slot for slot in day_slots}
         if len(by_day) != len(day_slots) or set(by_day) != set(_each_day(start_date, end_date)):
             raise _invalid("day_slots_invalid", "Isi tepat satu jam per hari, dari tanggal mulai sampai tanggal selesai.", "day_slots")
@@ -335,6 +357,20 @@ def _reject_weekly_duplicate(conn, driver_id, division_id, category_id, start_at
                 "Driver sudah punya pesanan dengan kategori tujuan ini pada tanggal lain di minggu kerja yang sama.",
                 [{"field": "category_id", "reason": "weekly_category_limit", "booking_id": row["id"],
                   "driver_name": names[0], "category_name": names[1], "date": clash[0].isoformat()}])
+
+
+def current_times(conn, booking_id):
+    """Jam pesanan sekarang (WIB) untuk melewatkan cek menit pada jam yang tidak diubah; {} bila tidak ada."""
+    row = conn.execute("SELECT start_at, end_at FROM booking WHERE id = ?", (booking_id,)).fetchone() if booking_id else None
+    if row is None:
+        return {}
+    start = from_db(row["start_at"]).astimezone(WIB)
+    end = from_db(row["end_at"]).astimezone(WIB) if row["end_at"] else None
+    slots = {}
+    for seg_start, seg_end in segments_of(conn, booking_id) or []:
+        a = from_db(seg_start).astimezone(WIB)
+        slots[a.date()] = (a.time(), _end_parts(from_db(seg_end).astimezone(WIB))[1] if seg_end else None)
+    return {"start_time": start.time(), "end_time": _end_parts(end)[1] if end else None, "day_slots": slots}
 
 
 def segments_of(conn, booking_id):
@@ -650,7 +686,8 @@ def update(conn, actor, now, notifier, booking_id, changes, owner_employee_id=No
                 start_time = changes.get("start_time", None if full else cur_start.time())
                 end_time = changes.get("end_time", None if full else cur_end_time)
             after["start_at"], after["end_at"], segments_new = schedule(
-                start_date, start_time, end_date, end_time, after["schedule_type"], changes.get("day_slots"))
+                start_date, start_time, end_date, end_time, after["schedule_type"], changes.get("day_slots"),
+                current=current_times(conn, booking_id), minutes=row["status"] not in ("completed", "cancelled"))
         old_segments = segments_of(conn, booking_id)
         seg_changed = segments_new != old_segments
         was_multi = old_segments or (cur_end and wib_date(cur_end - timedelta(seconds=1)) != cur_start.date())
@@ -871,7 +908,7 @@ def _require_ends(status, spans):
 
 def _history_span(data, now, day_slots=None):
     start_at, end_at, segments = schedule(data["start_date"], data.get("start_time"), data.get("end_date"),
-                                          data.get("end_time"), data["schedule_type"], day_slots)
+                                          data.get("end_time"), data["schedule_type"], day_slots, minutes=False)
     _require_ends(data["status"], segments or [(start_at, end_at)])
     # Tanpa jam selesai berlaku sampai 24:00 hari mulai, jadi perjalanan hari ini atau esok belum berakhir (FR-42).
     if _span_end(*(segments[-1] if segments else (start_at, end_at))) > to_db(now):

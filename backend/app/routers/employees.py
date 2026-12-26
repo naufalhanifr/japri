@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -11,7 +11,7 @@ from ..deps import client_ip, get_conn, get_notifier, get_now, get_settings, req
 from ..drivers import chat_url
 from ..errors import AppError
 from ..timeutil import wib_date
-from .bookings import BatchItems, DaySlots, Destination, EndTime, Notes, SortKey
+from .bookings import BatchItems, DaySlots, Destination, EndTime, Notes, SortKey, StartTime
 from .drivers import grab_contact_body, grab_contact_redirect
 
 employee_router = APIRouter(prefix="/api/employee")
@@ -63,7 +63,7 @@ class EmployeeBookingIn(BaseModel):
     schedule_type: Literal["per_jam", "full_day"]
     start_date: date
     end_date: Optional[date] = None
-    start_time: Optional[time] = None
+    start_time: Optional[StartTime] = None
     end_time: EndTime = None
     day_slots: DaySlots = None
 
@@ -78,7 +78,7 @@ class EmployeeBookingPatch(BaseModel):
     schedule_type: Literal["per_jam", "full_day"] = None
     start_date: date = None
     end_date: Optional[date] = None
-    start_time: time = None
+    start_time: StartTime = None
     end_time: EndTime = None
     day_slots: DaySlots = None
 
@@ -104,7 +104,7 @@ def login(body: LoginIn, request: Request, response: Response, conn=Depends(get_
 
 
 @employee_router.get("/me")
-def me(response: Response, session=Depends(require_employee_ready)):
+def me(response: Response, session=Depends(require_employee)):  # 200 dengan must_change_password, bukan 403 (JAPRI-212 F6)
     response.headers["Cache-Control"] = "no-store"
     return {"employee": _body(session.admin), "csrf_token": session.csrf_token}
 

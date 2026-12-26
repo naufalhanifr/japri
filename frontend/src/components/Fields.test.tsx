@@ -182,6 +182,26 @@ describe('DateField di HP', () => {
   })
 })
 
+describe('DateField riwayat di HP (JAPRI-213 N4)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('mendaftar tanggal dari tanggal mulai sampai hari ini, tanpa masa depan dan tanpa lubang', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    render(
+      <Labeled label="Tanggal">
+        <DateField id="f" labelId="f-label" value="2026-12-03" today="2026-12-06" minDate="2026-12-03" maxDate="2026-12-06" onChange={() => {}} />
+      </Labeled>,
+    )
+    await userEvent.click(screen.getByRole('combobox'))
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      expect.stringContaining('Kamis, 3 Des 2026'),
+      expect.stringContaining('Jumat, 4 Des 2026'),
+      expect.stringContaining('Sabtu, 5 Des 2026'),
+      expect.stringContaining('Minggu, 6 Des 2026'),
+    ])
+  })
+})
+
 describe('Popup mengikuti isian', () => {
   afterEach(() => vi.restoreAllMocks())
 

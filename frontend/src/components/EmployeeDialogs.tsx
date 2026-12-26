@@ -6,7 +6,7 @@ import { NPP_PATTERN } from '../lib/loginForm'
 import { Field, FieldError, SelectField } from './Fields'
 import { FormDialog } from './FormDialog'
 import { PasswordField } from './PasswordField'
-import { PASSWORD_MIN } from './PasswordChangeForm'
+import { PASSWORD_MIN, passwordFormatError } from './PasswordChangeForm'
 
 type Division = { id: number; name: string }
 type Errors = Partial<Record<'npp' | 'name' | 'division' | 'password', string>>
@@ -15,6 +15,7 @@ const GENERAL = 'Perubahan belum tersimpan. Isian Anda tetap ada. Coba lagi.'
 
 function passwordError(value: string): string | undefined {
   if (!value) return 'Password sementara wajib diisi.'
+  if (passwordFormatError(value)) return passwordFormatError(value)
   if (value.length < PASSWORD_MIN) return `Password sementara minimal ${PASSWORD_MIN} karakter.`
 }
 

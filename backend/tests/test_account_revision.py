@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import migrate
+from app import migrate, security
 from app.db import connect
 from conftest import EMAIL, PASSWORD, booking_body, hdr, link_driver, make_driver
 
@@ -170,3 +170,28 @@ def test_npp_migration_preserves_old_rows_and_guards_rollback(tmp_path):
     with pytest.raises(Exception, match="down_ditolak_npp_resmi_terisi"):
         migrate.down(conn)
     assert migrate.current_version(conn) == 13
+
+
+def test_password_hanya_spasi_ditolak_di_buat_dan_reset(session, conn, division_id):
+    client, csrf = session
+    blank = " " * 10
+    r = client.post("/api/admin/employees", headers=hdr(csrf), json={
+        "npp": "MAYA-9", "display_name": "Maya", "division_id": division_id, "temporary_password": blank})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "password_invalid"
+    employee_id = create_employee(session, division_id)
+    r = client.post(f"/api/admin/employees/{employee_id}/reset-password", headers=hdr(csrf),
+                    json={"temporary_password": blank})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "password_invalid"
+    with pytest.raises(ValueError):  # satu validator dipakai admin, pegawai, dan driver
+        security.validate_new_password(blank)
+
+
+def test_me_pegawai_wajib_ganti_sandi_200_dengan_flag_dan_endpoint_lain_terkunci(session, division_id, tapp):
+    create_employee(session, division_id)
+    with TestClient(tapp, base_url="https://testserver") as maya:
+        login = maya.post("/api/login", json={"identifier": "MAYA-1", "password": TEMP})
+        assert login.status_code == 200
+        me = maya.get("/api/employee/me")
+        assert me.status_code == 200 and me.json()["employee"]["must_change_password"] is True
+        locked = maya.get("/api/employee/destination-options/category")
+        assert (locked.status_code, locked.json()["error"]["code"]) == (403, "password_change_required")

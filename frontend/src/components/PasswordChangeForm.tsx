@@ -10,6 +10,13 @@ import { PasswordField } from './PasswordField'
 import { useToast } from './Toast'
 
 export const PASSWORD_MIN = 8
+export const PASSWORD_MAX = 1024
+
+// Batas panjang dicek di sini, bukan lewat maxLength, agar isian tidak terpotong diam-diam. Aturan sama dengan server.
+export function passwordFormatError(value: string): string | undefined {
+  if (value.length > PASSWORD_MAX) return `Password paling banyak ${PASSWORD_MAX} karakter.`
+  if (value && !value.trim()) return 'Password tidak boleh hanya berisi spasi.'
+}
 
 type Errors = Partial<Record<'current' | 'next' | 'confirm', string>>
 
@@ -35,7 +42,8 @@ export function PasswordChangeForm({ currentLabel = 'Password Saat Ini' }: { cur
     if (busy) return
     const found: Errors = {}
     if (!current) found.current = `${sentenceLabel} wajib diisi.`
-    if (next.length < PASSWORD_MIN) found.next = `Password baru minimal ${PASSWORD_MIN} karakter.`
+    if (passwordFormatError(next)) found.next = passwordFormatError(next)
+    else if (next.length < PASSWORD_MIN) found.next = `Password baru minimal ${PASSWORD_MIN} karakter.`
     if (confirm !== next) found.confirm = 'Konfirmasi tidak sama dengan password baru.'
     setErrors(found)
     setFailed(false)

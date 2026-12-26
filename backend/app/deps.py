@@ -86,7 +86,7 @@ def require_admin_session(
 def require_admin(session=Depends(require_admin_session)):
     """Admin yang sudah ganti sandi sementara. Sandi sementara (must_change_password) menolak semua aksi lain (PO 2026-12-07)."""
     if session.admin.must_change_password:
-        raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")
+        raise AppError(403, "password_change_required", "Ganti password sementara sebelum melanjutkan.")
     return session
 
 
@@ -123,11 +123,11 @@ def require_driver(request: Request, conn=Depends(get_conn), settings=Depends(ge
 
 def require_driver_ready(session=Depends(require_driver)):
     if session.driver.must_change_password:
-        raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")
+        raise AppError(403, "password_change_required", "Ganti password sementara sebelum melanjutkan.")
     return session
 
 
 def require_employee_ready(session=Depends(require_employee)):
     if session.admin.must_change_password:
-        raise AppError(403, "password_change_required", "Ganti kata sandi sementara sebelum melanjutkan.")
+        raise AppError(403, "password_change_required", "Ganti password sementara sebelum melanjutkan.")
     return session

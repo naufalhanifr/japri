@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 import { employeeRequest } from '../api/employee'
 import type { AdminProfile, DriverProfile, EmployeeProfile } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { LoginRedirect } from '../auth/LoginRedirect'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
 import { Field, FieldError } from '../components/Fields'
@@ -23,7 +24,8 @@ export function Profil() {
   usePageTitle('Profil')
   const { state } = useAuth()
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true"><div className="skeleton skeleton--line" /></main>
-  if (state.status === 'anonymous' || state.status === 'expired') return <Navigate to="/login" replace />
+  if (state.status === 'anonymous') return <LoginRedirect />
+  if (state.status === 'expired') return <Navigate to="/login" replace />
   if (state.status === 'employee' && state.employee.must_change_password) return <Navigate to="/ganti-sandi" replace />
   if (state.status === 'driver' && state.driver.must_change_password) return <Navigate to="/ganti-sandi" replace />
   return (
@@ -72,6 +74,7 @@ function useProfileSave<T>(save: (changes: Record<string, string>) => Promise<T>
   const run = async (changes: Record<string, string>, found: Errors, conflictCode: string, conflictText: string) => {
     setErrors(found)
     setFailed(false)
+    toast.clear()
     if (Object.keys(found).length > 0) return
     if (Object.keys(changes).length === 0) return toast('Tidak ada perubahan.')
     setBusy(true)

@@ -407,12 +407,15 @@ export function DateField({
   value,
   today,
   minDate,
+  maxDate,
   onChange,
-}: FieldA11y & { value: string; today: string; minDate?: string; onChange: (date: string) => void }) {
+}: FieldA11y & { value: string; today: string; minDate?: string; maxDate?: string; onChange: (date: string) => void }) {
   const phone = useSyncExternalStore(subscribePhone, isPhone, () => false)
   if (phone && minDate) {
-    const first = minDate > today ? minDate : today
-    const dates = Array.from({ length: PHONE_DATE_DAYS }, (_, i) => addDays(first, i))
+    // maxDate (riwayat): daftar dari minDate sampai maxDate saja, tanpa tanggal setelahnya.
+    const first = maxDate ? minDate : minDate > today ? minDate : today
+    const dates: string[] = []
+    for (let d = first; dates.length < (maxDate ? 3700 : PHONE_DATE_DAYS) && (!maxDate || d <= maxDate); d = addDays(d, 1)) dates.push(d)
     if (value && !dates.includes(value)) dates.unshift(value)
     return (
       <SelectField
@@ -423,7 +426,7 @@ export function DateField({
         value={value}
         placeholder="Pilih Tanggal"
         options={dates.map((date) => ({ value: date, label: phoneDateLabel(date), badge: date === today ? 'Hari Ini' : undefined }))}
-        footer="Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan."
+        footer={maxDate ? 'Daftar bisa digulir. Hanya tanggal sampai hari ini yang ditampilkan.' : 'Daftar bisa digulir. Tanggal sebelum hari ini tidak ditampilkan.'}
         onChange={onChange}
       />
     )

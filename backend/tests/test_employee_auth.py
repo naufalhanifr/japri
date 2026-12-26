@@ -189,7 +189,7 @@ def test_employee_import_is_atomic_and_hides_password(session, conn, division_id
     template = client.get("/api/admin/employees/import-template")
     assert template.status_code == 200 and template.content.startswith(b"PK")
     sheet = load_workbook(BytesIO(template.content), read_only=True).active
-    assert tuple(cell.value for cell in sheet[1]) == ("npp", "nama", "divisi", "kata sandi sementara")
+    assert tuple(cell.value for cell in sheet[1]) == ("npp", "nama", "divisi", "password sementara")
     password = "sementara-rahasia-1234"
     bad = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
         ("MAYA-1", "Maya", "Operasional", password),
@@ -303,7 +303,7 @@ def test_employee_creates_category_in_own_division_only(session, conn, division_
     other_row = conn.execute("INSERT INTO destination_category (division_id, name) VALUES (?, 'Rahasia')", (other,))
     assert "Rahasia" not in str(maya.get(path).json())
     assert admin.post("/api/admin/destination-options/category", headers=hdr(csrf),
-                      json={"division_id": division_id, "name": "kreden"}).status_code == 200
+                      json={"division_id": division_id, "name": " KREDEN "}).status_code == 409
     assert other_row.lastrowid
 
 

@@ -14,7 +14,7 @@ import {
 import { Banner } from './Banner'
 import { Button } from './Button'
 import { Icon } from './Icon'
-import { PASSWORD_MIN } from './PasswordChangeForm'
+import { PASSWORD_MIN, passwordFormatError } from './PasswordChangeForm'
 import { PasswordField } from './PasswordField'
 import { Popup } from './Popup'
 import { NPP_PATTERN } from '../lib/loginForm'
@@ -79,7 +79,8 @@ export function DriverFormDialog({
     const foundLogin: typeof loginErrors = {}
     if (trimmedNpp && !NPP_PATTERN.test(trimmedNpp)) foundLogin.npp = 'NPP 3-20 karakter: huruf, angka, titik, atau strip.'
     else if (!trimmedNpp && password && !hasLogin) foundLogin.npp = 'Isi NPP untuk membuat akun login.'
-    if (password && password.length < PASSWORD_MIN) foundLogin.password = `Password sementara minimal ${PASSWORD_MIN} karakter.`
+    if (password && passwordFormatError(password)) foundLogin.password = passwordFormatError(password)
+    else if (password && password.length < PASSWORD_MIN) foundLogin.password = `Password sementara minimal ${PASSWORD_MIN} karakter.`
     else if (!password && trimmedNpp && !hasLogin) foundLogin.password = 'Isi password sementara untuk membuat akun login.'
     setLoginErrors(foundLogin)
     if (Object.keys(found).length > 0) return focusFirst(found)

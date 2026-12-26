@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
+import { PasswordGate } from './auth/PasswordGate'
 import { RequireAdmin, RequireSuperadmin } from './auth/RequireAdmin'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AppShell } from './components/AppShell'
@@ -28,6 +29,7 @@ export function App() {
         <a className="skip-link" href="#main">Lewati ke Konten</a>
         <AppShell>
         <ErrorBoundary key={pathname}>
+          <PasswordGate>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/riwayat" element={<RequireAdmin anonymousTo="/"><Riwayat /></RequireAdmin>} />
@@ -47,6 +49,7 @@ export function App() {
             <Route path="/galat/:kode" element={<ErrorRoute />} />
             <Route path="*" element={<ErrorView kind="not_found" />} />
           </Routes>
+          </PasswordGate>
         </ErrorBoundary>
         </AppShell>
         <SessionExpiredDialog />

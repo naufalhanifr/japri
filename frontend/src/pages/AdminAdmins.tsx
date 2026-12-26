@@ -11,9 +11,10 @@ import { PAGE_SIZE } from '../config'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FormDialog } from '../components/FormDialog'
 import { IconButton } from '../components/IconButton'
+import { Popup } from '../components/Popup'
 import { PasswordField } from '../components/PasswordField'
 import { Field, FieldError } from '../components/Fields'
-import { PASSWORD_MIN } from '../components/PasswordChangeForm'
+import { PASSWORD_MIN, passwordFormatError } from '../components/PasswordChangeForm'
 import { useToast } from '../components/Toast'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { useResource } from '../hooks/useResource'
@@ -88,7 +89,7 @@ export function AdminAdmins() {
       <div className="page__head">
         <div className="page__titles">
           <h1 className="page__title">Kelola Admin</h1>
-          <p className="page__lead">Superadmin bisa melihat, menambah, mengubah, menonaktifkan admin, dan mengatur ulang sandi. Tercatat di audit.</p>
+          <p className="page__lead">Superadmin bisa melihat, menambah, mengubah, menonaktifkan admin, dan mengatur ulang password. Tercatat di audit.</p>
         </div>
         <div className="page__actions">
           <Button variant="primary" onClick={() => setPending({ kind: 'create' })} disabled={!items}>Tambah Admin</Button>
@@ -131,7 +132,7 @@ export function AdminAdmins() {
                     <td data-label="Aksi" className="col-aksi">
                       <span className="booking-table__actions">
                         <IconButton icon="edit" label={`Ubah ${admin.display_name}`} onClick={() => setPending({ kind: 'edit', admin })} />
-                        <IconButton icon="key" label={`Atur ulang sandi ${admin.display_name}`} onClick={() => setPending({ kind: 'reset', admin })} />
+                        <IconButton icon="key" label={`Atur Ulang Password ${admin.display_name}`} onClick={() => setPending({ kind: 'reset', admin })} />
                         {admin.is_active ? (
                           <IconButton icon="close" tone="danger" label={`Nonaktifkan ${admin.display_name}`}
                             onClick={() => setPending(admin.is_self ? { kind: 'self', admin } : { kind: 'deactivate', admin })} />
@@ -163,7 +164,7 @@ export function AdminAdmins() {
         <AdminAccountFormDialog admin={pending.admin} onCancel={close} onSaved={() => saved('Admin diperbarui')} />
       )}
       {pending?.kind === 'reset' && (
-        <ResetPasswordDialog admin={pending.admin} onCancel={close} onDone={() => { close(); toast('Sandi diatur ulang') }} />
+        <ResetPasswordDialog admin={pending.admin} onCancel={close} onDone={() => { close(); toast('Password diatur ulang') }} />
       )}
       {pending?.kind === 'deactivate' && (
         <ConfirmDialog title={`Nonaktifkan Admin ${pending.admin.display_name}?`} confirmLabel="Nonaktifkan" busyLabel="Menonaktifkan..." cancelLabel="Batal" tone="danger" busy={busy} error={failure}
@@ -176,13 +177,27 @@ export function AdminAdmins() {
           <p>Minta superadmin lain untuk menonaktifkan akun ini.</p>
         </ConfirmDialog>
       )}
-      {shown && (
-        <ConfirmDialog title="Sandi sementara admin baru" busy={false} error={null} onCancel={() => setShown(null)}>
-          <p>Sandi ini hanya tampil sekali. Berikan kepada admin, lalu minta diganti saat login pertama.</p>
-          <p className="booking-summary__title"><code>{shown}</code></p>
-        </ConfirmDialog>
-      )}
+      {shown && <TemporaryPasswordDialog password={shown} onDone={() => setShown(null)} />}
     </main>
+  )
+}
+
+// Hanya tampil sekali: Escape dan klik latar tidak menutupnya, supaya password tidak hilang tanpa sengaja.
+function TemporaryPasswordDialog({ password, onDone }: { password: string; onDone: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => { void navigator.clipboard?.writeText(password).then(() => setCopied(true), () => {}) }
+  return (
+    <Popup title="Password Sementara Admin Baru" className="confirm-dialog" cancelable={false} onClose={onDone}>
+      <div className="confirm-dialog__body">
+        <p>Password ini hanya tampil sekali. Berikan kepada admin, lalu minta diganti saat login pertama.</p>
+        <p className="booking-summary__title"><code>{password}</code></p>
+      </div>
+      <div role="status">{copied && <Banner tone="success" title="Tersalin">Password tersalin.</Banner>}</div>
+      <div className="detail__actions">
+        <Button onClick={copy}>{copied ? 'Tersalin' : 'Salin'}</Button>
+        <Button variant="primary" onClick={onDone} autoFocus>Selesai</Button>
+      </div>
+    </Popup>
   )
 }
 
@@ -195,8 +210,9 @@ function ResetPasswordDialog({ admin, onCancel, onDone }: { admin: AdminAccount;
 
   const submit = async () => {
     setFailure(null)
-    if (password.length < PASSWORD_MIN) {
-      setError(`Sandi minimal ${PASSWORD_MIN} karakter.`)
+    const invalid = passwordFormatError(password) ?? (password.length < PASSWORD_MIN ? `Password minimal ${PASSWORD_MIN} karakter.` : undefined)
+    if (invalid) {
+      setError(invalid)
       return
     }
     setError(null)
@@ -205,16 +221,16 @@ function ResetPasswordDialog({ admin, onCancel, onDone }: { admin: AdminAccount;
       await resetAdminPassword(admin.id, password)
       onDone()
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code === 'password_invalid') setError(`Sandi minimal ${PASSWORD_MIN} karakter.`)
-      else setFailure('Sandi belum diatur ulang. Coba lagi.')
+      if (caught instanceof ApiError && caught.code === 'password_invalid') setError(`Password minimal ${PASSWORD_MIN} karakter.`)
+      else setFailure('Password belum diatur ulang. Coba lagi.')
       setBusy(false)
     }
   }
 
   return (
-    <FormDialog title={`Atur ulang sandi ${admin.display_name}`} submitLabel="Atur Ulang" busy={busy} failure={failure} onSubmit={() => void submit()} onCancel={onCancel}>
-      <p>Sandi lama tidak bisa dipakai lagi. Tercatat di audit. Admin harus mengganti sandi ini saat login.</p>
-      <Field label="Sandi Sementara Baru" htmlFor={`${base}-password`}>
+    <FormDialog title={`Atur Ulang Password ${admin.display_name}`} submitLabel="Atur Ulang" busy={busy} failure={failure} onSubmit={() => void submit()} onCancel={onCancel}>
+      <p>Password lama tidak bisa dipakai lagi. Tercatat di audit. Admin harus mengganti password ini saat login.</p>
+      <Field label="Password Sementara Baru" htmlFor={`${base}-password`}>
         <PasswordField id={`${base}-password`} value={password} autoComplete="new-password" invalid={Boolean(error)} describedBy={error ? `${base}-password-error` : undefined} onChange={setPassword} />
         {error && <FieldError id={`${base}-password-error`}>{error}</FieldError>}
       </Field>
