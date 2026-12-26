@@ -3,7 +3,8 @@ import { endParts, formatClock, formatEndClock, formatShortDate, wibParts } from
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
-  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] ?? '?').slice(0, 2)
+  const first = (word: string, n: number) => Array.from(word).slice(0, n).join('')
+  const letters = parts.length > 1 ? first(parts[0], 1) + first(parts[1], 1) : first(parts[0] ?? '?', 2)
   return letters.toUpperCase()
 }
 

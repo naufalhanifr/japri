@@ -25,4 +25,16 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tutup pemberitahuan' }))
     expect(screen.queryByText('Booking disimpan')).not.toBeInTheDocument()
   })
+
+  it('replaces the previous toast instead of stacking', async () => {
+    function Two() {
+      const toast = useToast()
+      return <><button onClick={() => toast('Pertama')}>A</button><button onClick={() => toast('Kedua')}>B</button></>
+    }
+    render(<ToastProvider><Two /></ToastProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'A' }))
+    await userEvent.click(screen.getByRole('button', { name: 'B' }))
+    expect(screen.queryByText('Pertama')).not.toBeInTheDocument()
+    expect(screen.getByText('Kedua')).toBeInTheDocument()
+  })
 })

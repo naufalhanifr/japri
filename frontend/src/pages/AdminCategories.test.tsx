@@ -41,6 +41,20 @@ describe('Kelola Kategori Tujuan', () => {
     expect(rows()[0]).toHaveTextContent('Antar Dokumen')
   })
 
+  it('shows a duplicate category error on the field, not a success toast (JAPRI-213 F8)', async () => {
+    stub({ 'POST /api/admin/destination-options/category': () => json({ error: { code: 'destination_option_exists', message: 'Kategori sudah ada.' } }, 409) })
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Tambah Kategori' }))
+    const dialog = screen.getByRole('dialog', { name: 'Tambah Kategori Tujuan' })
+    await user.click(within(dialog).getByRole('combobox', { name: 'Divisi' }))
+    await user.click(screen.getByRole('option', { name: 'Keuangan' }))
+    await user.type(within(dialog).getByLabelText('Nama Kategori'), 'Operasional')
+    await user.click(within(dialog).getByRole('button', { name: 'Simpan Kategori' }))
+    expect(await within(dialog).findByText('Nama kategori sudah dipakai di divisi ini.')).toBeInTheDocument()
+    expect(screen.queryByText('Kategori ditambahkan')).not.toBeInTheDocument()
+  })
+
   it('adds a category to a division and renames one', async () => {
     const calls = stub({
       'POST /api/admin/destination-options/category': () => json({ id: 9, name: 'Kunjungan Klien' }, 201),

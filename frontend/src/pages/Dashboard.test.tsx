@@ -114,6 +114,7 @@ describe('Dashboard (S1)', () => {
     expect(within(first).getByText('Nonaktif')).toBeInTheDocument()
     // Kartu ringkasan Standby tidak menghitung driver Nonaktif.
     expect(within(screen.getByText('Standby', { selector: 'dt' }).parentElement!).getByText('0')).toBeInTheDocument()
+    expect(screen.getByText('1 Driver Aktif')).toBeInTheDocument()
     expect(within(first).getByText('Driver belum menghubungkan ke Telegram.')).toBeInTheDocument()
     expect(screen.queryByText(/Login untuk memesan|Hubungi/)).not.toBeInTheDocument()
     expect(within(screen.getByRole('button', { name: /Driver 2/ })).getByText('Cuti')).toBeInTheDocument()

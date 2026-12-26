@@ -76,7 +76,7 @@ export function AdminAccountFormDialog({ admin, onSaved, onCancel }: {
           <Switch checked={active} disabled={self} labelId={`${base}-active`} onChange={setActive} />
         </div>
       )}
-      {!admin && <p className="field__hint">Sandi sementara ditampilkan sekali setelah disimpan. Admin harus menggantinya saat login.</p>}
+      {!admin && <p className="field__hint">Password sementara ditampilkan sekali setelah disimpan. Admin harus menggantinya saat login.</p>}
     </FormDialog>
   )
 }

@@ -8,7 +8,6 @@ export function PasswordField({
   autoComplete,
   invalid,
   describedBy,
-  maxLength = 1024,
   inputRef,
   onChange,
 }: {
@@ -17,7 +16,6 @@ export function PasswordField({
   autoComplete: 'current-password' | 'new-password'
   invalid?: boolean
   describedBy?: string
-  maxLength?: number
   inputRef?: React.Ref<HTMLInputElement>
   onChange: (value: string) => void
 }) {
@@ -30,7 +28,6 @@ export function PasswordField({
         type={shown ? 'text' : 'password'}
         className="field__input"
         autoComplete={autoComplete}
-        maxLength={maxLength}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={invalid ? true : undefined}

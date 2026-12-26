@@ -223,7 +223,7 @@ export function BookingForm({
       apply(String(created.id))
     } catch (error) {
       setCreateError(error instanceof ApiError && error.code === 'destination_option_exists'
-        ? 'Kategori ini sudah ada tetapi dinonaktifkan. Hubungi admin.'
+        ? 'Nama kategori sudah dipakai di divisi ini.'
         : 'Kategori belum bisa ditambahkan. Coba lagi.')
     } finally {
       setCreating(false)
@@ -572,7 +572,7 @@ export function BookingForm({
               emptyText="Pegawai tidak ditemukan."
               onChange={(value) => {
                 const employee = employees.state.status === 'ready' ? employees.state.data.items.find((item) => String(item.id) === value) : undefined
-                if (employee) setValues((v) => ({ ...v, requester_employee_id: value, requester_name: employee.display_name, division_id: String(employee.division_id), category_id: '' }))
+                if (employee) setValues((v) => ({ ...v, requester_employee_id: value, requester_name: employee.display_name, division_id: String(employee.division_id), category_id: String(employee.division_id) === v.division_id ? v.category_id : '' }))
               }} />
           )}
           {error('requester_employee_id')}

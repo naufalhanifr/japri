@@ -74,6 +74,7 @@ function useProfileSave<T>(save: (changes: Record<string, string>) => Promise<T>
   const run = async (changes: Record<string, string>, found: Errors, conflictCode: string, conflictText: string) => {
     setErrors(found)
     setFailed(false)
+    toast.clear()
     if (Object.keys(found).length > 0) return
     if (Object.keys(changes).length === 0) return toast('Tidak ada perubahan.')
     setBusy(true)

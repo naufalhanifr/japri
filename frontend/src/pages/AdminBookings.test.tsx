@@ -49,7 +49,7 @@ function stubApi(routes: {
       if (url.pathname === '/api/admin/grab-contact') return json(routes.grab ?? { configured: false, display_name: null })
       if (url.pathname === '/api/admin/drivers') return json({ items: routes.drivers ?? [], summary: { running: 0, standby: 0, on_leave: 0 } })
       if (url.pathname === '/api/admin/divisions') return json({ items: [{ id: 1, name: 'Keuangan' }] })
-      if (url.pathname === '/api/admin/employees') return json({ items: [{ id: 1, display_name: 'Sari', npp: '1001', division_id: 1, is_active: true }] })
+      if (url.pathname === '/api/admin/employees') return json({ items: [{ id: 1, display_name: 'Sari', npp: '1001', division_id: 1, is_active: true }, { id: 2, display_name: 'Dewi', npp: '1002', division_id: 1, is_active: true }] })
       if (url.pathname === '/api/admin/destination-options/category') return json({ items: [{ id: 1, name: 'Rapat' }] })
       if (url.pathname === '/api/admin/bookings/overlap-check') {
         const found = typeof routes.overlap === 'function' ? routes.overlap() : (routes.overlap ?? [])
@@ -191,6 +191,16 @@ describe('Form booking (S5)', () => {
       },
       409,
     )
+
+  it('keeps Kategori Tujuan when the new requester is in the same division (JAPRI-213 F17)', async () => {
+    stubApi({ drivers: [budi] })
+    renderAt()
+    await pickRequester('Sari')
+    await choose('Kategori Tujuan', 'Rapat')
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Pemesan' }))
+    await pickRequester('Dewi')
+    expect(screen.getByRole('combobox', { name: 'Kategori Tujuan' })).toHaveValue('Rapat')
+  })
 
   it('previews the message, saves, and resets the form', async () => {
     const calls = stubApi({ drivers: [budi] })

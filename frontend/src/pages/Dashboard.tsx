@@ -133,7 +133,7 @@ function DashboardBody({
       <section className="section" aria-labelledby="drivers-title">
         <div className="section__titles">
           <h2 id="drivers-title" className="section__title">Driver</h2>
-          <p className="section__desc">{data.drivers.length} Driver Aktif</p>
+          <p className="section__desc">{data.drivers.filter((c) => !isUnlinked(c)).length} Driver Aktif</p>
         </div>
         {data.drivers.length === 0 ? (
           <p className="panel__empty panel__empty--standalone">Driver yang aktif akan tampil di sini setelah admin menambahkannya.</p>

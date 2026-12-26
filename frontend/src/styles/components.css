@@ -677,6 +677,16 @@
   align-self: center;
 }
 
+@media (max-width: 639px), (pointer: coarse) {
+  .auth-card__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+}
+
 .auth-card .field__input {
   font-size: 16px;
 }

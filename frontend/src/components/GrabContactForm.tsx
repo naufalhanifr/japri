@@ -29,6 +29,7 @@ function ContactFields({ profile }: { profile: AdminProfile }) {
     event.preventDefault()
     setError(null)
     setFailed(false)
+    toast.clear()
     setBusy(true)
     try {
       const saved = await updateAdminProfile({ telegram_link: link.trim(), is_grab_contact: contact })

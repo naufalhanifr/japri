@@ -276,7 +276,7 @@ function ResultBody({
   if (result.total === 0) {
     return (
       <div className="state-panel state-panel--center state-panel--flat">
-        <h3 className="state-panel__title">{filtered ? 'Tidak Ada Riwayat untuk Filter Ini' : 'Belum Ada Riwayat'}</h3>
+        <h3 className="state-panel__title">{filtered ? 'Tidak Ada Pesanan untuk Filter Ini' : 'Belum Ada Riwayat'}</h3>
         <p className="state-panel__body">
           {filtered ? 'Coba ubah tanggal atau status, atau hapus semua filter.' : 'Pesanan yang sudah dibuat akan muncul di sini.'}
         </p>
