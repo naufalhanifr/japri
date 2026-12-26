@@ -1,6 +1,5 @@
 from io import BytesIO
-from xml.etree.ElementTree import ParseError
-from zipfile import BadZipFile, ZipFile
+from zipfile import ZipFile
 
 from openpyxl import Workbook, load_workbook
 
@@ -41,7 +40,9 @@ def parse(data, divisions):
             if sum(item.file_size for item in archive.infolist()) > MAX_UNCOMPRESSED:
                 _invalid(0, "import_file_invalid", "File Excel terlalu besar.")
         workbook = load_workbook(BytesIO(data), read_only=True, data_only=True)
-    except (BadZipFile, ValueError, KeyError, OSError, ParseError):
+    except AppError:
+        raise
+    except Exception:  # zip terenkripsi, kompresi tak didukung, XML rusak: apa pun jenisnya, 422 bukan 500
         _invalid(0, "import_file_invalid", "File Excel tidak valid.")
     try:
         if len(workbook.worksheets) != 1:
@@ -78,7 +79,9 @@ def parse(data, divisions):
         if not result:
             raise AppError(422, "import_row_invalid", "File tidak berisi pegawai.")
         return result
-    except (ParseError, KeyError, ValueError, OSError):  # XML terpotong ditemukan saat baris dibaca
+    except AppError:
+        raise
+    except Exception:  # XML terpotong baru ketahuan saat baris dibaca
         _invalid(0, "import_file_invalid", "File Excel tidak valid.")
     finally:
         workbook.close()

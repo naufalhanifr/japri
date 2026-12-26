@@ -64,3 +64,26 @@ def test_xml_rusak_jadi_422_import_file_invalid():
         with pytest.raises(AppError) as caught:
             employee_import.parse(out.getvalue(), DIVISIONS)
         assert (caught.value.status, caught.value.code) == (422, "import_file_invalid"), member
+
+
+def _zip_with_flag(data, *, flag=0, method=None):
+    """Salin xlsx dengan flag/metode kompresi diubah di header zip, tanpa mengubah isinya."""
+    import struct
+    out = bytearray(data)
+    for sig, flag_off, method_off in ((b"PK\x03\x04", 6, 8), (b"PK\x01\x02", 8, 10)):
+        i = out.find(sig)
+        while i != -1:
+            struct.pack_into("<H", out, i + flag_off, flag)
+            if method is not None:
+                struct.pack_into("<H", out, i + method_off, method)
+            i = out.find(sig, i + 4)
+    return bytes(out)
+
+
+@pytest.mark.parametrize("kwargs", [{"flag": 0x1}, {"method": 99}, {"method": 14}])
+def test_zip_terenkripsi_atau_kompresi_tak_didukung_422(kwargs):
+    good = workbook(["A-1", "Ani", "Umum", "password-aman-123"])
+    with pytest.raises(AppError) as caught:
+        employee_import.parse(_zip_with_flag(good, **kwargs), DIVISIONS)
+    assert (caught.value.status, caught.value.code) == (422, "import_file_invalid")
+    assert caught.value.message == "File Excel tidak valid."
