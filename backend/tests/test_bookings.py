@@ -746,3 +746,35 @@ def test_jam_hanya_hhmm_menit_00_atau_30(session, driver, division_id, field, va
     body[field] = value
     r = client.post("/api/admin/bookings", json=body, headers=hdr(csrf))
     assert r.status_code == 422 and r.json()["error"]["details"][0]["field"] == field
+
+
+def _legacy(conn, driver, division_id, status, start="2026-11-23T08:15:00Z", end="2026-11-23T09:45:00Z"):
+    return conn.execute(
+        "INSERT INTO booking (driver_id, requester_name, division_id, destination, schedule_type, start_at, end_at, status, "
+        "created_by_admin_id, created_at, updated_at) VALUES (?, 'M', ?, 'T', 'per_jam', ?, ?, ?, 1, "
+        "'2026-11-23T00:00:00Z', '2026-11-23T00:00:00Z')", (driver["id"], division_id, start, end, status)).lastrowid
+
+
+def test_pesanan_lama_menit_ganjil_diubah_tanpa_menyentuh_jam(session, conn, driver, division_id):
+    client, csrf = session
+    legacy = _legacy(conn, driver, division_id, "pending", "2026-11-23T10:15:00Z", "2026-11-23T11:45:00Z")  # 17:15-18:45 WIB
+
+    def patch(body):
+        return client.patch(f"/api/admin/bookings/{legacy}", json=body, headers=hdr(csrf))
+
+    assert patch({"destination": "Baru", "notes": "x"}).status_code == 200
+    assert patch({"start_time": "17:15", "end_time": "19:00"}).status_code == 200  # jam mulai lama dikirim ulang
+    assert patch({"start_time": "17:20"}).status_code == 422  # jam yang benar-benar diubah kena aturan
+    q = {"driver_id": driver["id"], "start_date": "2026-11-23", "end_date": "2026-11-23", "start_time": "17:15",
+         "end_time": "19:00"}
+    assert client.get("/api/admin/bookings/overlap-check", params={**q, "exclude_booking_id": legacy}).status_code == 200
+    assert client.get("/api/admin/bookings/overlap-check", params={**q, "start_time": "17:20"}).status_code == 422
+
+
+def test_riwayat_baru_boleh_menit_ganjil(session, conn, driver, division_id):
+    client, csrf = session
+    body = booking_body(driver["id"], division_id, start_date="2026-11-22", end_date="2026-11-22", start_time="09:10",
+                        end_time="10:42", status="selesai")
+    body["category_id"] = division_id.category_id
+    r = client.post("/api/admin/history", json=body, headers=hdr(csrf))
+    assert r.status_code == 201, r.text

@@ -28,9 +28,9 @@ Notes = Annotated[
 ScheduleType = Literal["per_jam", "full_day"]
 # "24:00" hanya sah sebagai jam selesai (PRD 20 V3); diteruskan sebagai time.max.
 def _clock(value):
-    """Jam hanya `HH:MM` dengan menit 00 atau 30; detik atau menit lain ditolak (JAPRI-212 F9)."""
-    if isinstance(value, str) and not re.fullmatch(r"\d{2}:(00|30)", value):
-        raise ValueError("Jam harus berformat HH:MM dengan menit 00 atau 30.")
+    """Jam hanya `HH:MM`; detik ditolak (JAPRI-212 F9). Aturan menit ada di bookings._check_clock supaya jam lama yang tidak diubah lolos."""
+    if isinstance(value, str) and not re.fullmatch(r"\d{2}:\d{2}", value):
+        raise ValueError("Jam harus berformat HH:MM.")
     return value
 
 
@@ -239,8 +239,8 @@ def overlap_check(
     settings=Depends(get_settings),
 ):
     start_at, end_at = bookings.span(
-        start_date, start_time, end_date, end_time, schedule_type
-    )
+        start_date, start_time, end_date, end_time, schedule_type,
+        current=bookings.current_times(conn, exclude_booking_id))
     return bookings.overlap_check(conn, now, driver_id, start_at, end_at, exclude_booking_id)
 
 

@@ -327,3 +327,16 @@ def test_completion_message_to_group_for_driver_and_admin(setup, tclient, tapp, 
 def test_help_lists_the_three_commands(setup, tclient, tg):
     post_update(tclient, message_update("halo"))
     assert last_private(tg) == "Kirim /jadwal untuk melihat jadwal, /oke untuk menerima pesanan, /tolak dan alasannya untuk menolak, <b>Selesai</b> untuk menutup pesanan, atau /cancel dan alasannya untuk membatalkan."
+
+
+def test_selesai_pada_menit_ganjil_lewat_web_dan_bot(setup, tclient, tapp, tg, conn, clock):
+    session, driver, division_id = setup
+    by_bot = make_booking(session, driver["id"], division_id, start_time="08:00", end_time="09:00")["booking"]
+    by_web = make_booking(session, driver["id"], division_id, start_time="09:00", end_time=None, end_date=None)["booking"]
+    clock.advance(minutes=17)  # 10:17 WIB: jam aktual bebas, bukan kelipatan 30 menit
+    post_update(tclient, callback_update(f"done:{by_bot['id']}"))
+    r = session[0].post(f"/api/admin/bookings/{by_web['id']}/complete", headers=hdr(session[1]))
+    assert r.status_code == 200, r.text
+    rows = conn.execute("SELECT status, completed_at FROM booking WHERE id IN (?, ?)", (by_bot["id"], by_web["id"])).fetchall()
+    assert [tuple(x) for x in rows] == [("completed", "2026-11-23T03:17:00Z")] * 2
+    assert conn.execute("SELECT end_at FROM booking WHERE id = ?", (by_web["id"],)).fetchone()[0] == "2026-11-23T03:17:00Z"
