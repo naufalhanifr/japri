@@ -4,6 +4,7 @@ import { employeeBookingApi, employeeRequest } from '../api/employee'
 import type { Category } from '../api/admin'
 import type { AdminBooking, AdminBookingsPage, EmployeeProfile } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { WrongRole } from '../auth/LoginRedirect'
 import { BookingActionDialogs, type PendingAction } from '../components/BookingActionDialogs'
 import { BookingDetailDialog } from '../components/BookingDetailDialog'
 import { BookingForm, NoActiveDriver, type BookingDriver, type SelfRequester } from '../components/BookingForm'
@@ -44,7 +45,7 @@ const ACTION_ICONS: Record<BookingAction, IconName> = { edit: 'edit', cancel: 'c
 export function EmployeeBookings({ history = false }: { history?: boolean }) {
   const { state } = useAuth()
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true" />
-  if (state.status !== 'employee') return <Navigate to="/login" replace />
+  if (state.status !== 'employee') return <WrongRole state={state} />
   if (state.employee.must_change_password) return <Navigate to="/ganti-sandi" replace />
   return history ? <EmployeeHistory employee={state.employee} /> : <EmployeeBooking employee={state.employee} />
 }

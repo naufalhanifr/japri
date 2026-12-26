@@ -1,26 +1,29 @@
 import { Navigate } from 'react-router-dom'
-import { useAuth } from '../auth/AuthContext'
+import { needsPasswordChange, useAuth } from '../auth/AuthContext'
 import { Button } from '../components/Button'
 import { PasswordChangeForm } from '../components/PasswordChangeForm'
 import { usePageTitle } from '../hooks/usePageTitle'
 
-// Login pertama pegawai, driver, atau admin (atau setelah sandi diatur ulang superadmin): wajib mengganti password sementara.
+// Wajib untuk akun dengan password sementara (login pertama, atau setelah diatur ulang). Akun lain boleh membukanya dengan teks netral.
 export function ChangePassword() {
   usePageTitle('Ganti Password')
   const { state, logout } = useAuth()
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true" />
-  // Pegawai dari profilnya; admin hanya bila aksinya ditolak karena sandi sementara.
-  if (state.status === 'admin' && !state.mustChangePassword) return <Navigate to="/" replace />
   if (state.status !== 'employee' && state.status !== 'driver' && state.status !== 'admin') return <Navigate to="/login" replace />
+  const required = needsPasswordChange(state)
 
   return (
     <main id="main" className="page page--auth" tabIndex={-1}>
       <div className="auth-card">
         <div>
           <h1 className="auth-card__title">Ganti Password</h1>
-          <p className="auth-card__lead">Password sementara harus diganti sebelum Anda memakai JAPRI. Setelah diganti, login kembali.</p>
+          <p className="auth-card__lead">
+            {required
+              ? 'Password sementara harus diganti sebelum Anda memakai JAPRI. Setelah diganti, login kembali.'
+              : 'Ganti password akun Anda. Setelah diganti, login kembali.'}
+          </p>
         </div>
-        <PasswordChangeForm currentLabel="Password Sementara" />
+        <PasswordChangeForm currentLabel={required ? 'Password Sementara' : 'Password Saat Ini'} />
         <Button onClick={() => void logout()}>Keluar</Button>
       </div>
     </main>

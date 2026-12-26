@@ -1,6 +1,6 @@
 import { ButtonLink } from './Button'
 
-export type ErrorKind = 'not_found' | 'rate_limited' | 'failed'
+export type ErrorKind = 'not_found' | 'rate_limited' | 'failed' | 'server'
 
 const COPY: Record<ErrorKind, { code: string; title: string; body: string }> = {
   not_found: {
@@ -12,6 +12,11 @@ const COPY: Record<ErrorKind, { code: string; title: string; body: string }> = {
     code: '429',
     title: 'Terlalu Banyak Permintaan',
     body: 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.',
+  },
+  server: {
+    code: '500',
+    title: 'Terjadi Gangguan di Server',
+    body: 'Server sedang bermasalah. Tunggu sebentar, lalu coba lagi.',
   },
   failed: {
     code: 'Galat',

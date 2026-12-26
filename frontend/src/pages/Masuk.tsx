@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { ApiError } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
+import { authRole, needsPasswordChange, useAuth } from '../auth/AuthContext'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
 import { FieldError } from '../components/Fields'
 import { PasswordField } from '../components/PasswordField'
 import { usePageTitle } from '../hooks/usePageTitle'
-import { safeReturnPath, validateLogin, waitLabel, type LoginErrors } from '../lib/loginForm'
+import { afterLogin } from '../lib/roleRoutes'
+import { validateLogin, waitLabel, type LoginErrors } from '../lib/loginForm'
 
 type Failure =
   | { kind: 'invalid' }
@@ -21,7 +22,6 @@ export function Masuk() {
   const [search] = useSearchParams()
   const linkFailed = search.get('tautan') === 'tidak-berlaku'
   const locationState = (location.state ?? {}) as { from?: unknown; expired?: unknown }
-  const returnTo = safeReturnPath(locationState.from)
 
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
@@ -48,10 +48,8 @@ export function Masuk() {
   }, [locked])
 
   // Tautan gagal: tetap tampilkan pesannya walau sesi sudah ada, jangan dialihkan diam-diam.
-  if (state.status === 'admin' && !linkFailed) return <Navigate to={returnTo} replace />
-  if (state.status === 'employee' && !linkFailed) return <Navigate to={state.employee.must_change_password ? '/ganti-sandi' : '/pegawai/booking'} replace />
-
-  if (state.status === 'driver' && !linkFailed) return <Navigate to={state.driver.must_change_password ? '/ganti-sandi' : '/'} replace />
+  const role = authRole(state)
+  if (role && !linkFailed) return <Navigate to={needsPasswordChange(state) ? '/ganti-sandi' : afterLogin(role, locationState.from)} replace />
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()

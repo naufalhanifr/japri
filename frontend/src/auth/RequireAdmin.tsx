@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
+import { roleHome } from '../lib/roleRoutes'
 import { useAuth } from './AuthContext'
 
 // Hanya untuk tampilan. Perlindungan sebenarnya ada di server: tiap route /api/admin wajib sesi.
@@ -22,7 +23,8 @@ export function RequireAdmin({ children, anonymousTo }: { children: ReactNode; a
     const from = location.pathname + location.search
     return <Navigate to="/login" replace state={state.after === 'expired' ? { from, expired: true } : { from }} />
   }
-  if (state.status === 'driver') return <Navigate to="/" replace />
+  // Pegawai dan driver dibawa ke beranda perannya, bukan menunggu tanpa akhir (JAPRI-213 F1).
+  if (state.status === 'driver' || state.status === 'employee') return <Navigate to={roleHome(state.status)} replace />
   return (
     <main id="main" className="page" tabIndex={-1} aria-busy={state.status === 'loading'}>
       <div className="skeleton skeleton--line" />

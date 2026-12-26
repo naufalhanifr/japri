@@ -5,11 +5,13 @@ import { usePageTitle } from '../hooks/usePageTitle'
 const TITLES: Record<ErrorKind, string> = {
   not_found: 'Halaman Tidak Ditemukan',
   rate_limited: 'Terlalu Banyak Permintaan',
+  server: 'Terjadi Gangguan di Server',
   failed: 'Halaman Belum Bisa Dimuat',
 }
 
 export function kindFromParam(param: string | undefined): ErrorKind | null {
   if (param === '429') return 'rate_limited'
+  if (param === '500') return 'server'
   if (param === 'gagal') return 'failed'
   return null
 }

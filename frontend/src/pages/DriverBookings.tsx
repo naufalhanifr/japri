@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom'
 import { driverRequest } from '../api/driver'
 import type { AdminBookingsPage } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { WrongRole } from '../auth/LoginRedirect'
 import { Banner } from '../components/Banner'
 import { Button } from '../components/Button'
 import { DateField, Field, SelectField } from '../components/Fields'
@@ -34,7 +35,7 @@ const COLUMN_CLASS: Record<string, string> = { date: 'col-date', time: 'col-time
 export function DriverBookings() {
   const { state } = useAuth()
   if (state.status === 'loading') return <main id="main" className="page" aria-busy="true" />
-  if (state.status !== 'driver') return <Navigate to="/login" replace />
+  if (state.status !== 'driver') return <WrongRole state={state} />
   if (state.driver.must_change_password) return <Navigate to="/ganti-sandi" replace />
   return <DriverBookingList />
 }

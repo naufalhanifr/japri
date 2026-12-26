@@ -49,6 +49,7 @@ function renderAt(path: string, element = <EmployeeBookings history={path.endsWi
           <Routes>
             <Route path={path} element={element} />
             <Route path="/login" element={<p>Login diperlukan</p>} />
+            <Route path="/" element={<p>Beranda admin</p>} />
             <Route path="/ganti-sandi" element={<p>Ganti sandi dahulu</p>} />
           </Routes>
         </AuthProvider>
@@ -107,7 +108,7 @@ it('sends an admin away from employee pages', async () => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
     String(input) === '/api/admin/me' ? json({ admin: { id: 1, email: 'a@x.id', display_name: 'Alvin' }, csrf_token: 'c' }) : json({}, 401)))
   renderAt('/pegawai/riwayat')
-  expect(await screen.findByText('Login diperlukan')).toBeInTheDocument()
+  expect(await screen.findByText('Beranda admin')).toBeInTheDocument()
 })
 
 it('redirects an employee with a temporary password to change it', async () => {
