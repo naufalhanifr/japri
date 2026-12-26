@@ -15,4 +15,4 @@ export function routeAllowed(role: Role, path: string): boolean {
 
 // Tujuan setelah login: rute awal bila sesuai peran, selain itu beranda peran.
 export const afterLogin = (role: Role, from: unknown): string =>
-  typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && routeAllowed(role, from) ? from : roleHome(role)
+  typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.includes('\\') && routeAllowed(role, from) ? from : roleHome(role)

@@ -28,5 +28,6 @@ describe('roleRoutes (JAPRI-213 F1, F13)', () => {
     expect(afterLogin('driver', '/riwayat')).toBe('/')
     expect(afterLogin('employee', undefined)).toBe('/pegawai/booking')
     expect(afterLogin('admin', '//evil.example')).toBe('/')
+    expect(afterLogin('admin', '/\\evil.example')).toBe('/')
   })
 })

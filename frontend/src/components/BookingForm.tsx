@@ -27,6 +27,7 @@ import {
   categoryEmptyText,
   driverBlock,
   timeChoices,
+  timeFieldError,
   validateBooking,
   withStartDate,
   valuesFromBooking,
@@ -354,7 +355,7 @@ export function BookingForm({
   const send = async (confirmed: boolean) => {
     if (dates) return submitBatch(confirmed)
     // Saat mengubah, tanggal lampau hanya ditolak bila tanggal mulai diganti (sama dengan server).
-    const found = validateBooking(values, today, !original || values.start_date !== original.start_date || values.start_time !== original.start_time, formatClock(new Date().toISOString()))
+    const found = validateBooking(values, today, !original || values.start_date !== original.start_date || values.start_time !== original.start_time, formatClock(new Date().toISOString()), { original: original ?? undefined })
     setErrors(found)
     if (Object.keys(found).length > 0) return focusFirst(found)
     if (saveDisabled) return
@@ -373,7 +374,7 @@ export function BookingForm({
       reset()
       onSaved(saved)
     } catch (error) {
-      const fieldError = error instanceof ApiError ? serverFieldError(error.code) : null
+      const fieldError = error instanceof ApiError ? serverFieldError(error.code) ?? timeFieldError(error.code, error.details) : null
       setWeekly(weeklyRejection(error))
       if (error instanceof ApiError && error.code === 'booking_overlap') {
         setClash(driverName(values.driver_id))

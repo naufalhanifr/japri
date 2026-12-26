@@ -70,6 +70,25 @@ export function driverBlock(linked: boolean, state: string | null | undefined): 
 // Isi dropdown Kategori yang kosong: kategori bergantung pada divisi pemesan.
 export const categoryEmptyText = (hasRequester: boolean) => (hasRequester ? 'Kategori tidak ditemukan.' : 'Pilih pemesan dulu.')
 
+// Pesanan baru dan ubah jadwal hanya menerima menit 00 atau 30 (server: time_step_invalid). Tambah Perjalanan lampau bebas.
+export const TIME_STEP_ERROR = 'Jam harus kelipatan 30 menit, misalnya 09:00 atau 09:30.'
+// Jam ganjil yang sama dengan nilai tersimpan tidak diperiksa, agar pesanan lama tetap bisa disimpan.
+function offStep(raw: string, saved?: string): boolean {
+  const n = normalizeTime(raw, { open: true, midnight: true })
+  if (!n || n === OPEN_END || n.endsWith(':00') || n.endsWith(':30')) return false
+  return n !== normalizeTime(saved ?? '', { open: true, midnight: true })
+}
+
+// 422 jam dari server (time_step_invalid, start_too_early) menjadi galat di isian jamnya, bukan banner umum.
+export function timeFieldError(code: string | null, details: unknown): BookingFormErrors | null {
+  const d = Array.isArray(details) ? details[0] as { field?: string; reason?: string } | undefined : undefined
+  const field = d?.field?.match(/(start_time|end_time)$/)?.[1]
+  const text = d?.reason === 'time_step_invalid' || code === 'time_step_invalid' ? TIME_STEP_ERROR
+    : d?.reason === 'start_too_early' || code === 'start_too_early' ? START_TOO_EARLY : null
+  if (!text || !(field || code === 'time_step_invalid' || code === 'start_too_early')) return null
+  return { [d?.field?.includes('day_slots') ? 'day_slots' : (field ?? 'start_time')]: text }
+}
+
 export const INVALID_TIME = 'Jam tidak valid. Pakai format 24 jam, misalnya 09:00.'
 export const END_REQUIRED = 'Pilih jam selesai atau Sampai Selesai.'
 
@@ -114,8 +133,10 @@ const slotsComplete = (v: BookingFormValues) =>
   slotsFor(v).every((slot) => slot.start_time && slot.end_time && (slot.end_time === OPEN_END || slot.end_time > slot.start_time))
 
 // Teks galat dari S5. `today` dan `nowTime` (HH:MM) WIB: booking tidak boleh mulai sebelum hari ini atau sebelum jam sekarang (422 start_in_past).
-export function validateBooking(v: BookingFormValues, today: string, checkPast = true, nowTime = ''): BookingFormErrors {
+export function validateBooking(v: BookingFormValues, today: string, checkPast = true, nowTime = '', { original, anyMinute = false }: { original?: BookingFormValues; anyMinute?: boolean } = {}): BookingFormErrors {
   const e: BookingFormErrors = {}
+  const saved = original ? slotsFor(original) : []
+  const bad = (raw: string, was?: string) => !anyMinute && offStep(raw, was)
   if (!v.driver_id) e.driver_id = 'Pilih driver.'
   if (!v.requester_employee_id) e.requester_employee_id = 'Pilih pegawai pemesan.'
   if (!v.category_id) e.category_id = 'Pilih kategori tujuan.'
@@ -132,15 +153,18 @@ export function validateBooking(v: BookingFormValues, today: string, checkPast =
     else if (slots.some((slot) => !slot.end_time)) e.day_slots = 'Pilih jam selesai atau Sampai Selesai untuk setiap hari.'
     else if (slots.some((slot) => normalizeTime(slot.start_time) === null || normalizeTime(slot.end_time, { open: true, midnight: true }) === null)) e.day_slots = INVALID_TIME
     else if (slots.some((slot) => (normalizeTime(slot.start_time) ?? '') < EARLIEST_START)) e.day_slots = START_TOO_EARLY
+    else if (slots.some((slot) => bad(slot.start_time, saved.find((o) => o.date === slot.date)?.start_time) || bad(slot.end_time, saved.find((o) => o.date === slot.date)?.end_time))) e.day_slots = TIME_STEP_ERROR
     else if (slots.some((slot) => endClock(slot.end_time) && slot.end_time <= slot.start_time)) e.day_slots = 'Jam selesai harus setelah jam mulai di setiap hari.'
     else if (checkPast && nowTime && v.start_date === today && slots[0].start_time < nowTime) e.day_slots = 'Jam mulai sudah lewat.'
   } else if (!isFullDay(v)) {
     if (!v.start_time) e.start_time = 'Isi jam mulai.'
     else if (normalizeTime(v.start_time) === null) e.start_time = INVALID_TIME
     else if ((normalizeTime(v.start_time) ?? '') < EARLIEST_START) e.start_time = START_TOO_EARLY
+    else if (bad(v.start_time, original?.start_time)) e.start_time = TIME_STEP_ERROR
     else if (checkPast && nowTime && v.start_date === today && v.start_time < nowTime) e.start_time = 'Jam mulai sudah lewat.'
     if (!v.end_time) e.end_time = END_REQUIRED
     else if (normalizeTime(v.end_time, { open: true, midnight: true }) === null) e.end_time = INVALID_TIME
+    else if (bad(v.end_time, original?.end_time)) e.end_time = TIME_STEP_ERROR
     else if (!e.start_time && endClock(v.end_time) && v.end_date === v.start_date && v.end_time <= v.start_time) e.end_time = 'Jam selesai harus setelah jam mulai.'
   }
   if (!v.destination.trim()) e.destination = 'Lokasi tujuan wajib diisi.'
