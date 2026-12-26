@@ -12,7 +12,8 @@ def test_login_ok_creates_session_and_cookie(client, admin_id):
     r = login(client)
     assert r.status_code == 200
     body = r.json()
-    assert body["admin"] == {"id": admin_id, "email": EMAIL, "display_name": "Admin Uji", "is_superadmin": False}
+    assert body["admin"] == {"id": admin_id, "email": EMAIL, "display_name": "Admin Uji", "is_superadmin": False,
+                            "must_change_password": False}
     assert len(body["csrf_token"]) >= 32
     cookie = r.headers["set-cookie"].lower()
     assert "httponly" in cookie and "secure" in cookie and "samesite=lax" in cookie and "path=/" in cookie
@@ -287,3 +288,10 @@ def test_lockout_ipv6_per_prefiks_64_dan_ipv4_mapped(client, admin_id, settings)
         login(client, password="salah-salah-salah", ip="::ffff:10.7.7.7")
     assert login(client, ip="10.7.7.7").status_code == 429  # IPv4-mapped = IPv4
     assert login(client, ip="10.7.7.8").status_code == 200
+
+
+def test_me_admin_sandi_sementara_membawa_flag(client, admin_id, conn):
+    login(client)
+    conn.execute("UPDATE admin SET must_change_password = 1 WHERE id = ?", (admin_id,))
+    r = client.get("/api/admin/me")
+    assert r.status_code == 200 and r.json()["admin"]["must_change_password"] is True
