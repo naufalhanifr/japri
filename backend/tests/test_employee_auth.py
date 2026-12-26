@@ -189,7 +189,7 @@ def test_employee_import_is_atomic_and_hides_password(session, conn, division_id
     template = client.get("/api/admin/employees/import-template")
     assert template.status_code == 200 and template.content.startswith(b"PK")
     sheet = load_workbook(BytesIO(template.content), read_only=True).active
-    assert tuple(cell.value for cell in sheet[1]) == ("npp", "nama", "divisi", "kata sandi sementara")
+    assert tuple(cell.value for cell in sheet[1]) == ("npp", "nama", "divisi", "password sementara")
     password = "sementara-rahasia-1234"
     bad = client.post("/api/admin/employees/import", headers=hdr(csrf), content=_xlsx(
         ("MAYA-1", "Maya", "Operasional", password),

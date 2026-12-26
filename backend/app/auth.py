@@ -136,9 +136,9 @@ def change_employee_password(conn, employee_id, current_password, new_password, 
         row = conn.execute("SELECT password_hash FROM admin WHERE id = ? AND role = 'employee' AND is_active = 1",
                            (employee_id,)).fetchone()
         if row is None or not security.verify_password(row["password_hash"], current_password):
-            raise AppError(401, "invalid_credentials", "Kata sandi saat ini salah.")
+            raise AppError(401, "invalid_credentials", "Password saat ini salah.")
         if security.verify_password(row["password_hash"], new_password):
-            raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
+            raise AppError(422, "password_unchanged", "Password baru harus berbeda.")
         conn.execute("UPDATE admin SET password_hash = ?, must_change_password = 0 WHERE id = ?",
                      (security.hash_password(new_password), employee_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (employee_id,))
@@ -278,9 +278,9 @@ def change_admin_password(conn, admin_id, current_password, new_password, actor,
     with transaction(conn):
         row = conn.execute("SELECT password_hash FROM admin WHERE id = ? AND role = 'admin'", (admin_id,)).fetchone()
         if row is None or not security.verify_password(row["password_hash"], current_password):
-            raise AppError(401, "invalid_credentials", "Kata sandi saat ini salah.")
+            raise AppError(401, "invalid_credentials", "Password saat ini salah.")
         if security.verify_password(row["password_hash"], new_password):
-            raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
+            raise AppError(422, "password_unchanged", "Password baru harus berbeda.")
         conn.execute("UPDATE admin SET password_hash = ?, must_change_password = 0 WHERE id = ?",
                      (security.hash_password(new_password), admin_id))
         conn.execute("DELETE FROM session WHERE admin_id = ?", (admin_id,))
@@ -505,7 +505,7 @@ def login(conn, settings, identifier, password, ip, user_agent, now, role=None):
             (identifier, lock_ip, to_db(now)),
         )
         log.info("login gagal ip=%s", ip)
-        raise AppError(401, "invalid_credentials", "NPP atau email atau kata sandi salah.")
+        raise AppError(401, "invalid_credentials", "NPP atau email atau password salah.")
 
     with transaction(conn):
         conn.execute(
@@ -576,7 +576,7 @@ def set_driver_login(conn, actor, now, driver_id, npp, password_hash):
                        (driver_id,)).fetchone()
     if row is None and (npp is None or password_hash is None):
         field = "npp" if npp is None else "temporary_password"
-        raise AppError(422, "driver_login_incomplete", "Akun baru butuh NPP dan kata sandi sementara.",
+        raise AppError(422, "driver_login_incomplete", "Akun baru butuh NPP dan password sementara.",
                        [{"field": field, "reason": "driver_login_incomplete"}])
     if npp is not None and npp_taken(conn, npp, driver_id=driver_id):
         raise AppError(409, "npp_exists", "NPP sudah terdaftar.", [{"field": "npp", "reason": "npp_exists"}])
@@ -631,9 +631,9 @@ def change_driver_password(conn, driver_id, current_password, new_password, acto
     with transaction(conn):
         row = conn.execute("SELECT password_hash FROM driver_login WHERE driver_id = ?", (driver_id,)).fetchone()
         if row is None or not security.verify_password(row["password_hash"], current_password):
-            raise AppError(401, "invalid_credentials", "Kata sandi saat ini salah.")
+            raise AppError(401, "invalid_credentials", "Password saat ini salah.")
         if security.verify_password(row["password_hash"], new_password):
-            raise AppError(422, "password_unchanged", "Kata sandi baru harus berbeda.")
+            raise AppError(422, "password_unchanged", "Password baru harus berbeda.")
         conn.execute("UPDATE driver_login SET password_hash = ?, must_change_password = 0, updated_at = ? WHERE driver_id = ?",
                      (security.hash_password(new_password), to_db(now), driver_id))
         conn.execute("DELETE FROM driver_session WHERE driver_id = ?", (driver_id,))

@@ -8,8 +8,9 @@ from .db import transaction
 from .errors import AppError
 from .timeutil import to_db
 
-HEADERS = ("npp", "nama", "divisi", "kata sandi sementara")
-COLUMN_LABELS = ("NPP", "Nama", "Divisi", "Kata sandi sementara")
+HEADERS = ("npp", "nama", "divisi", "password sementara")
+LEGACY_HEADER = ("npp", "nama", "divisi", "kata sandi sementara")  # template lama tetap diterima
+COLUMN_LABELS = ("NPP", "Nama", "Divisi", "Password sementara")
 MAX_BYTES = 2_000_000
 MAX_ROWS = 1000
 MAX_UNCOMPRESSED = 10_000_000
@@ -49,7 +50,7 @@ def parse(data, divisions):
             _invalid(1, "import_header_invalid", "Template harus memiliki empat kolom dan maksimal 1000 pegawai.")
         rows = sheet.iter_rows(values_only=True)
         header = tuple(value.strip().casefold() if isinstance(value, str) else value for value in next(rows, ()))
-        if header != HEADERS:
+        if header not in (HEADERS, LEGACY_HEADER):
             _invalid(1, "import_header_invalid", "Kolom template tidak sesuai.")
         result, seen = [], set()
         for number, values in enumerate(rows, start=2):

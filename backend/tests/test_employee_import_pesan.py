@@ -37,3 +37,14 @@ def test_sel_numerik_menyebut_kolom_dan_baris():
 def test_template_kolom_npp_dan_sandi_berformat_teks():
     sheet = load_workbook(BytesIO(employee_import.template())).active
     assert sheet.column_dimensions["A"].number_format == "@" and sheet.column_dimensions["D"].number_format == "@"
+
+
+def test_header_lama_kata_sandi_sementara_tetap_diterima():
+    book = Workbook()
+    sheet = book.active
+    sheet.append(employee_import.LEGACY_HEADER)
+    sheet.append(["A-1", "Ani", "Umum", "password-aman-123"])
+    out = BytesIO()
+    book.save(out)
+    assert employee_import.parse(out.getvalue(), DIVISIONS)[0][1] == "A-1"
+    assert employee_import.parse(workbook(["A-1", "Ani", "Umum", "password-aman-123"]), DIVISIONS)[0][1] == "A-1"
