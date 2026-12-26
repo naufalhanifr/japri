@@ -171,6 +171,11 @@ def _end_parts(end):
     return end.date(), end.time()
 
 
+def _check_start_clock(value, field):
+    if value < time(1, 0):
+        raise _invalid("start_too_early", "Jam mulai paling awal 01:00.", field)
+
+
 def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
     """Tanggal dan jam WIB dari admin menjadi (start, end) UTC. `end` None berarti jam selesai belum diketahui.
 
@@ -188,6 +193,7 @@ def span(start_date, start_time, end_date, end_time, schedule_type="per_jam"):
     else:
         if start_time is None:
             raise _invalid("required", "Jam mulai wajib diisi.", "start_time")
+        _check_start_clock(start_time, "start_time")
         if (end_date is None) != (end_time is None):
             raise _invalid("end_incomplete", "Tanggal selesai dan jam selesai diisi bersama atau dikosongkan bersama.", "end_time")
     start = datetime.combine(start_date, start_time.replace(second=0, microsecond=0), tzinfo=WIB)
@@ -224,6 +230,8 @@ def schedule(start_date, start_time, end_date, end_time, schedule_type="per_jam"
             raise _invalid("time_per_day", "Pesanan lebih dari satu hari memakai jam sendiri untuk tiap hari.", "start_time")
         if not day_slots:
             raise _invalid("day_slots_required", "Isi jam mulai dan selesai untuk tiap hari.", "day_slots")
+        for slot in day_slots:
+            _check_start_clock(slot["start_time"], "day_slots")
         by_day = {slot["date"]: slot for slot in day_slots}
         if len(by_day) != len(day_slots) or set(by_day) != set(_each_day(start_date, end_date)):
             raise _invalid("day_slots_invalid", "Isi tepat satu jam per hari, dari tanggal mulai sampai tanggal selesai.", "day_slots")

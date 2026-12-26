@@ -262,12 +262,12 @@ def test_full_day_multi_day_uses_work_hours_of_first_and_last_day_and_occupies_d
 def test_no_artificial_limit_on_how_many_or_how_long_bookings_are_when_they_do_not_overlap(session, driver, division_id):
     made = [
         make_booking(session, driver["id"], division_id, start_time=f"{h:02}:00", end_time=f"{h + 1:02}:00")["booking"]["id"]
-        for h in range(0, 23)
+        for h in range(1, 23)
     ]
-    assert len(set(made)) == 23
+    assert len(set(made)) == 22
     whole_day = make_booking(session, driver["id"], division_id, start_date="2026-11-24", end_date="2026-11-24",
-                             start_time="00:00", end_time="23:59")["booking"]
-    assert whole_day["start_at"] == "2026-11-24T00:00:00+07:00" and whole_day["end_at"] == "2026-11-24T23:59:00+07:00"
+                             start_time="01:00", end_time="23:59")["booking"]
+    assert whole_day["start_at"] == "2026-11-24T01:00:00+07:00" and whole_day["end_at"] == "2026-11-24T23:59:00+07:00"
     others = [
         make_booking(session, driver["id"], division_id, start_date=f"2026-12-{d:02}", end_date=f"2026-12-{d:02}")["booking"]["id"]
         for d in range(1, 29)
@@ -713,3 +713,26 @@ def test_work_hours_endpoint_matches_full_day_rule(session, client):
     assert admin.get("/api/admin/work-hours", params={"date": "1999-01-01"}).status_code == 422
     assert admin.get("/api/admin/work-hours").status_code == 422
     assert client.get("/api/employee/work-hours", params={"date": "2026-11-23"}).status_code == 403
+
+
+@pytest.mark.parametrize("start", ["00:00", "00:30"])
+def test_jam_mulai_sebelum_0100_ditolak(session, driver, division_id, start):
+    client, csrf = session
+    body = booking_body(driver["id"], division_id, start_time=start, end_time="03:00")
+    r = client.post("/api/admin/bookings", json=body, headers=hdr(csrf))
+    assert r.status_code == 422 and r.json()["error"]["message"] == "Jam mulai paling awal 01:00."
+
+
+def test_jam_mulai_0100_diterima_dan_lintas_tengah_malam_tetap_jalan(session, driver, division_id):
+    client, csrf = session
+    ok = make_booking(session, driver["id"], division_id, start_time="01:00", end_time="02:00")["booking"]
+    assert ok["start_at"] == "2026-11-23T01:00:00+07:00"
+    over = make_booking(session, driver["id"], division_id, start_date="2026-11-24", end_date="2026-11-24",
+                        start_time="22:00", end_time="24:00")["booking"]
+    assert over["end_at"] == "2026-11-25T00:00:00+07:00"
+    bad = booking_body(driver["id"], division_id, start_date="2026-11-26", end_date="2026-11-27", start_time=None,
+                       end_time=None, day_slots=[
+                           {"date": "2026-11-26", "start_time": "00:30", "end_time": "02:00"},
+                           {"date": "2026-11-27", "start_time": "08:00", "end_time": "10:00"}])
+    r = client.post("/api/admin/bookings", json=bad, headers=hdr(csrf))
+    assert r.status_code == 422 and r.json()["error"]["message"] == "Jam mulai paling awal 01:00."

@@ -288,10 +288,10 @@ def test_selesai_boundary_is_start_at_or_before_now(setup, tclient, tg, conn, cl
 
 def test_selesai_near_midnight_uses_utc_instants_not_wib_dates(setup, tclient, tg, conn):
     session, driver, division_id = setup
-    # 00:30 WIB 24 Nov = 17:30Z 23 Nov. Sekarang 10:00 WIB 23 Nov, jadi besok dini hari belum mulai.
+    # 01:30 WIB 24 Nov = 18:30Z 23 Nov. Sekarang 10:00 WIB 23 Nov, jadi besok dini hari belum mulai.
     b = make_booking(session, driver["id"], division_id, start_date="2026-11-24", end_date="2026-11-24",
-                     start_time="00:30", end_time="01:30")["booking"]
-    assert conn.execute("SELECT start_at FROM booking WHERE id = ?", (b["id"],)).fetchone()[0] == "2026-11-23T17:30:00Z"
+                     start_time="01:30", end_time="02:30")["booking"]
+    assert conn.execute("SELECT start_at FROM booking WHERE id = ?", (b["id"],)).fetchone()[0] == "2026-11-23T18:30:00Z"
     post_update(tclient, callback_update(f"done:{b['id']}"))
     assert status_of(conn, b["id"]) == "active"
 
