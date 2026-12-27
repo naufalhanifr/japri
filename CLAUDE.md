@@ -17,10 +17,10 @@ Setiap session yang mengubah file di repo ini wajib menyelesaikan pekerjaannya d
 
 ## Acuan dokumen
 
-- Semua dokumen proyek ada di vault Obsidian, bukan di repo: `/Users/admin/Work/Evora Studio/Knowledge/Projects/Japri/` di Mac atau `G:\Obisidan\Projects\Japri\` di PC Windows (nama folder memang `Obisidan`). Pakai path yang ada di komputer ini, atau MCP `t3-obsidian` jika tersedia. Jangan membuat folder `docs/` atau dokumen proyek baru di repo. Indeksnya `00. Japri.md`.
+- Semua dokumen proyek ada di vault Obsidian, bukan di repo: `G:\Obisidan\Projects\Japri\` di PC Windows (nama folder memang `Obisidan`), atau MCP `t3-obsidian` jika tersedia. Jangan membuat folder `docs/` atau dokumen proyek baru di repo. Indeksnya `00. Japri.md`.
 - Hanya session Product Owner (PO) yang menulis dan mengubah dokumen di vault, termasuk design system (`05`). Session lain (UI Designer, frontend, backend, dan agent lain) bekerja berdasarkan dokumen PO. Jika butuh perubahan dokumen, mereka menyerahkan draf atau temuan ke PO, tidak mengedit vault sendiri.
 - Mulai dari indeks `00. Japri.md` di vault untuk menemukan dokumen yang relevan. Baca hanya dokumen dan bagian yang diperlukan untuk tugas, lalu cocokkan dengan implementasi saat mengubah kode. Jangan membaca seluruh vault. Jika ada konflik, laporkan dan minta konfirmasi pengguna sebelum mengubah dokumen.
-- `01. PRD.md` adalah dokumen sumber. Istilah peran, ID G, FR, dan NFR di dokumen lain harus sama dengan PRD. `02. ARD.md`, `03. API Documentation.md`, `04. Database Schema.md`, dan `05. Design System.md` (termasuk token visual) mengikuti PRD. Riwayat perubahan dicatat di `06. Revisi.md`. Hasil pendukung (UX, copy, analisis, security, debug, rilis) ditulis sebagai bagian di dokumen `01` sampai `05` yang sesuai, bukan file baru.
+- `01. PRD.md` adalah dokumen sumber. Istilah peran, ID G, FR, dan NFR di dokumen lain harus sama dengan PRD. `02. ARD.md`, `03. API Documentation.md`, `04. Database Schema.md`, `05. Design System.md` (termasuk token visual), dan `06. Rilis & Deploy.md` mengikuti PRD. Riwayat perubahan dicatat di `09. Revisi.md`; koreksi atas isi yang salah langsung diganti di tempat tanpa dicatat. Hasil pendukung (UX, copy, analisis, security, debug) ditulis sebagai bagian di dokumen `01` sampai `05` yang sesuai, rilis dan deploy di `06`, bukan file baru.
 - `templates/` hanya berisi kerangka dokumen. `templates/commit.md` adalah panduan format commit.
 
 ## Kendali proyek
