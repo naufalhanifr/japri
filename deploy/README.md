@@ -35,12 +35,13 @@ sudo useradd --system --home /nonexistent --shell /usr/sbin/nologin japri
 sudo install -d -m 0755 /srv/japri
 ```
 
-Di komputer pengembang (macOS atau Linux, butuh Node), dari clone repo ini. Blok yang sama dipakai untuk rilis berikutnya (bagian 8):
+Di komputer pengembang (macOS, Linux, atau Windows lewat Git Bash; butuh Node), dari clone repo ini. Blok yang sama dipakai untuk rilis berikutnya (bagian 8):
 
 ```sh
 srv() { ssh -i ~/.ssh/<kunci> -o IdentitiesOnly=yes <user>@<server> "$@"; }
 git fetch origin && REV=$(git rev-parse --short origin/main)
-rm -rf /tmp/japri-rel && mkdir -p /tmp/japri-rel && git archive "$REV" | tar -x -C /tmp/japri-rel
+rm -rf /tmp/japri-rel && mkdir -p /tmp/japri-rel && # core.autocrlf=false: di Windows berkas tetap LF; tanpa ini backup.sh dan japri-cli gagal di server.
+git -c core.autocrlf=false archive "$REV" | tar -x -C /tmp/japri-rel
 (cd /tmp/japri-rel/frontend && npm ci && npm run build)
 echo "$REV" > /tmp/japri-rel/REVISION
 # --no-xattrs: atribut file macOS tidak ikut. rsync --delete membuang file yang sudah dihapus dari repo, kecuali venv.
