@@ -2,16 +2,17 @@
 
 Panduan singkat agar pegawai bisa membuka dashboard dan riwayat tanpa login, dan admin bisa login, dengan aman. Laporan keamanan acuannya: vault `02. ARD.md` bagian Security Review Implementasi 2026-12-02.
 
-## 0. Asumsi
+## 0. Server produksi
 
-Server tujuan belum ditentukan. Panduan ini memakai asumsi ARD:
+Japri berjalan di https://japri.evora-studio.com, pada VPS bersama Evora Website dan Pantau (dicek 2026-12-27):
 
-- Satu server Linux dengan systemd (Debian 12 atau Ubuntu 22.04/24.04), punya IP publik dan nama domain. Webhook Telegram wajib bisa dijangkau dari internet lewat HTTPS.
-- nginx 1.18 atau lebih baru di depan, sertifikat dari Let's Encrypt (certbot).
+- Ubuntu 24.04 LTS dengan systemd. Webhook Telegram dijangkau dari internet lewat HTTPS.
+- nginx 1.24 di depan, sertifikat Let's Encrypt (certbot), file situs `zz-japri`, tanpa `http2` (lihat komentar di `nginx/japri.conf`).
 - Satu proses uvicorn di `127.0.0.1:8010`, tanpa `--workers`.
 - SQLite di `/var/lib/japri/japri.db`, backup di `/var/backups/japri` pada disk yang sama (lihat bagian 7 untuk salinan di luar server).
-- Kode di `/srv/japri`, dikirim dari komputer pengembang dengan `git archive`. Server tidak butuh akses GitHub atau Node. Python 3.12 atau lebih baru, user sistem `japri`.
-- Server boleh dipakai bersama aplikasi lain, seperti server produksi saat ini. Karena itu Japri memakai port 8010, file nginx `zz-japri`, dan tanpa `http2` (lihat komentar di `nginx/japri.conf`).
+- Kode di `/srv/japri`, dikirim dari komputer pengembang dengan `git archive`. Server tidak butuh akses GitHub atau Node. Python 3.12, user sistem `japri`.
+
+Alamat server, user SSH, dan kunci tidak ditulis di repo ini; ada di vault `06. Rilis & Deploy`.
 
 ## 1. Isi folder
 
@@ -88,7 +89,7 @@ sudo editor /etc/japri/japri.env
    `sudo /srv/japri/deploy/japri-cli set-admin-telegram --email <email-admin> --telegram-user-id <id>`
 6. Setelah nginx dan HTTPS jalan (bagian 5), pasang webhook:
    `sudo /srv/japri/deploy/japri-cli set-webhook --url https://<domain>/api/telegram/webhook`
-   Menu perintah bot per chat (driver: `/oke`, `/selesai`, `/cancel`; admin: tiga itu plus `/booking`; grup lengkap), tanpa menyentuh webhook:
+   Menu perintah bot per chat (driver: `/jadwal`, `/oke`, `/tolak`, `/selesai`, `/cancel`; admin: `/pesan`, `/oke`, `/selesai`, `/cancel`; grup: `/pesan`, `/oke`, `/selesai`, `/cancel`), tanpa menyentuh webhook:
    `sudo /srv/japri/deploy/japri-cli set-commands`
 7. Jika token bocor: kirim `/revoke` di BotFather, isi token baru, `systemctl restart japri`, lalu ulangi langkah 6.
 
