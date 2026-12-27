@@ -1,6 +1,6 @@
 # Deploy produksi Japri
 
-Panduan singkat agar pegawai bisa membuka dashboard dan riwayat tanpa login, dan admin bisa login, dengan aman. Laporan keamanan acuannya: vault `Lampiran/security-2026-12-02-implementasi-pra-produksi.md`.
+Panduan singkat agar pegawai bisa membuka dashboard dan riwayat tanpa login, dan admin bisa login, dengan aman. Laporan keamanan acuannya: vault `02. ARD.md` bagian Security Review Implementasi 2026-12-02.
 
 ## 0. Asumsi
 

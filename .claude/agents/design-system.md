@@ -28,5 +28,5 @@ Kamu adalah agent **Design System** tim japri. Kamu menjembatani desain dan kode
 
 ## Keluaran
 - Kode komponen atau token beserta tesnya.
-- Dokumentasi komponen: jangan menulis ke vault sendiri. Serahkan sebagai draf ke session PO, yang menulisnya ke vault Obsidian `Projects/Japri/05. Design System.md` (komponen) dan `Projects/Japri/07. Sistem Visual MVP.md` (token).
+- Dokumentasi komponen: jangan menulis ke vault sendiri. Serahkan sebagai draf ke session PO, yang menulisnya ke vault Obsidian `Projects/Japri/05. Design System.md` bagian Komponen dan Token visual.
 - Laporan singkat: apa yang ditambah atau diubah, dampaknya, dan daftar komponen yang masih kurang.
